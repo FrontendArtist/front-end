@@ -31,8 +31,8 @@ import { COURSES_PAGE_SIZE } from '@/lib/constants';
  * Query Parameters پشتیبانی شده:
  * - page: شماره صفحه (پیش‌فرض: 1)
  * - pageSize: تعداد آیتم در هر صفحه (پیش‌فرض: COURSES_PAGE_SIZE)
- * - sort: پارامتر مرتب‌سازی Strapi (پیش‌فرض: "createdAt:desc")
- *        مقادیر معتبر: "createdAt:desc", "price:asc", "price:desc"
+ * - sort: پارامتر مرتب‌سازی Strapi (پیش‌فرض: "order:desc")
+ *        مقادیر معتبر: "order:desc", "createdAt:desc", "price:asc", "price:desc"
  * 
  * @param {Request} request - شیء Request از Next.js
  * @returns {Response} JSON response حاوی {data: Array, meta: object}
@@ -51,7 +51,7 @@ export async function GET(request) {
     // دریافت پارامترها با مقادیر پیش‌فرض
     const page = parseInt(searchParams.get('page') || '1', 10);
     const pageSize = parseInt(searchParams.get('pageSize') || String(COURSES_PAGE_SIZE), 10);
-    const sort = searchParams.get('sort') || 'createdAt:desc';
+    const sort = searchParams.get('sort') || 'order:desc';
     
     // فراخوانی تابع دامنه‌ای برای واکشی دوره‌ها
     // این تابع از apiClient استفاده می‌کند و داده‌ها را فرمت می‌کند

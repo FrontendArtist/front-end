@@ -11,8 +11,14 @@ const PAGE_SIZE = COURSES_PAGE_SIZE;
 
 // تعریف گزینه‌های مرتب‌سازی دوره‌ها
 const SORT_OPTIONS = [
+    { value: 'order', label: 'پیش‌فرض' },
     { value: 'latest', label: 'جدیدترین' },
 ];
+
+const SORT_QUERY_MAP = {
+  order: 'order:desc',
+  latest: 'createdAt:desc',
+};
 
 /**
  * CourseGrid - نمایش شبکه‌ای دوره‌ها با قابلیت مرتب‌سازی و بارگذاری بیشتر
@@ -30,7 +36,7 @@ const SORT_OPTIONS = [
  */
 const CourseGrid = ({ initialCourses, initialMeta = {} }) => {
   const [courses, setCourses] = useState(initialCourses || []);
-  const [sortBy, setSortBy] = useState('latest');
+  const [sortBy, setSortBy] = useState('order');
   const [isLoading, setIsLoading] = useState(false);
   const [page, setPage] = useState(initialMeta?.pagination?.page || 1);
   const [hasMore, setHasMore] = useState(
@@ -42,7 +48,7 @@ const CourseGrid = ({ initialCourses, initialMeta = {} }) => {
   useEffect(() => {
     const sortCourses = async () => {
       // جلوگیری از اجرا در بارگذاری اولیه با sort پیش‌فرض
-      if (page === 1 && sortBy === 'latest') {
+      if (page === 1 && sortBy === 'order') {
         setCourses(initialCourses);
         return;
       }
@@ -52,7 +58,7 @@ const CourseGrid = ({ initialCourses, initialMeta = {} }) => {
       try {
         // محاسبه تعداد آیتم‌های فعلی برای حفظ تعداد نمایش
         const itemsToFetch = Math.max(courses.length, PAGE_SIZE);
-        const sortQuery = sortBy === 'latest' ? 'createdAt:desc' : sortBy;
+        const sortQuery = SORT_QUERY_MAP[sortBy] || sortBy;
         
         // ✅ استفاده از Route Handler داخلی Next.js به‌جای Strapi مستقیم
         // Client → /api/courses → Next.js Route Handler → Domain API → Strapi
@@ -82,7 +88,7 @@ const CourseGrid = ({ initialCourses, initialMeta = {} }) => {
     setIsLoading(true);
     try {
       const nextPage = page + 1;
-      const sortQuery = sortBy === 'latest' ? 'createdAt:desc' : sortBy;
+      const sortQuery = SORT_QUERY_MAP[sortBy] || sortBy;
       
       // ✅ استفاده از Route Handler داخلی Next.js به‌جای Strapi مستقیم
       // Client → /api/courses → Next.js Route Handler → Domain API → Strapi
