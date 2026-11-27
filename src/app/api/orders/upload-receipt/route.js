@@ -28,7 +28,7 @@
 
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { lightAuthOptions } from "@/lib/auth";
 
 // ── Environment ───────────────────────────────────────────────────────────────
 // STRAPI_API_TOKEN is intentionally NOT prefixed with NEXT_PUBLIC_ so it is
@@ -45,7 +45,7 @@ const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"
 export async function POST(request) {
     // ── Auth Guard ──────────────────────────────────────────────────────────────
     // Ensure only authenticated users can call this endpoint.
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession(lightAuthOptions);
     if (!session?.user?.id) {
         return NextResponse.json(
             { message: "برای ارسال فیش، ابتدا وارد حساب کاربری خود شوید." },
