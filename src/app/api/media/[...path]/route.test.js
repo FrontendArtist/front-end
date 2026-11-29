@@ -166,6 +166,6 @@ describe.each([['GET', GET], ['HEAD', HEAD]])('%s', (method, handler) => {
     const response = await run(null, ['uploads', 'lesson.mp3'], { range: 'bytes=0-4' });
     expect(response.status).toBe(206);
     expect(response.headers.get('content-range')).toBe('bytes 0-4/10');
-    expect(sourceFetch).toHaveBeenCalledWith({ method, headers: { Range: 'bytes=0-4' } });
+    expect(sourceFetch).toHaveBeenCalledWith(expect.objectContaining({ method, headers: { Range: 'bytes=0-4' } }));
   });
 });

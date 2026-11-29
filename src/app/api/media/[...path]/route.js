@@ -33,8 +33,17 @@ async function proxyMedia(request, { params }, method) {
     const headers = {};
     const range = request.headers.get('range');
     if (range) headers.Range = range;
-    const response = await fetch(fileUrl, { method, headers });
+    const response = await fetch(fileUrl, {
+      method,
+      headers,
+      ...(request.signal ? { signal: request.signal } : {}),
+    });
     if (!response.ok) return new Response(null, { status: response.status });
+    if (request.signal && response.body) {
+      request.signal.addEventListener('abort', () => {
+        response.body.cancel().catch(() => {});
+      }, { once: true });
+    }
     const responseHeaders = {
       'Content-Type': response.headers.get('content-type') || 'application/octet-stream',
       'Cache-Control': 'private, no-store',

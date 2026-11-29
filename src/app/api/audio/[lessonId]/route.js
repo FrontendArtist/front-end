@@ -171,10 +171,16 @@ export async function GET(request, { params }) {
 
     const cdnResponse = await fetch(lessonData.audioUrl, {
       headers: fetchHeaders,
+      ...(request.signal ? { signal: request.signal } : {}),
     });
 
     if (!cdnResponse.ok && cdnResponse.status !== 206) {
       return new Response('خطا در دریافت فایل از منبع', { status: cdnResponse.status });
+    }
+    if (request.signal && cdnResponse.body) {
+      request.signal.addEventListener('abort', () => {
+        cdnResponse.body.cancel().catch(() => {});
+      }, { once: true });
     }
 
     const contentType = cdnResponse.headers.get('content-type') || 'audio/mpeg';
