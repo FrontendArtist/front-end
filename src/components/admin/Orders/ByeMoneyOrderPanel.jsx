@@ -4,8 +4,9 @@
  * @file src/components/admin/Orders/ByeMoneyOrderPanel.jsx
  * @description پنل جزئیات سفارش بای‌مانی: اقلام، رسید (فقط Paid) و خط زمانی تلاش‌های خرید (TRACK-03)
  *
- * فقط‌مشاهده است و هیچ تغییر وضعیت مالی ندارد. داده از route سروری /api/admin/orders/[id]/tracking
- * می‌آید. اگر استرپی در دسترس نباشد فقط وضعیت بای‌مانی با هشدار نمایش داده می‌شود و پنل نمی‌شکند.
+ * داده از route سروری /api/admin/orders/[id]/tracking می‌آید.
+ * برگشت دستی نور قلم بسته‌شده فقط از route سروری closed-parcel-refund ثبت می‌شود.
+ * اگر استرپی در دسترس نباشد فقط وضعیت بای‌مانی با هشدار نمایش داده می‌شود و پنل نمی‌شکند.
  * وضعیت شارژ با وضعیت خرید یکی نمایش داده نمی‌شود (TRACK-04): خط «شارژ» جدا از «نتیجهٔ نهایی سفارش» است.
  * وضعیت ارسال مرسوله یک‌بار برای کل سفارش است؛ برگشتی باز یا بسته‌شده بدون تسویه، دکمهٔ تحویل را می‌بندد.
  *
@@ -15,7 +16,7 @@
  * دکمهٔ «ارسال به پستکس»، کد رهگیری و وضعیت مرسوله، هر کدام یک‌بار برای کل سفارش، داخل OrderItemsList هستند.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchOrderTracking } from '@/lib/client/admin/ordersClient';
 import { canShowReceipt, isPhysicalFullyCancelled } from '@/lib/admin/orderTracking';
 import { getPhysicalDeliveryLabel } from '@/lib/physicalDelivery';
@@ -26,6 +27,7 @@ import ShipmentRefreshControl from './ShipmentRefreshControl';
 import { carrierPaymentPendingSince, firstCarrierPaymentPending } from '@/lib/admin/shipmentRefresh';
 import CarrierReturnResolveControl from './CarrierReturnResolveControl';
 import CarrierAlertResolveControl from './CarrierAlertResolveControl';
+import ClosedParcelRefundControl from './ClosedParcelRefundControl';
 import {
     carrierReturnStatusOf, carrierAlertStatusOf, hasPendingCarrierAlert, CARRIER_ALERT_STATUS_LABELS,
 } from '@/lib/admin/orderDisplay';
@@ -147,14 +149,25 @@ export function Timeline({ events, visibleCount = TIMELINE_VISIBLE }) {
  */
 export function useOrderTracking(order, { onSummary, onPhysicalCancelled } = {}) {
     const [state, setState] = useState({ loading: true, error: null, data: null });
-    const [reloadKey, setReloadKey] = useState(0);
+    const [reloadState, setReloadState] = useState({ n: 0, keep: false });
+    const pendingRef = useRef(null);
     const orderId = order.orderId || order.id;
 
     useEffect(() => {
         const controller = new AbortController();
         let mounted = true;
-        setState({ loading: true, error: null, data: null });
-        fetchOrderTracking(orderId, { signal: controller.signal, force: reloadKey > 0 })
+        const ticket = pendingRef.current;
+        const sameOrder = Boolean(ticket && ticket.orderId === orderId);
+        const keep = Boolean(sameOrder && ticket.keep && reloadState.n > 0);
+        setState((prev) => ({
+            loading: !(keep && prev.data),
+            error: null,
+            data: keep ? prev.data : null,
+        }));
+        const finish = (ok) => {
+            if (ticket && pendingRef.current === ticket) ticket.resolve(Boolean(ok));
+        };
+        fetchOrderTracking(orderId, { signal: controller.signal, force: reloadState.n > 0 })
             .then((data) => {
                 if (!mounted) return;
                 setState({ loading: false, error: null, data });
@@ -163,10 +176,16 @@ export function useOrderTracking(order, { onSummary, onPhysicalCancelled } = {})
                     const cancelled = isPhysicalFullyCancelled(data.order?.items);
                     if (cancelled !== Boolean(order.physicalCancelled)) onPhysicalCancelled(cancelled);
                 }
+                finish(true);
             })
             .catch((err) => {
                 if (!mounted || err.name === 'AbortError') return;
-                setState({ loading: false, error: err.message || 'خطا در دریافت جزئیات سفارش', data: null });
+                setState((prev) => (
+                    keep && prev.data
+                        ? { loading: false, error: null, data: prev.data }
+                        : { loading: false, error: err.message || 'خطا در دریافت جزئیات سفارش', data: null }
+                ));
+                finish(false);
             });
         return () => {
             mounted = false;
@@ -174,9 +193,13 @@ export function useOrderTracking(order, { onSummary, onPhysicalCancelled } = {})
         };
         // onSummary عمداً در وابستگی‌ها نیست: بارگذاری فقط به تغییر سفارش وابسته است
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [orderId, reloadKey]);
+    }, [orderId, reloadState]);
 
-    const reload = () => setReloadKey((k) => k + 1);
+    const reload = (options) => new Promise((resolve) => {
+        const keep = Boolean(options && options.keepVisible);
+        pendingRef.current = { resolve, orderId, keep };
+        setReloadState((current) => ({ n: current.n + 1, keep }));
+    });
 
     /** به‌روزرسانی محلی وضعیت ارسال یک قلم پس از ثبت در OrderDeliveryStatus */
     const setItemDeliveryStatus = (purchaseId, newStatus) => {
@@ -208,8 +231,45 @@ export function OrderWarnings({ warnings }) {
  * @param {{ detail: object, isPaid: boolean, onReload: () => void,
  *   onItemStatus: (purchaseId: string, status: string) => void }} props
  */
+function ResolutionDetails({
+    testId, badgeText, badgeTone, note, resolvedAtUtc, resolvedByName, resolvedByExternalUserId,
+}) {
+    const actor = resolvedByName || resolvedByExternalUserId;
+    return (
+        <div className={styles.item_card__resolved} data-testid={testId}>
+            <div className={styles.item_card__kv}>
+                <span className={styles.item_card__kvLabel}>نتیجهٔ رسیدگی:</span>
+                <span className={`${styles.item_card__badge} ${styles[`item_card__badge--${badgeTone}`]}`}>
+                    {badgeText}
+                </span>
+            </div>
+            {note && (
+                <div className={styles.item_card__kv}>
+                    <span className={styles.item_card__kvLabel}>یادداشت ادمین:</span>
+                    <span className={styles.item_card__kvValue}>{note}</span>
+                </div>
+            )}
+            <div className={styles.item_card__kv}>
+                <span className={styles.item_card__kvLabel}>زمان رسیدگی:</span>
+                <span className={styles.item_card__kvValue}>{formatTime(resolvedAtUtc)}</span>
+            </div>
+            {actor && (
+                <div className={styles.item_card__kv}>
+                    <span className={styles.item_card__kvLabel}>رسیدگی‌کننده:</span>
+                    {resolvedByName ? (
+                        <span className={styles.item_card__kvValue}>{resolvedByName}</span>
+                    ) : (
+                        <bdi className={styles.item_card__kvValue} dir="ltr">{resolvedByExternalUserId}</bdi>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
 export function OrderItemsList({
     detail, isPaid, onReload, onShippingChanged, onItemStatus, onCarrierResolved, onCarrierAlertResolved,
+    onRefundReload, onRefundRecorded,
 }) {
     const [holdRefreshResult, setHoldRefreshResult] = useState(false);
     useEffect(() => {
@@ -269,6 +329,13 @@ export function OrderItemsList({
                 const returnUnresolved = isProduct && item.carrierReturnedAtUtc && !item.carrierReturnResolution;
                 const alertUnresolved = isProduct && hasPendingCarrierAlert(item);
                 const alertStatus = isProduct ? carrierAlertStatusOf([item]) : 'None';
+                const hasCarrierPaymentPending = isProduct && carrierPaymentPendingSince(item);
+                const hasManualDeliveryLabel = isProduct && !(isPaid && item.purchaseId) && item.physicalDeliveryStatus;
+                const hasDetails = fullyCancelled
+                    || partlyCancelled
+                    || hasCarrierPaymentPending
+                    || (isProduct && (item.carrierReturnedAtUtc || item.carrierAlertCode != null || item.providerParcelId))
+                    || hasManualDeliveryLabel;
 
                 return (
                     <div
@@ -287,6 +354,14 @@ export function OrderItemsList({
                                         {item.priceInNoor != null && ` (قیمت واحد: ${fa(item.priceInNoor)} نور)`}
                                     </span>
                                 )}
+                            </div>
+                            <span className={`${styles.item_card__price} ${fullyCancelled ? styles['item_card__price--struck'] : ''}`}>
+                                {fa(item.finalAmountInNoor ?? item.priceInNoor)} نور
+                            </span>
+                        </div>
+
+                        {hasDetails && (
+                            <div className={styles.item_card__details}>
                                 {fullyCancelled && (
                                     <span className={`${styles.item_card__badge} ${styles['item_card__badge--danger']}`} data-testid="item-cancelled-badge">
                                         ⛔ این کالا لغو شده است{totalQty > 1 ? ` (${fa(cancelledQty)} از ${fa(totalQty)} عدد)` : ''}
@@ -298,81 +373,79 @@ export function OrderItemsList({
                                     </span>
                                 )}
                                 {(fullyCancelled || partlyCancelled) && refundedTotal > 0 && (
-                                    <span className={styles.item_card__meta} data-testid="item-refunded">
-                                        برگشتی: {fa(refundedRegular)} نور عادی
-                                        {refundedGift > 0 && ` و ${fa(refundedGift)} نور هدیه`}
-                                    </span>
+                                    <div className={styles.item_card__kv} data-testid="item-refunded">
+                                        <span className={styles.item_card__kvLabel}>مبلغ برگشتی لغو:</span>
+                                        <span className={styles.item_card__kvValue}>
+                                            {fa(refundedRegular)} نور عادی
+                                            {refundedGift > 0 && ` و ${fa(refundedGift)} نور هدیه`}
+                                        </span>
+                                    </div>
                                 )}
-                                {isProduct && carrierPaymentPendingSince(item) && (
+                                {hasCarrierPaymentPending && (
                                     <span className={`${styles.item_card__badge} ${styles['item_card__badge--warning']}`} data-testid="carrier-payment-pending-badge">
                                         کرایهٔ واسط پستی پرداخت نشده
                                     </span>
                                 )}
+                                {isProduct && item.providerParcelId && (
+                                    <div className={styles.item_card__kv} data-testid="provider-parcel-id">
+                                        <span className={styles.item_card__kvLabel}>شناسهٔ مرسوله:</span>
+                                        <bdi className={styles.item_card__kvValue} dir="ltr">{item.providerParcelId}</bdi>
+                                    </div>
+                                )}
+                                {hasManualDeliveryLabel && (
+                                    <div className={styles.item_card__kv}>
+                                        <span className={styles.item_card__kvLabel}>وضعیت ارسال:</span>
+                                        <span className={styles.item_card__kvValue}>{getPhysicalDeliveryLabel(item.physicalDeliveryStatus)}</span>
+                                    </div>
+                                )}
                                 {isProduct && item.carrierReturnedAtUtc && (
-                                    <span className={`${styles.item_card__badge} ${styles['item_card__badge--warning']}`} data-testid="carrier-return-badge">
-                                        برگشتی واسط پستی — {formatTime(item.carrierReturnedAtUtc)}
-                                    </span>
+                                    <div className={styles.item_card__section}>
+                                        <div className={styles.item_card__sectionHeader}>
+                                            <span className={styles.item_card__sectionTitle}>مرسولهٔ برگشتی</span>
+                                            <span className={`${styles.item_card__badge} ${styles['item_card__badge--warning']}`} data-testid="carrier-return-badge">
+                                                برگشتی واسط پستی — {formatTime(item.carrierReturnedAtUtc)}
+                                            </span>
+                                        </div>
+                                        {item.carrierReturnResolution && (
+                                            <ResolutionDetails
+                                                testId="carrier-return-resolved"
+                                                badgeText={RESOLUTION_LABELS[item.carrierReturnResolution] || item.carrierReturnResolution}
+                                                badgeTone={item.carrierReturnResolution === 'DeliveryConfirmed' ? 'info' : 'neutral'}
+                                                note={item.carrierReturnResolutionNote}
+                                                resolvedAtUtc={item.carrierReturnResolvedAtUtc}
+                                                resolvedByName={item.carrierReturnResolvedByName}
+                                                resolvedByExternalUserId={item.carrierReturnResolvedByExternalUserId}
+                                            />
+                                        )}
+                                    </div>
                                 )}
                                 {isProduct && item.carrierAlertCode != null && (
-                                    <span
-                                        className={`${styles.item_card__badge} ${alertUnresolved ? styles['item_card__badge--warning'] : styles['item_card__badge--neutral']}`}
-                                        data-testid="carrier-alert-badge"
-                                    >
-                                        هشدار مرسوله — {CARRIER_ALERT_STATUS_LABELS[alertStatus] || 'ثبت‌شده'}
-                                        {item.carrierAlertAtUtc ? ` (${formatTime(item.carrierAlertAtUtc)})` : ''}
-                                    </span>
-                                )}
-                                {isProduct && item.providerParcelId && (
-                                    <span className={styles.item_card__meta} data-testid="provider-parcel-id">
-                                        شناسهٔ مرسوله: <bdi dir="ltr">{item.providerParcelId}</bdi>
-                                    </span>
-                                )}
-                                {isProduct && item.carrierReturnResolution && (
-                                    <div className={styles.item_card__resolved} data-testid="carrier-return-resolved">
-                                        <span className={`${styles.item_card__badge} ${item.carrierReturnResolution === 'DeliveryConfirmed' ? styles['item_card__badge--info'] : styles['item_card__badge--neutral']}`}>
-                                            {RESOLUTION_LABELS[item.carrierReturnResolution] || item.carrierReturnResolution}
-                                        </span>
-                                        {item.carrierReturnResolutionNote && (
-                                            <span className={styles.item_card__meta}>{item.carrierReturnResolutionNote}</span>
-                                        )}
-                                        <span className={styles.item_card__meta}>
-                                            زمان رسیدگی: {formatTime(item.carrierReturnResolvedAtUtc)}
-                                        </span>
-                                        {item.carrierReturnResolvedByExternalUserId && (
-                                            <span className={styles.item_card__meta} dir="ltr">
-                                                {item.carrierReturnResolvedByExternalUserId}
+                                    <div className={styles.item_card__section}>
+                                        <div className={styles.item_card__sectionHeader}>
+                                            <span className={styles.item_card__sectionTitle}>هشدار مرسوله</span>
+                                            <span
+                                                className={`${styles.item_card__badge} ${alertUnresolved ? styles['item_card__badge--warning'] : styles['item_card__badge--neutral']}`}
+                                                data-testid="carrier-alert-badge"
+                                            >
+                                                هشدار مرسوله — {CARRIER_ALERT_STATUS_LABELS[alertStatus] || 'ثبت‌شده'}
+                                                {item.carrierAlertAtUtc ? ` (${formatTime(item.carrierAlertAtUtc)})` : ''}
                                             </span>
+                                        </div>
+                                        {item.carrierAlertResolution && (
+                                            <ResolutionDetails
+                                                testId="carrier-alert-resolved"
+                                                badgeText={CARRIER_ALERT_STATUS_LABELS[alertStatus] || item.carrierAlertResolution}
+                                                badgeTone={item.carrierAlertResolution === 'DeliveryConfirmed' ? 'info' : 'neutral'}
+                                                note={item.carrierAlertResolutionNote}
+                                                resolvedAtUtc={item.carrierAlertResolvedAtUtc}
+                                                resolvedByName={item.carrierAlertResolvedByName}
+                                                resolvedByExternalUserId={item.carrierAlertResolvedByExternalUserId}
+                                            />
                                         )}
                                     </div>
-                                )}
-                                {isProduct && item.carrierAlertResolution && (
-                                    <div className={styles.item_card__resolved} data-testid="carrier-alert-resolved">
-                                        <span className={`${styles.item_card__badge} ${item.carrierAlertResolution === 'DeliveryConfirmed' ? styles['item_card__badge--info'] : styles['item_card__badge--neutral']}`}>
-                                            {CARRIER_ALERT_STATUS_LABELS[alertStatus] || item.carrierAlertResolution}
-                                        </span>
-                                        {item.carrierAlertResolutionNote && (
-                                            <span className={styles.item_card__meta}>{item.carrierAlertResolutionNote}</span>
-                                        )}
-                                        <span className={styles.item_card__meta}>
-                                            زمان رسیدگی: {formatTime(item.carrierAlertResolvedAtUtc)}
-                                        </span>
-                                        {item.carrierAlertResolvedByExternalUserId && (
-                                            <span className={styles.item_card__meta} dir="ltr">
-                                                {item.carrierAlertResolvedByExternalUserId}
-                                            </span>
-                                        )}
-                                    </div>
-                                )}
-                                {isProduct && !(isPaid && item.purchaseId) && item.physicalDeliveryStatus && (
-                                    <span className={styles.item_card__meta}>
-                                        ارسال: {getPhysicalDeliveryLabel(item.physicalDeliveryStatus)}
-                                    </span>
                                 )}
                             </div>
-                            <span className={`${styles.item_card__price} ${fullyCancelled ? styles['item_card__price--struck'] : ''}`}>
-                                {fa(item.finalAmountInNoor ?? item.priceInNoor)} نور
-                            </span>
-                        </div>
+                        )}
 
                         {isProduct && isPaid && item.purchaseId && (returnUnresolved || alertUnresolved || canCancel) && (
                             <div className={styles.item_card__actions}>
@@ -428,6 +501,17 @@ export function OrderItemsList({
                                     />
                                 )}
                             </div>
+                        )}
+                        {isProduct && item.purchaseId && (
+                            <ClosedParcelRefundControl
+                                purchaseId={item.purchaseId}
+                                status={item.closedParcelRefundStatus}
+                                amountInNoor={item.closedParcelRefundAmountInNoor}
+                                refundedAtUtc={item.closedParcelRefundedAtUtc}
+                                reason={item.closedParcelRefundReason}
+                                onReload={onRefundReload}
+                                onRecorded={onRefundRecorded}
+                            />
                         )}
                     </div>
                 );

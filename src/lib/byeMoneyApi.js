@@ -1480,6 +1480,7 @@ export async function getAdminCourseOrders({
   fromUtc,
   toUtc,
   awaitingShipment,
+  needsCarrierAction,
   signal,
 } = {}) {
   if (!jwt) {
@@ -1495,6 +1496,7 @@ export async function getAdminCourseOrders({
   if (fromUtc) params.set('fromUtc', String(fromUtc));
   if (toUtc) params.set('toUtc', String(toUtc));
   if (awaitingShipment) params.set('awaitingShipment', 'true');
+  if (needsCarrierAction) params.set('needsCarrierAction', 'true');
   return fetchAdminCourseOrdersEndpoint(
     `${BYEMONEY_API_URL}/api/admin/orders?${params.toString()}`,
     jwt,
@@ -2161,6 +2163,16 @@ export const getAdminPhysicalCancelPreview = ({ jwt, purchaseId, quantity, signa
 
 export const cancelAdminPhysicalPurchase = ({ jwt, purchaseId, operationId, quantity, reason, signal }) =>
   callPhysicalCancel({ jwt, method: 'POST', path: `/api/admin/physical-purchases/${encodeURIComponent(purchaseId)}/cancel`, body: { operationId, quantity, reason }, signal });
+
+/** برگشت دستی نور قلم بسته‌شده بدون تسویه. فقط از route سروری Next صدا زده شود. */
+export const refundAdminClosedParcel = ({ jwt, purchaseId, operationId, reason, signal }) =>
+  callPhysicalCancel({
+    jwt,
+    method: 'POST',
+    path: `/api/admin/physical-purchases/${encodeURIComponent(purchaseId)}/closed-parcel-refund`,
+    body: { operationId, reason },
+    signal,
+  });
 
 /** تلاش فوری ادمین برای برگشت موجودی عملیات رهاشده (BND-05). */
 export const retryAdminPhysicalRestock = ({ jwt, operationId, signal }) =>

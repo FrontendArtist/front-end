@@ -150,7 +150,7 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
     );
 }
 
-function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onRestockCleared, onCarrierResolved, onCarrierAlertResolved }) {
+function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onRestockCleared, onCarrierResolved, onCarrierAlertResolved, onRefundReload, onRefundRecorded }) {
     const { order: detail, shippingAddress, shippingOrigin } = data;
     const originName = shippingOriginText(shippingOrigin);
     return (
@@ -166,14 +166,20 @@ function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onR
                 onItemStatus={onItemStatus}
                 onCarrierResolved={onCarrierResolved}
                 onCarrierAlertResolved={onCarrierAlertResolved}
+                onRefundReload={onRefundReload}
+                onRefundRecorded={onRefundRecorded}
             />
             {shippingAddress && (
                 <section className={styles.card} data-testid="shipping-address" aria-label="آدرس تحویل">
                     <h3 className={styles.card__title}><MapPin size={15} aria-hidden="true" /> آدرس تحویل</h3>
-                    <p className={styles.address__who}>
-                        {shippingAddress.recipientName}
-                        {shippingAddress.recipientPhone && <span dir="ltr"> · {shippingAddress.recipientPhone}</span>}
-                    </p>
+                    <div className={styles.address__who}>
+                        <span className={styles.address__name}>{shippingAddress.recipientName}</span>
+                        {shippingAddress.recipientPhone && (
+                            <span className={styles.address__phone} dir="ltr">
+                                <Phone size={12} aria-hidden="true" /> {shippingAddress.recipientPhone}
+                            </span>
+                        )}
+                    </div>
                     <p className={styles.address__line}>
                         {[shippingAddress.province, shippingAddress.city, shippingAddress.fullAddress].filter(Boolean).join('، ')}
                     </p>
@@ -206,7 +212,7 @@ function DrawerSkeleton() {
  *   restockPending?: boolean, onClose: () => void, onToast?: (msg: string, tone?: string) => void,
  *   onChanged?: () => void, onRestockCleared?: () => void, shareUrl?: string }} props
  */
-export default function OrderDrawer({ order, restockPending = false, onClose, onToast, onChanged, onRestockCleared, onCarrierResolved, onCarrierAlertResolved, shareUrl }) {
+export default function OrderDrawer({ order, restockPending = false, onClose, onToast, onChanged, onRestockCleared, onCarrierResolved, onCarrierAlertResolved, onRefundRecorded, shareUrl }) {
     const [tab, setTab] = useState('summary');
     const [mounted, setMounted] = useState(false);
     const closeRef = useRef(null);
@@ -360,6 +366,8 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
                                     onItemStatus={handleItemStatus}
                                     onCarrierResolved={handleCarrierResolved}
                                     onCarrierAlertResolved={handleCarrierAlertResolved}
+                                    onRefundReload={() => reload({ keepVisible: true })}
+                                    onRefundRecorded={onRefundRecorded}
                                     onRestockCleared={() => { onRestockCleared && onRestockCleared(); notify('برگشت موجودی ثبت شد.'); }} />
                             )}
                             {tab === 'timeline' && (
