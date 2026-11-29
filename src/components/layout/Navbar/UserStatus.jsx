@@ -8,7 +8,7 @@ import { useLightStore } from '@/store/useLightStore';
 import styles from './UserStatus.module.scss';
 import LightTopUpModal from '@/components/ui/LightTopUpModal/LightTopUpModal';
 import Link from 'next/link';
-import { isUserAdmin, isUserMentor } from '@/lib/auth';
+import { isUserAdmin, isUserMentor } from '@/lib/authRoles';
 import { useCartStore } from '@/store/useCartStore';
 import { fetchProfileCartData, invalidateProfileCache } from '@/lib/client/profileClientApi';
 
