@@ -3,8 +3,8 @@ import { GET } from './route';
 import { getServerSession } from 'next-auth/next';
 
 jest.mock('next-auth/next', () => ({ getServerSession: jest.fn() }));
-jest.mock('@/lib/auth', () => ({ authOptions: {} }));
-jest.mock('@/lib/api', () => ({ API_BASE_URL: 'http://strapi.test/api/' }));
+jest.mock('@/lib/auth', () => ({ authOptions: {}, lightAuthOptions: {} }));
+jest.mock('@/lib/api', () => ({ API_BASE_URL: 'http://strapi.test/api/', getStrapiBaseUrl: () => 'http://strapi.test' }));
 
 const originalFetch = global.fetch;
 afterEach(() => { global.fetch = originalFetch; jest.clearAllMocks(); });

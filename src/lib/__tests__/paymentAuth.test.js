@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { authOptions, paymentAuthOptions } from '../auth';
+import { authOptions, paymentAuthOptions, lightAuthOptions } from '../auth';
 
 test('سشن پرداخت هویت امضاشده را بدون واکشی دوره‌ها نگه می‌دارد', async () => {
     global.fetch = jest.fn();
@@ -9,9 +9,10 @@ test('سشن پرداخت هویت امضاشده را بدون واکشی دو�
     expect(fetch).not.toHaveBeenCalled();
     expect(paymentAuthOptions.callbacks.jwt).toBe(authOptions.callbacks.jwt);
     expect(paymentAuthOptions.secret).toBe(authOptions.secret);
+    expect(lightAuthOptions).toBe(paymentAuthOptions);
 });
 
-test('سشن عمومی همچنان اطلاعات به‌روز دوره‌ها را به‌صورت سبک دریافت می‌کند', async () => {
+test('سشن عمومی فقط فیلدهای ضروری را واکشی می‌کند و courses خام را در سشن نمی‌گذارد', async () => {
     global.fetch = jest.fn().mockResolvedValue({
         ok: true, headers: { get: () => 'application/json' },
         json: async () => ({
@@ -22,10 +23,14 @@ test('سشن عمومی همچنان اطلاعات به‌روز دوره‌ه�
     });
     const session = await authOptions.callbacks.session({ session: { user: {} }, token: { id: 7 } });
     expect(session.user.enrolledCourses).toEqual([9]);
+    expect(session.user.enrolledSlugs).toEqual(['course']);
     expect(session.user.enrolledChapters).toEqual([11]);
-    expect(session.user.courses).toEqual([{ id: 9, documentId: 'doc-9', slug: 'course' }]);
+    expect(session.user.courses).toBeUndefined();
     expect(session.user.role).toEqual({ id: 1, name: 'Authenticated', type: 'authenticated' });
     expect(fetch).toHaveBeenCalledTimes(1);
+    const fetchedUrl = String(fetch.mock.calls[0][0]);
+    expect(fetchedUrl).toContain('populate%5Bcourses%5D%5Bfields%5D%5B0%5D=id');
+    expect(fetchedUrl).toContain('fields%5B0%5D=id');
 });
 
 test('پرووایدر گوگل در authOptions وجود ندارد (M20)', () => {

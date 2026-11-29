@@ -25,22 +25,28 @@ if (
 async function fetchUserSessionData(userId, jwt) {
     try {
         const tokenToUse = process.env.STRAPI_API_TOKEN || jwt;
-        const userRes = await fetch(
-            `${STRAPI_API_URL}/api/users/${userId}?populate[courses][fields][0]=id&populate[courses][fields][1]=documentId&populate[courses][fields][2]=slug&populate[role][fields][0]=id&populate[role][fields][1]=name&populate[role][fields][2]=type`,
-            {
-                headers: { Authorization: `Bearer ${tokenToUse}` },
-                cache: 'no-store'
-            }
-        );
+        const params = new URLSearchParams({
+            'fields[0]': 'id',
+            'fields[1]': 'firstName',
+            'fields[2]': 'lastName',
+            'fields[3]': 'is_foreigner',
+            'fields[4]': 'enrolledChapters',
+            'fields[5]': 'enrolledChapterIntegrationIds',
+            'populate[courses][fields][0]': 'id',
+            'populate[courses][fields][1]': 'documentId',
+            'populate[courses][fields][2]': 'slug',
+            'populate[role][fields][0]': 'id',
+            'populate[role][fields][1]': 'name',
+            'populate[role][fields][2]': 'type',
+        });
+        const userRes = await fetch(`${STRAPI_API_URL}/api/users/${userId}?${params.toString()}`, {
+            headers: { Authorization: `Bearer ${tokenToUse}` },
+            cache: 'no-store'
+        });
         const contentType = userRes.headers.get('content-type') || '';
         if (userRes.ok && contentType.includes('application/json')) {
             const userData = await userRes.json();
-            const rawCourses = Array.isArray(userData.courses) ? userData.courses : [];
-            const courses = rawCourses.map((c) => ({
-                id: c.id,
-                ...(c.documentId ? { documentId: c.documentId } : {}),
-                ...(c.slug ? { slug: c.slug } : {}),
-            }));
+            const courses = Array.isArray(userData.courses) ? userData.courses : [];
             const rawRole = userData.role;
             const role =
                 rawRole && typeof rawRole === 'object'
@@ -51,7 +57,6 @@ async function fetchUserSessionData(userId, jwt) {
                     }
                     : rawRole || null;
             return {
-                courses,
                 enrolledCourses: courses.map(c => c.id),
                 enrolledSlugs: courses.map(c => c.slug).filter(Boolean),
                 enrolledChapters: Array.isArray(userData.enrolledChapters)
@@ -262,7 +267,6 @@ export const authOptions = {
                 if (token.id) {
                     const extraData = await fetchUserSessionData(token.id, token.jwt);
                     if (extraData) {
-                        session.user.courses = extraData.courses;
                         session.user.enrolledCourses = extraData.enrolledCourses;
                         session.user.enrolledSlugs = extraData.enrolledSlugs;
                         session.user.enrolledChapters = extraData.enrolledChapters;
@@ -323,4 +327,6 @@ export const paymentAuthOptions = {
     },
 };
 
+/** سشن سبک بدون واکشی دوره‌ها از استراپی؛ برای Route Handlerهایی که فقط هویت/توکن کاربر را لازم دارند. */
+export const lightAuthOptions = paymentAuthOptions;
 

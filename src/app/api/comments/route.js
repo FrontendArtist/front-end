@@ -1,7 +1,7 @@
 // src/app/api/comments/route.js
 
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { lightAuthOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { getStrapiBaseUrl } from "@/lib/api";
 
@@ -40,7 +40,7 @@ function resolveParentEntity(parentComment, entityType) {
 
 export async function POST(request) {
     try {
-        const session = await getServerSession(authOptions);
+        const session = await getServerSession(lightAuthOptions);
 
         if (!session || !session.user || !session.user.id) {
             return NextResponse.json({ message: "برای ثبت نظر ابتدا باید وارد حساب کاربری خود شوید" }, { status: 401 });
