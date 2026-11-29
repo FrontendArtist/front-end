@@ -2,11 +2,19 @@
 const { buildContentSecurityPolicy } = require('./src/config/contentSecurityPolicy');
 
 /** @type {import('next').NextConfig} */
+
+// سوییچ بهینه‌سازی تصویر در سرور (sharp):
+// false => غیرفعال (کاهش چشمگیر مصرف رم در سرور؛ تصاویر مستقیم لود می‌شوند)
+// true  => فعال در production (بهینه‌سازی و تغییر سایز خودکار با Next.js Image)
+const ENABLE_IMAGE_OPTIMIZATION = false;
+
 const nextConfig = {
   output: 'standalone',
+  // محدودکردن کش داخل رم Node.js به ۱۰ مگابایت (بقیه کش‌ها روی دیسک .next/cache می‌مانند)
+  cacheMaxMemorySize: 10 * 1024 * 1024,
   allowedDevOrigins: ['192.168.1.101', 'localhost', '127.0.0.1'],
   images: {
-    unoptimized: process.env.NODE_ENV === 'development',
+    unoptimized: !ENABLE_IMAGE_OPTIMIZATION || process.env.NODE_ENV === 'development',
     remotePatterns: [
       {
         protocol: 'http',

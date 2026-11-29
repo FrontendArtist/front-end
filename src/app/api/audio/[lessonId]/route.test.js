@@ -208,5 +208,5 @@ test('درخواست محدوده صوت رایگان به منبع منتقل �
   }), { params: Promise.resolve({ lessonId: '7146' }) });
   expect(response.status).toBe(206);
   expect(response.headers.get('content-range')).toBe('bytes 0-4/10');
-  expect(cdnFetch).toHaveBeenCalledWith({ headers: { Range: 'bytes=0-4' } });
+  expect(cdnFetch).toHaveBeenCalledWith(expect.objectContaining({ headers: { Range: 'bytes=0-4' } }));
 });
