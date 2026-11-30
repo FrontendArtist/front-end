@@ -40,6 +40,16 @@ import { quotedShippingAddress, quotedShippingOriginText } from '@/lib/shippingO
 import { isFullAddressLongEnough } from '@/lib/fullAddress';
 import { buyerFacingText } from '@/lib/buyerFacingText';
 
+function isAddressError(message) {
+    if (typeof message !== 'string' || !message.trim()) return false;
+    return (
+        message.includes('شهر آدرس') ||
+        message.includes('فهرست شهرها') ||
+        message.includes('آدرس پروفایل') ||
+        message.includes('نشانی باید حداقل')
+    );
+}
+
 /**
  * صفحه سبد خرید
  * نمایش لیست کامل اقلام سبد خرید با قابلیت مدیریت تعداد و مشاهده فاکتور نهایی
@@ -141,6 +151,16 @@ export default function CartPage() {
     const preview = checkoutPreview?.key === previewKey ? checkoutPreview : null;
     const deliveryAddress = quotedShippingAddress(preview?.data, userAddress);
     const shippingOriginName = quotedShippingOriginText(preview?.data);
+    const hasAddressPreviewError = hasPhysicalProducts && isAddressError(preview?.error);
+    const hasAddressPaymentError = hasPhysicalProducts && isAddressError(errorMessage);
+    const hasSavedAddressText = Boolean(deliveryAddress?.fullAddress || userAddress?.fullAddress);
+    const addressActionLabel = hasSavedAddressText ? 'ویرایش آدرس' : 'ثبت آدرس';
+    const addressNoticeTitle = hasSavedAddressText
+        ? 'آدرس تحویل نیاز به تکمیل یا ویرایش دارد'
+        : 'آدرس تحویل ثبت نشده است';
+    const addressNoticeText = hasSavedAddressText
+        ? 'برای محاسبه دقیق هزینه ارسال و ثبت سفارش، لطفاً آدرس خود را ویرایش کرده و شهر را از فهرست انتخاب کنید.'
+        : 'برای محاسبه هزینه ارسال و ادامه خرید، ابتدا آدرس تحویل سفارش خود را ثبت کنید.';
     const isPreviewLoading = isCartEligible && status === 'authenticated' && !preview;
     const balance = (walletPreview && session?.user?.jwt && walletPreview.jwt === session.user.jwt) ? walletPreview.balance : null;
     const shortfall = preview?.data?.shortfallInNoor != null
@@ -697,10 +717,10 @@ export default function CartPage() {
                     </h2>
                     <div className={styles.summary}>
                         {/* آدرس تحویل و مبدأ ارسال سفارش فیزیکی */}
-                        {hasPhysicalProducts && (deliveryAddress?.fullAddress || shippingOriginName) && (
+                        {hasPhysicalProducts && (deliveryAddress?.fullAddress || shippingOriginName || (status === 'authenticated' && hasAddressPreviewError)) && (
                             <>
                                 <div className={styles.shippingSection}>
-                                    {deliveryAddress?.fullAddress && (
+                                    {deliveryAddress?.fullAddress ? (
                                         <div className={styles.addressSummaryCard}>
                                             <div className={styles.addressSummaryHeader}>
                                                 <span className={styles.addressSummaryTitle}>آدرس تحویل:</span>
@@ -709,11 +729,27 @@ export default function CartPage() {
                                                     onClick={() => setIsAddressModalOpen(true)}
                                                     className={styles.changeAddressBtn}
                                                 >
-                                                    تغییر آدرس
+                                                    {hasAddressPreviewError ? 'ویرایش آدرس' : 'تغییر آدرس'}
                                                 </button>
                                             </div>
                                             <p className={styles.addressSummaryText}>
                                                 {[deliveryAddress.recipientName, deliveryAddress.province, deliveryAddress.city, deliveryAddress.fullAddress].filter(Boolean).join('، ')}
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className={styles.addressSummaryCard}>
+                                            <div className={styles.addressSummaryHeader}>
+                                                <span className={styles.addressSummaryTitle}>آدرس تحویل:</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsAddressModalOpen(true)}
+                                                    className={styles.changeAddressBtn}
+                                                >
+                                                    ثبت آدرس
+                                                </button>
+                                            </div>
+                                            <p className={styles.addressSummaryText}>
+                                                هنوز آدرسی برای ارسال سفارش ثبت نشده است.
                                             </p>
                                         </div>
                                     )}
@@ -852,19 +888,45 @@ export default function CartPage() {
                                 </div>
                             )}
 
-                            {isCartEligible && preview?.error && (
-                                <div className={styles.previewError} role="alert">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <line x1="12" y1="8" x2="12"></line>
-                                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                                    </svg>
-                                    <p>{preview.error}</p>
-                                    <button type="button" onClick={() => setPreviewRevision(value => value + 1)}>بررسی دوباره</button>
+                            {(hasAddressPreviewError || hasAddressPaymentError) && (
+                                <div className={styles.addressPromptBox} role="alert" data-testid="address-prompt-box">
+                                    <div className={styles.addressPromptHeader}>
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                            <circle cx="12" cy="10" r="3"></circle>
+                                        </svg>
+                                        <span>{addressNoticeTitle}</span>
+                                    </div>
+                                    <p className={styles.addressPromptText}>{addressNoticeText}</p>
+                                    <div className={styles.addressPromptActions}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsAddressModalOpen(true)}
+                                            className={styles.addressPromptBtn}
+                                        >
+                                            {addressActionLabel}
+                                        </button>
+                                    </div>
                                 </div>
                             )}
 
-                            {errorMessage && errorMessage !== preview?.error && (
+                            {isCartEligible && preview?.error && !hasAddressPreviewError && (
+                                <div className={styles.previewError} role="alert">
+                                    <div className={styles.previewErrorBody}>
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <circle cx="12" cy="12" r="10"></circle>
+                                            <line x1="12" y1="8" x2="12"></line>
+                                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                        </svg>
+                                        <p>{preview.error}</p>
+                                    </div>
+                                    <div className={styles.previewErrorActions}>
+                                        <button type="button" onClick={() => setPreviewRevision(value => value + 1)}>بررسی دوباره</button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {errorMessage && errorMessage !== preview?.error && !hasAddressPaymentError && (
                                 <div
                                     className={`${styles.cartErrorMessage} ${errorMessage.includes('فیلترشکن') ? styles.vpnError : ''}`}
                                     role="alert"
@@ -913,6 +975,10 @@ export default function CartPage() {
                                         openAuthModal(() => handleStartPayment());
                                         return;
                                     }
+                                    if (hasAddressPreviewError) {
+                                        setIsAddressModalOpen(true);
+                                        return;
+                                    }
                                     handleStartPayment();
                                 }}
                                 disabled={isProcessing || (couponPending && !(isCartEligible && preview?.error)) || isPreviewLoading || hasOwnedCartItems}
@@ -924,6 +990,8 @@ export default function CartPage() {
                                     'حذف دوره‌های خریداری‌شده برای ادامه'
                                 ) : isPreviewLoading ? (
                                     'در حال بررسی قیمت...'
+                                ) : hasAddressPreviewError ? (
+                                    `${addressActionLabel} و ادامه پرداخت`
                                 ) : isCartEligible && preview?.error ? (
                                     'بررسی و ادامه پرداخت'
                                 ) : (preview?.data?.priceInNoor ?? finalTotalPrice) === 0 ? (

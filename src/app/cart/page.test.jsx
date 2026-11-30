@@ -680,3 +680,74 @@ test('کمبود موجودی کالا هنگام آماده‌سازی: پیا�
     expect(useCartStore.getState().items).toEqual(cartItems);
     global.fetch = originalFetch;
 });
+
+test('خطای شهر آدرس بدون آدرس ثبت‌شده: پیام خوانا با دکمه ثبت آدرس نمایش داده می‌شود و مدال را باز می‌کند', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn((url) => {
+        if (url === '/api/localities') {
+            return Promise.resolve({
+                ok: true,
+                json: async () => ({ data: [{ name: 'تهران', cities: [{ documentId: 'c1', name: 'تهران' }] }] }),
+            });
+        }
+        return Promise.resolve({ ok: true, json: async () => ({ address: null }) });
+    });
+    previewCourseCart.mockRejectedValueOnce(new Error('شهر آدرس باید از فهرست شهرها انتخاب شود.'));
+    useCartStore.setState({
+        items: [
+            { id: 10, documentId: 'prod-doc-1', type: 'product', title: 'کتاب فیزیکی', price: 100, quantity: 1, slug: 'book' },
+        ],
+    });
+
+    render(<CartPage />);
+    const promptBox = await screen.findByTestId('address-prompt-box');
+    expect(promptBox.textContent).toContain('آدرس تحویل ثبت نشده است');
+    expect(screen.queryByText('شهر آدرس باید از فهرست شهرها انتخاب شود.')).toBeNull();
+
+    const addButtons = screen.getAllByRole('button', { name: 'ثبت آدرس' });
+    expect(addButtons.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(addButtons[0]);
+
+    expect(await screen.findByText('ثبت آدرس تحویل سفارش')).toBeTruthy();
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
+
+test('خطای شهر آدرس با آدرس ناقص قبلی: پیام ویرایش آدرس نمایش داده می‌شود و دکمه پرداخت مدال را باز می‌کند', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn((url) => {
+        if (url === '/api/localities') {
+            return Promise.resolve({
+                ok: true,
+                json: async () => ({ data: [{ name: 'تهران', cities: [{ documentId: 'c1', name: 'تهران' }] }] }),
+            });
+        }
+        return Promise.resolve({
+            ok: true,
+            json: async () => ({
+                address: {
+                    recipientName: 'علی رضایی',
+                    fullAddress: 'تهران، خیابان انقلاب، پلاک ۱۰',
+                },
+            }),
+        });
+    });
+    previewCourseCart.mockRejectedValueOnce(new Error('شهر آدرس باید از فهرست شهرها انتخاب شود.'));
+    useCartStore.setState({
+        items: [
+            { id: 10, documentId: 'prod-doc-1', type: 'product', title: 'کتاب فیزیکی', price: 100, quantity: 1, slug: 'book' },
+        ],
+    });
+
+    render(<CartPage />);
+    const promptBox = await screen.findByTestId('address-prompt-box');
+    expect(promptBox.textContent).toContain('آدرس تحویل نیاز به تکمیل یا ویرایش دارد');
+    expect(screen.queryByText('شهر آدرس باید از فهرست شهرها انتخاب شود.')).toBeNull();
+
+    const cta = await screen.findByRole('button', { name: 'ویرایش آدرس و ادامه پرداخت' });
+    fireEvent.click(cta);
+
+    expect(await screen.findByText('ویرایش آدرس تحویل سفارش')).toBeTruthy();
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
