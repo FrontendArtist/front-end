@@ -22,7 +22,7 @@ export function normalizeDigits(str) {
 export function isTestPhoneNumber(rawPhone) {
   if (!rawPhone) return false;
   const digits = normalizeDigits(rawPhone);
-  return /^[Tt]/.test(digits);
+  return /^@Admin/i.test(digits);
 }
 
 /**
