@@ -1,5 +1,5 @@
 import { getServerSession } from "next-auth";
-import { authOptions, paymentAuthOptions } from "@/lib/auth";
+import { lightAuthOptions, paymentAuthOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { PAYMENT_METHOD } from "@/lib/constants/orderConstants";
@@ -15,7 +15,7 @@ const STRAPI_TOKEN = process.env.STRAPI_API_TOKEN;
 // GET /api/orders : دریافت لیست سفارشات کاربر همراه با دوره‌های داخل آن
 // --------------------------------------------------------------------------
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession(lightAuthOptions);
 
     if (!session || !session.user || !session.user.id) {
         return NextResponse.json({ message: "Unauthenticated" }, { status: 401 });

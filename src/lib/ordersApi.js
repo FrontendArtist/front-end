@@ -38,7 +38,7 @@ export async function checkCourseAccess(userId, courseId, courseSlug, sessionUse
     if (phone) {
       filterQuery = `filters[$or][0][user][id][$eq]=${encodeURIComponent(userId)}&filters[$or][1][phone][$eq]=${encodeURIComponent(phone)}`;
     }
-    const url = `${API_BASE_URL}/api/orders?${filterQuery}&pagination[pageSize]=100&sort[0]=createdAt:desc&populate=*`;
+    const url = `${API_BASE_URL}/api/orders?${filterQuery}&pagination[pageSize]=100&sort[0]=createdAt:desc&populate[items][populate]=*`;
 
     const res = await fetch(url, {
       headers: { 'Authorization': `Bearer ${STRAPI_TOKEN}` },
