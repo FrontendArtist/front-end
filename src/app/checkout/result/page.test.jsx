@@ -222,7 +222,7 @@ test('کارت درگاه و مشخصات پرداخت اطلاعات و وضع�
     expect(screen.getByText('خرید و فعال‌سازی تأیید شد')).toBeTruthy();
 });
 
-test('چیدمان جدید اقدام‌ها در خرید موفق: دکمه اصلی «مشاهده دوره‌های من»، لینک‌های متنی و پشتیبانی در پایین کارت', () => {
+test('چیدمان جدید اقدام‌ها در خرید موفق: دکمه اصلی «مشاهده خریدهای من»، لینک‌های متنی و پشتیبانی در پایین کارت', () => {
     useSearchParams.mockReturnValue(new URLSearchParams('cartId=cart-success&status=success'));
     useCourseCheckoutResult.mockReturnValue({
         phase: 'completed',
@@ -233,7 +233,7 @@ test('چیدمان جدید اقدام‌ها در خرید موفق: دکمه �
     render(<CheckoutResultPage />);
 
     // دکمه اصلی (Primary CTA)
-    const primaryBtn = screen.getByRole('link', { name: 'مشاهده دوره‌های من' });
+    const primaryBtn = screen.getByRole('link', { name: 'مشاهده خریدهای من' });
     expect(primaryBtn.getAttribute('href')).toBe('/profile/purchases');
     expect(primaryBtn.className).toContain('primaryButton');
 
@@ -256,7 +256,7 @@ test('چیدمان جدید اقدام‌ها در خرید موفق: دکمه �
     expect(screen.getByText('۱ مورد')).toBeTruthy();
 });
 
-test('چیدمان جدید اقدام‌ها در خرید ناموفق یا در حال استعلام: دکمه اصلی «کیف پول و حساب کاربری» همراه با لینک مشاهده دوره‌ها', () => {
+test('چیدمان جدید اقدام‌ها در خرید ناموفق یا در حال استعلام: دکمه اصلی «کیف پول و حساب کاربری» همراه با لینک مشاهده خریدها', () => {
     useSearchParams.mockReturnValue(new URLSearchParams('cartId=cart-fail&status=failed'));
     useCourseCheckoutResult.mockReturnValue({
         phase: 'incomplete',
@@ -271,8 +271,8 @@ test('چیدمان جدید اقدام‌ها در خرید ناموفق یا د
     expect(primaryBtn.getAttribute('href')).toBe('/profile/wallet');
     expect(primaryBtn.className).toContain('primaryButton');
 
-    // لینک متنی مشاهده دوره‌های من
-    const coursesLink = screen.getByRole('link', { name: 'مشاهده دوره‌های من' });
+    // لینک متنی مشاهده خریدهای من
+    const coursesLink = screen.getByRole('link', { name: 'مشاهده خریدهای من' });
     expect(coursesLink.getAttribute('href')).toBe('/profile/purchases');
     expect(coursesLink.className).toContain('textLink');
 
@@ -559,7 +559,7 @@ describe('متن نتیجهٔ خرید بر اساس نوع اقلام سفار�
     const product = { externalItemId: 'p-1', title: 'کتاب', itemType: 'Product', purchaseStatus: 'Completed' };
     const course = { externalItemId: 'c-1', title: 'دوره', itemType: 'Course', purchaseStatus: 'Completed' };
 
-    test('سفارش فقط‌کالا پیام دوره‌ای نمی‌بیند', () => {
+    test('سفارش فقط‌کالا پیام دوره‌ای نمی‌بیند و دکمه اصلی سفارش‌های من را نمایش می‌دهد', () => {
         useSearchParams.mockReturnValue(new URLSearchParams(cartParams));
         useCourseCheckoutResult.mockReturnValue({ phase: 'completed', paid: true, courses: [product], receipts: [] });
         render(<CheckoutResultPage />);
@@ -567,21 +567,35 @@ describe('متن نتیجهٔ خرید بر اساس نوع اقلام سفار�
         expect(screen.queryByText('خرید موفق؛ دوره‌ها فعال شدند')).toBeNull();
         expect(screen.queryByText('دوره را از بخش «دوره‌های من» مشاهده کنید.')).toBeNull();
         expect(screen.queryByText(/دسترسی همه دوره‌ها/)).toBeNull();
+        expect(screen.queryByRole('link', { name: 'مشاهده خریدهای من' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'مشاهده دوره‌های من' })).toBeNull();
+
+        const ordersBtn = screen.getByRole('link', { name: 'سفارش‌های من' });
+        expect(ordersBtn.getAttribute('href')).toBe('/profile/orders');
+        expect(ordersBtn.className).toContain('primaryButton');
     });
 
-    test('سفارش فقط‌دوره متن فعلی را نگه می‌دارد', () => {
+    test('سفارش فقط‌دوره متن فعلی را نگه می‌دارد و دکمه اصلی مشاهده خریدهای من است', () => {
         useSearchParams.mockReturnValue(new URLSearchParams(cartParams));
         useCourseCheckoutResult.mockReturnValue({ phase: 'completed', paid: true, courses: [course], receipts: [] });
         render(<CheckoutResultPage />);
         expect(screen.getByText('خرید موفق؛ دوره‌ها فعال شدند')).toBeTruthy();
         expect(screen.getByText('دوره را از بخش «دوره‌های من» مشاهده کنید.')).toBeTruthy();
+
+        const purchasesBtn = screen.getByRole('link', { name: 'مشاهده خریدهای من' });
+        expect(purchasesBtn.getAttribute('href')).toBe('/profile/purchases');
+        expect(purchasesBtn.className).toContain('primaryButton');
     });
 
-    test('سفارش مختلط متن کلی می‌گیرد', () => {
+    test('سفارش مختلط متن کلی می‌گیرد و دکمه مشاهده خریدهای من را نمایش می‌دهد', () => {
         useSearchParams.mockReturnValue(new URLSearchParams(cartParams));
         useCourseCheckoutResult.mockReturnValue({ phase: 'completed', paid: true, courses: [course, product], receipts: [] });
         render(<CheckoutResultPage />);
         expect(screen.getByText('خرید شما با موفقیت ثبت شد')).toBeTruthy();
         expect(screen.queryByText('خرید موفق؛ دوره‌ها فعال شدند')).toBeNull();
+
+        const purchasesBtn = screen.getByRole('link', { name: 'مشاهده خریدهای من' });
+        expect(purchasesBtn.getAttribute('href')).toBe('/profile/purchases');
+        expect(purchasesBtn.className).toContain('primaryButton');
     });
 });
