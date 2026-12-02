@@ -50,7 +50,7 @@ export default async function CoursesPage({ searchParams: spPromise }) {
       ? Object.fromEntries(searchParams.entries())
       : searchParams || {};
   const hasFilters = Object.keys(normalizedSearchParams).length > 0;
-  const result = await getCoursesPaginated(1, COURSES_PAGE_SIZE, 'createdAt:desc');
+  const result = await getCoursesPaginated(1, COURSES_PAGE_SIZE, 'order:desc');
 
   if (result.error === 'BACKEND_UNAVAILABLE') {
     noStore();

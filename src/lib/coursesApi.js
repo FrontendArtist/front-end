@@ -154,10 +154,10 @@ export async function getCourses({ limit = 4 } = {}) {
  * 
  * @param {number} page - شماره صفحه (پیش‌فرض: 1)
  * @param {number} pageSize - تعداد آیتم در هر صفحه (پیش‌فرض: 6)
- * @param {string} sort - پارامتر مرتب‌سازی Strapi (پیش‌فرض: "createdAt:desc")
+ * @param {string} sort - پارامتر مرتب‌سازی Strapi (پیش‌فرض: "order:desc")
  * @returns {Promise<{data: Array, meta: object}>} دوره‌های فرمت شده با metadata صفحه‌بندی
  */
-export async function getCoursesPaginated(page = 1, pageSize = COURSES_PAGE_SIZE, sort = 'createdAt:desc') {
+export async function getCoursesPaginated(page = 1, pageSize = COURSES_PAGE_SIZE, sort = 'order:desc') {
   return withErrorHandling(
     async () => {
       const searchParams = new URLSearchParams({
