@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { lightAuthOptions } from '@/lib/auth';
 import { STRAPI_API_URL } from '@/lib/api';
+import { invalidateProductsCache } from '@/lib/revalidateCache';
 
 const validKey = key => typeof key === 'string' && /^(course|chapter|product):[1-9]\d*$/.test(key);
 
@@ -18,6 +19,9 @@ export async function POST(request) {
             cache: 'no-store',
         });
         if (!response.ok) return Response.json({ message: 'حذف قلم و لغو سفارش انجام نشد؛ دوباره تلاش کنید.' }, { status: 502 });
+        if (removedItemKey.startsWith('product:')) {
+            invalidateProductsCache();
+        }
         return Response.json(await response.json());
     } catch {
         return Response.json({ message: 'حذف قلم و لغو سفارش انجام نشد؛ دوباره تلاش کنید.' }, { status: 502 });

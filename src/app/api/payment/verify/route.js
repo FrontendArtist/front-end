@@ -13,6 +13,7 @@ import { findAttempt } from '@/lib/gatewayTopUp';
 import { processGatewayTopUpCallback } from '@/lib/processGatewayTopUpCallback';
 
 import { getSepMockEnvironmentError, isSepMockEnabled } from '@/lib/sepMock';
+import { invalidateProductsCache } from '@/lib/revalidateCache';
 
 const STRAPI_BASE_URL = STRAPI_API_URL;
 const STRAPI_TOKEN = process.env.STRAPI_API_TOKEN;
@@ -365,6 +366,7 @@ async function handlePaymentVerification(params, request) {
             revalidatePath('/admin/orders');
             revalidatePath('/profile/orders');
             revalidatePath(`/profile/orders/${orderDocId}`);
+            invalidateProductsCache();
         } catch (revErr) {
             console.warn('[SEP Callback revalidatePath warning]:', revErr?.message);
         }

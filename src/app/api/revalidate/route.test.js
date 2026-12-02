@@ -55,4 +55,12 @@ describe('POST /api/revalidate', () => {
     expect(res.status).toBe(200);
     expect(revalidateTag).toHaveBeenCalledWith('courses', 'max');
   });
+
+  test('مدل product کش products را بلافاصله با expire: 0 منقضی می‌کند', async () => {
+    const res = await POST(
+      makeRequest({ model: 'product' }, { 'x-revalidate-secret': 'super-secret-token' })
+    );
+    expect(res.status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('products', { expire: 0 });
+  });
 });
