@@ -5,7 +5,7 @@ import { checkCourseAccess } from '@/lib/ordersApi';
 import { API_BASE_URL } from '@/lib/api';
 
 jest.mock('next-auth', () => ({ getServerSession: jest.fn() }));
-jest.mock('@/lib/auth', () => ({ authOptions: {} }));
+jest.mock('@/lib/auth', () => ({ authOptions: {}, lightAuthOptions: {} }));
 jest.mock('@/lib/ordersApi', () => ({ checkCourseAccess: jest.fn() }));
 
 let course, session, sourceFetch, catalogFetch;
@@ -166,6 +166,6 @@ describe.each([['GET', GET], ['HEAD', HEAD]])('%s', (method, handler) => {
     const response = await run(null, ['uploads', 'lesson.mp3'], { range: 'bytes=0-4' });
     expect(response.status).toBe(206);
     expect(response.headers.get('content-range')).toBe('bytes 0-4/10');
-    expect(sourceFetch).toHaveBeenCalledWith({ method, headers: { Range: 'bytes=0-4' } });
+    expect(sourceFetch).toHaveBeenCalledWith(expect.objectContaining({ method, headers: { Range: 'bytes=0-4' } }));
   });
 });

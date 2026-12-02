@@ -1,11 +1,11 @@
 // فایل عمومی و رسانهٔ آموزشی پیش از دریافت، از روی محتوای واقعی تفکیک می‌شوند.
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { lightAuthOptions } from '@/lib/auth';
 import { API_BASE_URL } from '@/lib/api';
 import { resolveMediaAccess } from '@/lib/mediaAccess';
 
 async function proxyMedia(request, { params }, method) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(lightAuthOptions);
   if (!session?.user?.id) return new Response(null, { status: 401 });
 
   const { path } = await params;
@@ -33,8 +33,17 @@ async function proxyMedia(request, { params }, method) {
     const headers = {};
     const range = request.headers.get('range');
     if (range) headers.Range = range;
-    const response = await fetch(fileUrl, { method, headers });
+    const response = await fetch(fileUrl, {
+      method,
+      headers,
+      ...(request.signal ? { signal: request.signal } : {}),
+    });
     if (!response.ok) return new Response(null, { status: response.status });
+    if (request.signal && response.body) {
+      request.signal.addEventListener('abort', () => {
+        response.body.cancel().catch(() => {});
+      }, { once: true });
+    }
     const responseHeaders = {
       'Content-Type': response.headers.get('content-type') || 'application/octet-stream',
       'Cache-Control': 'private, no-store',

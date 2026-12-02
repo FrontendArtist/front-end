@@ -16,7 +16,20 @@ if (process.env.NODE_ENV === 'production' && (!process.env.NEXTAUTH_SECRET || pr
 async function fetchUserSessionData(userId, jwt) {
     try {
         const tokenToUse = process.env.STRAPI_API_TOKEN || jwt;
-        const userRes = await fetch(`${STRAPI_API_URL}/api/users/${userId}?populate[0]=courses&populate[1]=role`, {
+        const params = new URLSearchParams({
+            'fields[0]': 'id',
+            'fields[1]': 'firstName',
+            'fields[2]': 'lastName',
+            'fields[3]': 'is_foreigner',
+            'fields[4]': 'enrolledChapters',
+            'fields[5]': 'enrolledChapterIntegrationIds',
+            'populate[courses][fields][0]': 'id',
+            'populate[courses][fields][1]': 'documentId',
+            'populate[courses][fields][2]': 'slug',
+            'populate[role][fields][0]': 'name',
+            'populate[role][fields][1]': 'type',
+        });
+        const userRes = await fetch(`${STRAPI_API_URL}/api/users/${userId}?${params.toString()}`, {
             headers: { Authorization: `Bearer ${tokenToUse}` },
             cache: 'no-store'
         });
@@ -24,9 +37,7 @@ async function fetchUserSessionData(userId, jwt) {
         if (userRes.ok && contentType.includes('application/json')) {
             const userData = await userRes.json();
             const courses = userData.courses || [];
-            return {
-                courses,
-                enrolledCourses: courses.map(c => c.id),
+            return {                enrolledCourses: courses.map(c => c.id),
                 enrolledSlugs: courses.map(c => c.slug).filter(Boolean),
                 enrolledChapters: Array.isArray(userData.enrolledChapters)
                     ? userData.enrolledChapters.map(Number)
@@ -236,9 +247,7 @@ export const authOptions = {
                 // واکشی آخرین وضعیت دوره‌ها و فصل‌های فعال کاربر از استراپی
                 if (token.id) {
                     const extraData = await fetchUserSessionData(token.id, token.jwt);
-                    if (extraData) {
-                        session.user.courses = extraData.courses;
-                        session.user.enrolledCourses = extraData.enrolledCourses;
+                    if (extraData) {                        session.user.enrolledCourses = extraData.enrolledCourses;
                         session.user.enrolledSlugs = extraData.enrolledSlugs;
                         session.user.enrolledChapters = extraData.enrolledChapters;
                         session.user.enrolledChapterIntegrationIds = extraData.enrolledChapterIntegrationIds || [];
@@ -292,5 +301,8 @@ export const paymentAuthOptions = {
         },
     },
 };
+
+/** سشن سبک بدون واکشی دوره‌ها از استراپی؛ برای Route Handlerهایی که فقط هویت/توکن کاربر را لازم دارند. */
+export const lightAuthOptions = paymentAuthOptions;
 
 
