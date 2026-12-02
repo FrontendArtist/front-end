@@ -28,7 +28,7 @@ export async function POST(request) {
 
     const {
         title, slug, price, stock, isAvailable,
-        description, shortDescription, content, specifications,
+        description, shortDescription, specifications,
         images, categories, tags, publishedAt,
     } = body;
 
@@ -41,7 +41,6 @@ export async function POST(request) {
             isAvailable: !!isAvailable,
             description,
             shortDescription: shortDescription || null,
-            content: content || null,
             specifications: Array.isArray(specifications) ? specifications : [],
             images,      // array of media ids
             categories,  // array of documentIds

@@ -18,33 +18,12 @@ import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBySlug, getRelatedProducts } from '@/lib/productsApi';
 import { getComments } from '@/lib/commentsApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
+import { parseRichTextToHtml } from '@/lib/htmlUtils';
 import ProductDetails from '@/modules/products/ProductDetails/ProductDetails';
 import RelatedProducts from '@/modules/products/RelatedProducts/RelatedProducts';
 import ArticleReader from '@/app/articles/[slug]/ArticleReader';
 import CommentsSection from '@/modules/comments/CommentsSection';
 import styles from './page.module.scss';
-
-// ── پارس امن Markdown ────────────────────────────────────────────────────────
-/**
- * تبدیل Markdown به HTML با marked.parse
- * تمام خطاها را مدیریت می‌کند و در صورت شکست رشته خالی برمی‌گرداند
- *
- * @param {string | null} markdown
- * @returns {Promise<string>}
- */
-async function safeParseMarkdown(markdown) {
-  if (!markdown || typeof markdown !== 'string') return '';
-  try {
-    const { marked } = await import('marked');
-    // پیکربندی ایمن: بدون HTML خام
-    marked.setOptions({ breaks: true, gfm: true });
-    const html = await marked.parse(markdown);
-    return html;
-  } catch (err) {
-    console.warn('[ProductPage] خطا در پارس Markdown:', err?.message);
-    return '';
-  }
-}
 
 // ── ساخت JSON-LD اسکیمای محصول ──────────────────────────────────────────────
 /**
@@ -136,8 +115,8 @@ export default async function ProductPage({ params }) {
   const primaryCategory = product.categories?.find((c) => c.slug) || product.categories?.[0];
   const categorySlugForRelated = primaryCategory?.slug || category;
 
-  // واکشی موازی: نظرات + محصولات مرتبط + درخت دسته‌بندی + پارس Markdown
-  const [initialComments, relatedProducts, tree, parsedContent] = await Promise.all([
+  // واکشی موازی: نظرات + محصولات مرتبط + درخت دسته‌بندی + پارس توضیحات محصول
+  const [initialComments, relatedProducts, tree, parsedDescription] = await Promise.all([
     getComments('product', product.documentId),
     getRelatedProducts({
       currentId: product.id,
@@ -146,7 +125,7 @@ export default async function ProductPage({ params }) {
       limit: 6,
     }),
     getCategoryTree(),
-    safeParseMarkdown(product.content),
+    parseRichTextToHtml(product.description),
   ]);
 
   // ── ساخت Breadcrumb ──────────────────────────────────────────────────────
@@ -180,10 +159,10 @@ export default async function ProductPage({ params }) {
       {/* ── Hero Section: گالری + اطلاعات + Stock FOMO + مشخصات ─────────── */}
       <ProductDetails product={product} breadcrumbItems={breadcrumbItems} />
 
-      {/* ── محتوای عمیق (Rich Text / ArticleReader) ─────────────────────── */}
-      {parsedContent && (
+      {/* ── توضیحات تکمیلی محصول (Blocks / ArticleReader) ───────────────── */}
+      {parsedDescription && (
         <div className={`container ${styles.contentSection}`}>
-          <ArticleReader content={parsedContent} />
+          <ArticleReader content={parsedDescription} />
         </div>
       )}
 

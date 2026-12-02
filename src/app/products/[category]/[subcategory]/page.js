@@ -17,10 +17,13 @@ import { getProductsPaginated, getProductBySlug } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
 import { getComments } from '@/lib/commentsApi';
+import { parseRichTextToHtml } from '@/lib/htmlUtils';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
 import ProductsPageClient from '@/modules/products/ProductsPageClient/ProductsPageClient';
 import ProductDetails from '@/modules/products/ProductDetails/ProductDetails';
+import ArticleReader from '@/app/articles/[slug]/ArticleReader';
 import CommentsSection from '@/modules/comments/CommentsSection';
+import productPageStyles from './[slug]/page.module.scss';
 import styles from '../../products.module.scss';
 
 /**
@@ -150,15 +153,24 @@ export default async function HybridPage({ params, searchParams }) {
       product: product
     });
 
-    // Fetch comments for this product
-    const initialComments = await getComments('product', product.documentId);
+    // Fetch comments and parse description in parallel
+    const [initialComments, parsedDescription] = await Promise.all([
+      getComments('product', product.documentId),
+      parseRichTextToHtml(product.description),
+    ]);
 
     return (
       <>
         <ProductDetails product={product} breadcrumbItems={breadcrumbItems} />
 
+        {parsedDescription && (
+          <div className={`container ${productPageStyles.contentSection}`}>
+            <ArticleReader content={parsedDescription} />
+          </div>
+        )}
+
         {/* Comments Section */}
-        <div className="container">
+        <div className={`container ${productPageStyles.commentsSection}`}>
           <CommentsSection
             entityType="product"
             entityId={product.documentId}
