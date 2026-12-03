@@ -2,7 +2,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { StrictMode } from 'react';
 import CartPage from './page';
 import { useCartStore } from '@/store/useCartStore';
-import { prepareCourseCart, getCourseCart, getExistingCourseCartId } from '@/lib/courseCartApi';
+import { prepareCourseCart, getCourseCart, getExistingCourseCartId, getActiveCourseCart, adoptActiveCourseCart, getCourseCartId } from '@/lib/courseCartApi';
 import { previewCourseCart } from '@/lib/courseCartPreviewApi';
 import { getWalletBalanceWithByeMoney } from '@/lib/byeMoneyApi';
 import { executeNoorCartPurchase } from '@/lib/checkoutService';
@@ -11,7 +11,7 @@ import { buildReviewNoticeText } from '@/lib/reviewNotice';
 const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 7, jwt: 'jwt' } }, status: 'authenticated' }) }));
-jest.mock('@/lib/courseCartApi', () => ({ prepareCourseCart: jest.fn(), getCourseCartId: () => 'cart-1', getExistingCourseCartId: jest.fn(), getCourseCart: jest.fn() }));
+jest.mock('@/lib/courseCartApi', () => ({ prepareCourseCart: jest.fn(), getCourseCartId: jest.fn(() => 'cart-1'), getExistingCourseCartId: jest.fn(), getCourseCart: jest.fn(), getActiveCourseCart: jest.fn(), adoptActiveCourseCart: jest.fn() }));
 jest.mock('@/lib/courseCartPreviewApi', () => ({ ...jest.requireActual('@/lib/courseCartPreviewApi'), previewCourseCart: jest.fn() }));
 jest.mock('@/lib/byeMoneyApi', () => ({ getWalletBalanceWithByeMoney: jest.fn() }));
 jest.mock('@/lib/checkoutService', () => ({ executeNoorCartPurchase: jest.fn() }));
@@ -34,6 +34,7 @@ const ready = (price = 150, shortfall = 0, courses = [byeMoneyCourse('course-1',
 const purchaseButton = () => screen.findByRole('button', { name: 'خرید با کیف نور' });
 beforeEach(() => {
     jest.resetAllMocks();
+    getCourseCartId.mockImplementation(() => 'cart-1');
     useCartStore.setState({ items: [{ id: 42, documentId: 'course-1', type: 'course', title: 'دوره', price: 999, quantity: 1, slug: 'course' }], appliedCoupon: null, userId: 7, hydratedUserId: 7 });
     previewCourseCart.mockResolvedValue(quote());
     prepareCourseCart.mockResolvedValue(ready());
@@ -750,4 +751,186 @@ test('خطای شهر آدرس با آدرس ناقص قبلی: پیام ویر�
     expect(await screen.findByText('ویرایش آدرس تحویل سفارش')).toBeTruthy();
     if (originalFetch) global.fetch = originalFetch;
     else delete global.fetch;
+});
+
+test('بازاستفاده از سبد Ready فعال سرور وقتی اقلام، تعداد، کوپن و addressVersion تطابق دارند', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+            address: {
+                province: 'تهران',
+                city: 'تهران',
+                postalCode: null,
+                fullAddress: 'تهران، خیابان ولیعصر، پلاک ۱۲',
+                recipientName: 'علی رضایی',
+                recipientPhone: '09123456789',
+                addressVersion: 'ver-match-1',
+            },
+        }),
+    });
+    useCartStore.setState({
+        items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 2, slug: 'book' }],
+        appliedCoupon: { code: 'OFF10', awaitingQuote: true },
+    });
+    getActiveCourseCart.mockResolvedValue({
+        cartId: 'server-active-1',
+        status: 'Ready',
+        couponCode: 'OFF10',
+        originalTotalInNoor: 200,
+        itemDiscountInNoor: 0,
+        couponDiscountInNoor: 20,
+        shippingAmountInNoor: 0,
+        priceInNoor: 180,
+        balanceInNoor: 500,
+        shortfallInNoor: 0,
+        expiresAtUtc: new Date(Date.now() + 120000).toISOString(),
+        addressVersion: 'ver-match-1',
+        shippingAddress: {
+            recipientName: 'علی رضایی',
+            recipientPhone: '09123456789',
+            province: 'تهران',
+            city: 'تهران',
+            fullAddress: 'تهران، خیابان ولیعصر، پلاک ۱۲',
+            postalCode: null,
+        },
+        items: [{ externalItemId: 'prod-1', itemType: 'Product', quantity: 2, title: 'کتاب', priceInNoor: 100, purchaseStatus: 'NotPurchased' }],
+    });
+
+    render(<CartPage />);
+    await waitFor(() => expect(adoptActiveCourseCart).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ cartId: 'server-active-1' }),
+        expect.any(Array),
+        'OFF10',
+        expect.any(Number),
+        'ver-match-1',
+    ));
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
+
+test('عدم بازاستفاده از سبد Ready فعال وقتی addressVersion تغییر کرده باشد', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+            address: {
+                province: 'تهران',
+                city: 'تهران',
+                postalCode: null,
+                fullAddress: 'تهران، خیابان آزادی، پلاک ۲۰',
+                recipientName: 'علی رضایی',
+                recipientPhone: '09123456789',
+                addressVersion: 'ver-new-2',
+            },
+        }),
+    });
+    useCartStore.setState({
+        items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 2, slug: 'book' }],
+    });
+    getActiveCourseCart.mockResolvedValue({
+        cartId: 'server-active-1',
+        status: 'Ready',
+        couponCode: null,
+        originalTotalInNoor: 200,
+        itemDiscountInNoor: 0,
+        couponDiscountInNoor: 0,
+        shippingAmountInNoor: 0,
+        priceInNoor: 200,
+        expiresAtUtc: new Date(Date.now() + 120000).toISOString(),
+        addressVersion: 'ver-old-1',
+        shippingAddress: {
+            recipientName: 'علی رضایی',
+            recipientPhone: '09123456789',
+            province: 'تهران',
+            city: 'تهران',
+            fullAddress: 'تهران، خیابان ولیعصر، پلاک ۱۲',
+            postalCode: null,
+        },
+        items: [{ externalItemId: 'prod-1', itemType: 'Product', quantity: 2, title: 'کتاب', priceInNoor: 100, purchaseStatus: 'NotPurchased' }],
+    });
+
+    const cancel = jest.fn().mockResolvedValue(undefined);
+    useCartStore.setState({ cancelActiveCartBestEffort: cancel });
+    render(<CartPage />);
+    await waitFor(() => expect(cancel).toHaveBeenCalled());
+    expect(previewCourseCart).toHaveBeenCalled();
+    expect(adoptActiveCourseCart).not.toHaveBeenCalled();
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
+
+test('تغییر addressVersion کالای فیزیکی cartId تازه می‌سازد و سبد دوره همان شناسه Ready را نگه می‌دارد', async () => {
+    const actual = jest.requireActual('@/lib/courseCartApi');
+    getCourseCartId.mockImplementation((...args) => actual.getCourseCartId(...args));
+    sessionStorage.clear();
+    const address = (version) => ({
+        addressVersion: version,
+        recipientName: 'علی',
+        recipientPhone: '09120000000',
+        postalCode: '1234567890',
+        fullAddress: 'تهران، خیابان ولیعصر، پلاک ۱۲',
+        cityLink: { documentId: 'city-1', name: 'تهران', province: { name: 'تهران' } },
+    });
+    const profile = (version) => jest.fn(async (url) => {
+        if (String(url).includes('/api/profile')) return { ok: true, json: async () => ({ address: address(version) }) };
+        return { ok: false, json: async () => ({}) };
+    });
+    useCartStore.setState({
+        items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 1, slug: 'book' }],
+        userId: 7,
+        hydratedUserId: 7,
+        appliedCoupon: null,
+    });
+    global.fetch = profile('ver-1');
+    const view = render(<CartPage />);
+    await waitFor(() => expect(getExistingCourseCartId).toHaveBeenCalledWith(
+        7, null, null, expect.any(Number), expect.any(Array), 'ver-1',
+    ));
+    fireEvent.click(await purchaseButton());
+    await waitFor(() => expect(prepareCourseCart).toHaveBeenCalled());
+    const firstId = prepareCourseCart.mock.calls.at(-1)[0].cartId;
+    expect(getCourseCartId).toHaveBeenCalledWith(7, [], null, expect.any(Number), expect.any(Array), 'ver-1');
+    view.unmount();
+
+    prepareCourseCart.mockClear();
+    global.fetch = profile('ver-2');
+    const nextView = render(<CartPage />);
+    await waitFor(() => expect(getExistingCourseCartId).toHaveBeenCalledWith(
+        7, null, null, expect.any(Number), expect.any(Array), 'ver-2',
+    ));
+    fireEvent.click(await purchaseButton());
+    await waitFor(() => expect(prepareCourseCart).toHaveBeenCalled());
+    const secondId = prepareCourseCart.mock.calls.at(-1)[0].cartId;
+    expect(secondId).not.toBe(firstId);
+    expect(getCourseCartId).toHaveBeenCalledWith(7, [], null, expect.any(Number), expect.any(Array), 'ver-2');
+    nextView.unmount();
+
+    sessionStorage.clear();
+    prepareCourseCart.mockClear();
+    getCourseCartId.mockClear();
+    getCourseCartId.mockImplementation((...args) => actual.getCourseCartId(...args));
+    useCartStore.setState({
+        items: [{ id: 42, documentId: 'course-1', type: 'course', title: 'دوره', price: 999, quantity: 1, slug: 'course' }],
+        userId: 7,
+        hydratedUserId: 7,
+        appliedCoupon: null,
+    });
+    global.fetch = profile('ver-course-1');
+    const courseView = render(<CartPage />);
+    fireEvent.click(await purchaseButton());
+    await waitFor(() => expect(prepareCourseCart).toHaveBeenCalled());
+    const courseId = prepareCourseCart.mock.calls.at(-1)[0].cartId;
+    expect(getCourseCartId).toHaveBeenCalledWith(7, ['course-1'], null, expect.any(Number), expect.any(Array), null);
+    courseView.unmount();
+
+    prepareCourseCart.mockClear();
+    global.fetch = profile('ver-course-2');
+    render(<CartPage />);
+    fireEvent.click(await purchaseButton());
+    await waitFor(() => expect(prepareCourseCart).toHaveBeenCalled());
+    expect(prepareCourseCart.mock.calls.at(-1)[0].cartId).toBe(courseId);
+    expect(getCourseCartId).toHaveBeenLastCalledWith(7, ['course-1'], null, expect.any(Number), expect.any(Array), null);
+    delete global.fetch;
 });

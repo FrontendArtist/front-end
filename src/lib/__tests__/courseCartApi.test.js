@@ -1,4 +1,4 @@
-import { getCourseCartId, prepareCourseCart, getCourseCart, getExistingCourseCartId } from '../courseCartApi';
+import { getCourseCartId, prepareCourseCart, getCourseCart, getExistingCourseCartId, getActiveCourseCart, cancelActiveCourseCart, hasActiveCourseCart, adoptActiveCourseCart } from '../courseCartApi';
 
 beforeEach(() => sessionStorage.clear());
 
@@ -193,4 +193,67 @@ test('خطای موجودی بای‌مانی کد و جزئیات قلم را �
     });
     await expect(prepareCourseCart({ cartId: id, externalCourseIds: ['stock'], couponCode: null }, 'jwt'))
         .rejects.toMatchObject({ code: 'CART_STOCK_UNAVAILABLE', message: 'موجودی تمام شده است.', lineError });
+});
+
+test('getActiveCourseCart برای ۲٠۴ مقدار null می‌دهد و در ۲٠٠ شناسه سبد فعال را در sessionStorage نگه می‌دارد', async () => {
+    global.fetch = jest.fn()
+        .mockResolvedValueOnce({ status: 204, ok: true, json: async () => ({}) })
+        .mockResolvedValueOnce(response({ cartId: 'active-99', status: 'Ready', expiresAtUtc: '2099-01-01T00:00:00Z' }));
+
+    await expect(getActiveCourseCart('jwt', undefined, 55)).resolves.toBeNull();
+    expect(hasActiveCourseCart(55)).toBe(false);
+
+    const active = await getActiveCourseCart('jwt', undefined, 55);
+    expect(active).toMatchObject({ cartId: 'active-99', status: 'Ready' });
+    expect(hasActiveCourseCart(55)).toBe(true);
+    expect(JSON.parse(sessionStorage.getItem('course-cart-active:55'))).toMatchObject({ cartId: 'active-99' });
+});
+
+test('cancelActiveCourseCart پس از لغو موفق کلید فعال را پاک می‌کند تا کلیک‌های پیاپی درخواست تکراری نفرستند', async () => {
+    global.fetch = jest.fn()
+        .mockResolvedValueOnce(response({ cartId: 'active-10', status: 'Ready', expiresAtUtc: '2099-01-01T00:00:00Z' }))
+        .mockResolvedValueOnce(response({ cartId: 'active-10', status: 'Failed' }));
+
+    await getActiveCourseCart('jwt', undefined, 77);
+    expect(hasActiveCourseCart(77)).toBe(true);
+
+    await cancelActiveCourseCart(77, 'jwt');
+    expect(hasActiveCourseCart(77)).toBe(false);
+    expect(sessionStorage.getItem('course-cart-active:77')).toBeNull();
+
+    // فراخوانی دوم دیگر درخواست شبکه نمی‌فرستد
+    await expect(cancelActiveCourseCart(77, 'jwt')).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('تغییر addressVersion کالای فیزیکی شناسه تازه می‌سازد و سبد غیرفیزیکی نسخه را نادیده می‌گیرد', () => {
+    const product = [{ externalId: 'p-addr', type: 'product', quantity: 1 }];
+    const first = getCourseCartId(7, null, 'OFF', 0, product, 'ver-1');
+    sessionStorage.setItem(`course-cart-status:${first}`, 'Ready');
+    sessionStorage.setItem(`course-cart-revision:${first}`, '0');
+    expect(getCourseCartId(7, null, 'OFF', 0, product, 'ver-1')).toBe(first);
+    expect(getExistingCourseCartId(7, null, 'OFF', 0, product, 'ver-1')).toBe(first);
+
+    const next = getCourseCartId(7, null, 'OFF', 0, product, 'ver-2');
+    expect(next).not.toBe(first);
+    expect(getExistingCourseCartId(7, null, 'OFF', 0, product, 'ver-1')).toBe(first);
+
+    const courseId = getCourseCartId(7, ['course-a'], null, 0, null, 'should-ignore');
+    sessionStorage.setItem(`course-cart-status:${courseId}`, 'Ready');
+    sessionStorage.setItem(`course-cart-revision:${courseId}`, '0');
+    expect(getCourseCartId(7, ['course-a'], null, 0, null, 'other-version')).toBe(courseId);
+    expect(getExistingCourseCartId(7, ['course-a'], null, 0, null, null)).toBe(courseId);
+});
+
+test('adoptActiveCourseCart کلید را با addressVersion هم‌خوان با getCourseCartId ذخیره می‌کند', () => {
+    const items = [{ externalId: 'p-adopt', type: 'product', quantity: 2 }];
+    adoptActiveCourseCart(7, { cartId: 'adopted-ready', status: 'Ready', expiresAtUtc: '2099-01-01T00:00:00Z' }, items, 'OFF', 3, 'ver-9');
+    expect(getExistingCourseCartId(7, null, 'OFF', 3, items, 'ver-9')).toBe('adopted-ready');
+    expect(getCourseCartId(7, null, 'OFF', 3, items, 'ver-9')).toBe('adopted-ready');
+    expect(getCourseCartId(7, null, 'OFF', 3, items, 'ver-8')).not.toBe('adopted-ready');
+
+    const courseItems = [{ externalId: 'c-adopt', type: 'course', quantity: 1 }];
+    adoptActiveCourseCart(7, { cartId: 'adopted-course', status: 'Ready' }, courseItems, null, 0, 'ignored');
+    expect(getCourseCartId(7, null, null, 0, courseItems, null)).toBe('adopted-course');
+    expect(getExistingCourseCartId(7, null, null, 0, courseItems, 'anything')).toBe('adopted-course');
 });

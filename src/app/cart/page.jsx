@@ -29,7 +29,7 @@ import useReviewNoticeText from '@/hooks/useReviewNoticeText';
 import { checkPaymentConnection, invalidatePaymentConnection } from '@/lib/client/paymentConnection';
 import { cartItemKey } from '@/lib/cartItemKey';
 import styles from './Cart.module.scss';
-import { prepareCourseCart, getCourseCartId, getExistingCourseCartId, getCourseCart } from '@/lib/courseCartApi';
+import { prepareCourseCart, getCourseCartId, getExistingCourseCartId, getCourseCart, getActiveCourseCart, adoptActiveCourseCart } from '@/lib/courseCartApi';
 import { cartRowExternalId, previewCourseCart, sameCourseCartPrice } from '@/lib/courseCartPreviewApi';
 import { getWalletBalanceWithByeMoney } from '@/lib/byeMoneyApi';
 import { useAccountOrderItems } from '@/hooks/useAccountOrders';
@@ -48,6 +48,67 @@ function isAddressError(message) {
         message.includes('آدرس پروفایل') ||
         message.includes('نشانی باید حداقل')
     );
+}
+
+function canonicalItemSignatures(items) {
+    if (!Array.isArray(items)) return [];
+    return items.map((item) => {
+        const rawType = String(item.itemType || item.type || 'course').toLowerCase();
+        const type = rawType === 'coursechapter' || rawType === 'course_chapter' || rawType === 'chapter'
+            ? 'course_chapter'
+            : rawType === 'product' ? 'product' : 'course';
+        const externalId = String(item.externalItemId || item.externalId || item.externalCourseId || '').trim();
+        const quantity = typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1;
+        return `${type}:${externalId}:${quantity}`;
+    }).sort();
+}
+
+function profileAddressVersion(hasPhysicalProducts, address) {
+    if (!hasPhysicalProducts) return null;
+    return typeof address?.addressVersion === 'string' && address.addressVersion.trim()
+        ? address.addressVersion.trim()
+        : null;
+}
+
+function addressIdentity(address) {
+    if (!address || typeof address !== 'object') return null;
+    const link = address.cityLink;
+    const text = (value) => (typeof value === 'string' ? value.trim() : '');
+    const postal = address.postalCode == null || address.postalCode === '' ? null : text(String(address.postalCode));
+    return JSON.stringify([
+        text(link?.documentId),
+        text(link?.province?.name) || text(address.province),
+        text(link?.name) || text(address.city),
+        postal,
+        text(address.fullAddress),
+        text(address.recipientName),
+        text(address.recipientPhone),
+    ]);
+}
+
+function matchesActiveCartSelection(cart, parsedItems, couponCode, hasPhysicalProducts, userAddress) {
+    if (!cart || typeof cart !== 'object') return false;
+    const cartSigs = canonicalItemSignatures(cart.items || cart.courses);
+    const localSigs = canonicalItemSignatures(parsedItems);
+    if (cartSigs.length !== localSigs.length || cartSigs.some((sig, idx) => sig !== localSigs[idx])) {
+        return false;
+    }
+    const cartCoupon = cart.couponCode?.trim().toUpperCase() || null;
+    const localCoupon = couponCode?.trim().toUpperCase() || null;
+    if (cartCoupon !== localCoupon) return false;
+    if (!hasPhysicalProducts) return true;
+    if (!userAddress || !cart.shippingAddress) return false;
+    if (cart.addressVersion && userAddress.addressVersion) {
+        return cart.addressVersion === userAddress.addressVersion;
+    }
+    const norm = (val) => (typeof val === 'string' ? val.trim() : '');
+    const normPostal = (val) => (val == null || val === '' ? null : String(val).trim());
+    return norm(cart.shippingAddress.province) === norm(userAddress.province || userAddress.cityLink?.province?.name) &&
+        norm(cart.shippingAddress.city) === norm(userAddress.city || userAddress.cityLink?.name) &&
+        normPostal(cart.shippingAddress.postalCode) === normPostal(userAddress.postalCode) &&
+        norm(cart.shippingAddress.fullAddress) === norm(userAddress.fullAddress) &&
+        norm(cart.shippingAddress.recipientName) === norm(userAddress.recipientName) &&
+        norm(cart.shippingAddress.recipientPhone) === norm(userAddress.recipientPhone);
 }
 
 /**
@@ -147,7 +208,7 @@ export default function CartPage() {
         quantity: item.quantity || 1,
     })));
     const couponCode = appliedCoupon?.code || null;
-    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision]);
+    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision, hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null]);
     const preview = checkoutPreview?.key === previewKey ? checkoutPreview : null;
     const deliveryAddress = quotedShippingAddress(preview?.data, userAddress);
     const shippingOriginName = quotedShippingOriginText(preview?.data);
@@ -213,16 +274,41 @@ export default function CartPage() {
             return;
         }
         const controller = new AbortController();
-        const existingId = getExistingCourseCartId(session.user.id, null, couponCode, courseCartRevision, parsedItems);
+        const addressVersion = profileAddressVersion(hasPhysicalProducts, userAddress);
+        const existingId = getExistingCourseCartId(session.user.id, null, couponCode, courseCartRevision, parsedItems, addressVersion);
         const loadPreview = async () => {
             if (existingId) {
                 try {
                     const existing = await getCourseCart(existingId, session.user.jwt, controller.signal);
                     if (['Paid', 'AwaitingTopUp'].includes(existing.status) || existing.isUnderReview || existing.topUpStatus === 'UnderReview' ||
-                        (existing.status === 'Ready' && new Date(existing.expiresAtUtc).getTime() > Date.now())) return existing;
+                        (existing.status === 'Ready' && new Date(existing.expiresAtUtc).getTime() > Date.now() &&
+                            matchesActiveCartSelection(existing, parsedItems, couponCode, hasPhysicalProducts, userAddress))) {
+                        return existing;
+                    }
                 } catch (error) {
                     if (controller.signal.aborted || error.code !== 'CART_NOT_FOUND') throw error;
                 }
+            }
+            let active = null;
+            if (typeof getActiveCourseCart === 'function') {
+                try {
+                    active = await getActiveCourseCart(session.user.jwt, controller.signal, session.user.id);
+                    if (active && matchesActiveCartSelection(active, parsedItems, couponCode, hasPhysicalProducts, userAddress)) {
+                        const isReusableReady = active.status === 'Ready' && new Date(active.expiresAtUtc).getTime() > Date.now();
+                        if (isReusableReady || active.status === 'AwaitingTopUp') {
+                            adoptActiveCourseCart?.(session.user.id, active, parsedItems, couponCode, courseCartRevision, addressVersion);
+                            return active;
+                        }
+                    }
+                } catch (error) {
+                    if (controller.signal.aborted) throw error;
+                }
+            }
+            // آدرس عوض شده ولی اقلام همان است؛ رزرو Ready قبلی موجودی و کوپن را گرفته و پیش‌نمایش استرپی را می‌بندد.
+            const sameSelection = active && matchesActiveCartSelection(active, parsedItems, couponCode, false, userAddress);
+            const addressMatches = !hasPhysicalProducts || matchesActiveCartSelection(active, parsedItems, couponCode, true, userAddress);
+            if (active?.status === 'Ready' && userAddress && sameSelection && !addressMatches) {
+                await useCartStore.getState().cancelActiveCartBestEffort?.();
             }
             return previewCourseCart({ items: parsedItems, couponCode }, session.user.jwt, controller.signal);
         };
@@ -285,6 +371,7 @@ export default function CartPage() {
                 }
 
                 // اگر کالای فیزیکی در سبد است، ابتدا کنترل وجود آدرس کامل بدون ساخت رزرو
+                let paymentAddress = null;
                 if (hasPhysicalProducts) {
                     let addr = addressOverride || userAddress;
                     if (!addr || !isFullAddressLongEnough(addr.fullAddress) || !addr.recipientName?.trim()) {
@@ -305,13 +392,21 @@ export default function CartPage() {
                         setIsAddressModalOpen(true);
                         return;
                     }
+                    paymentAddress = addr;
                 }
 
                 const externalCourseIds = parsedItems
                     .filter(i => i.type === 'course' || i.type === 'course_chapter')
                     .map(i => i.externalId);
                 const data = await prepareCourseCart({
-                    cartId: getCourseCartId(session.user.id, externalCourseIds, couponCode, courseCartRevision, parsedItems),
+                    cartId: getCourseCartId(
+                        session.user.id,
+                        externalCourseIds,
+                        couponCode,
+                        courseCartRevision,
+                        parsedItems,
+                        profileAddressVersion(hasPhysicalProducts, paymentAddress),
+                    ),
                     items: parsedItems,
                     externalCourseIds,
                     couponCode,
@@ -383,12 +478,21 @@ export default function CartPage() {
      * ثبت موفق آدرس از درون مدال و ادامهٔ خودکار پرداخت
      */
     const handleAddressSuccess = (savedAddr) => {
-        setUserAddress(savedAddr);
         setIsAddressModalOpen(false);
-        setPreviewRevision((rev) => rev + 1);
-        setTimeout(() => {
-            handleStartPayment(savedAddr);
-        }, 50);
+        const previousIdentity = addressIdentity(userAddress);
+        const nextIdentity = addressIdentity(savedAddr);
+        const addressChanged = hasPhysicalProducts && previousIdentity !== nextIdentity;
+        const continueWithAddress = async () => {
+            if (addressChanged) {
+                await useCartStore.getState().cancelActiveCartBestEffort?.();
+            }
+            setUserAddress(savedAddr);
+            setPreviewRevision((rev) => rev + 1);
+            setTimeout(() => {
+                handleStartPayment(savedAddr);
+            }, 50);
+        };
+        void continueWithAddress();
     };
 
     /**

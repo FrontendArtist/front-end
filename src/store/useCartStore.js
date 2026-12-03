@@ -4,6 +4,20 @@ import { isSameCartKey } from '@/lib/cartItemKey';
 import { persist } from 'zustand/middleware';
 import { removeOrderItems } from '@/lib/cartRecovery';
 import { cancelOrdersAfterRemoval } from '@/lib/client/cartRemovalApi';
+import { cancelActiveCourseCart, hasActiveCourseCart } from '@/lib/courseCartApi';
+import { getSession } from 'next-auth/react';
+
+async function cancelActiveByeMoneyCartBestEffort(userId) {
+    if (!userId || !hasActiveCourseCart?.(userId)) return;
+    try {
+        const session = await getSession();
+        const jwt = session?.user?.jwt;
+        if (!jwt) return;
+        await cancelActiveCourseCart(userId, jwt);
+    } catch {
+        // شکست لغو سبد بای‌مانی نباید به‌روزرسانی سبد محلی یا UI را متوقف کند.
+    }
+}
 
 /**
  * فروشگاه سبد خرید با استفاده از Zustand
@@ -51,6 +65,7 @@ export const useCartStore = create(
                 const remaining = get().items.filter(item => !isSameCartKey(item, itemId, type));
                 set({ items: remaining, removalError: null });
                 if (!userId) return;
+                void cancelActiveByeMoneyCartBestEffort(userId);
                 try {
                     await cancelOrdersAfterRemoval(removed, remaining);
                 } catch (error) {
@@ -140,6 +155,8 @@ export const useCartStore = create(
                     };
 
                     set({ items: updatedItems });
+                    const userId = get().userId;
+                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
                 } else {
                     const maxStock = typeof item.stock === 'number' ? item.stock : null;
                     if (maxStock !== null && maxStock <= 0) {
@@ -181,8 +198,16 @@ export const useCartStore = create(
                             },
                         ],
                     });
+                    const userId = get().userId;
+                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
                 }
             },
+
+            /**
+             * آزادسازی بهترین‌تلاش سبد Ready وقتی آدرس تحویل عوض شده و پیش‌نمایش تازه
+             * نباید به رزرو موجودی یا کوپن همان خریدار بخورد. شکستش UI را متوقف نمی‌کند.
+             */
+            cancelActiveCartBestEffort: () => cancelActiveByeMoneyCartBestEffort(get().userId),
 
             /**
              * بروزرسانی قیمت دوره‌های موجود در سبد خرید بر اساس وضعیت کاربر (خارجی یا داخلی)
@@ -252,6 +277,10 @@ export const useCartStore = create(
                 };
 
                 set({ items: updatedItems });
+                if (targetQuantity !== item.quantity) {
+                    const userId = get().userId;
+                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
+                }
             },
 
             /**
@@ -377,11 +406,19 @@ export const useCartStore = create(
             },
 
             /**
-             * پاکسازی کامل سبد خرید
+             * پاکسازی کامل سبد خرید (خروج از حساب؛ بدون لغو سرور)
              * تمام آیتم‌ها (محصولات و دوره‌ها) و کوپن تخفیف حذف می‌شوند
              */
             clearCart: () => {
                 set({ items: [], appliedCoupon: null, userId: null, pendingCartSync: false });
+            },
+            /**
+             * پاکسازی دستی سبد خرید توسط کاربر همراه با لغو غیرمسدودکننده سبد فعال بای‌مانی
+             */
+            clearCartManually: () => {
+                const userId = get().userId;
+                set({ items: [], appliedCoupon: null, pendingCartSync: true });
+                if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
             },
             });
         },

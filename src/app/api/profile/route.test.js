@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { GET, PUT } from './route';
+import { GET, PUT, computeAddressVersion } from './route';
 import { getServerSession } from 'next-auth';
 
 jest.mock('next-auth', () => ({ getServerSession: jest.fn() }));
@@ -57,5 +57,28 @@ describe('/api/profile', () => {
       id: 12,
       cartData: { state: { items: [] } },
     });
+  });
+
+  test('computeAddressVersion دقیقاً با الگوریتم physicalCartQuote استرپی یکسان است', () => {
+    // بارگذاری مستقیم physicalCartQuote از بک‌اند برای تطبیق ۱:۱ هش
+    const path = require('node:path');
+    const backendQuote = require(path.resolve(process.cwd(), '../backend/src/services/physicalCartQuote'));
+    const address = {
+      recipientName: ' علی رضایی ',
+      recipientPhone: ' 09123456789 ',
+      fullAddress: ' تهران، خیابان انقلاب، پلاک ۱۰ ',
+      postalCode: '',
+      cityLink: {
+        documentId: 'city-tehran-1',
+        name: ' تهران ',
+        province: { name: ' تهران ' },
+      },
+    };
+    const strapiVersion = backendQuote.addressOf(
+      { is_foreigner: false, address },
+      [{ type: 'product' }],
+      false
+    ).addressVersion;
+    expect(computeAddressVersion(address)).toBe(strapiVersion);
   });
 });

@@ -1,9 +1,39 @@
 // src/app/api/profile/route.js
 
+import { createHash } from "node:crypto";
 import { getServerSession } from "next-auth";
 import { lightAuthOptions } from "@/lib/auth";
 import { getStrapiBaseUrl } from "@/lib/api";
+import { isFullAddressLongEnough } from "@/lib/fullAddress";
 import { NextResponse } from "next/server";
+
+export function computeAddressVersion(address) {
+    if (!address || typeof address !== 'object') {
+        return null;
+    }
+    const link = address.cityLink;
+    const cityDocumentId = typeof link?.documentId === 'string' ? link.documentId.trim() : '';
+    const linkedProvince = typeof link?.province?.name === 'string' ? link.province.name.trim() : '';
+    const linkedCity = typeof link?.name === 'string' ? link.name.trim() : '';
+    if (!cityDocumentId || !linkedProvince || !linkedCity) {
+        return null;
+    }
+    const addressSnapshot = { province: linkedProvince, city: linkedCity, cityDocumentId };
+    for (const field of ['postalCode', 'fullAddress', 'recipientName', 'recipientPhone']) {
+        const value = address[field];
+        if (field === 'postalCode' && (value == null || value === '')) {
+            addressSnapshot[field] = null;
+            continue;
+        }
+        const text = typeof value === 'string' ? value.trim() : '';
+        const tooShort = field === 'fullAddress' && text && !isFullAddressLongEnough(text);
+        if (!text || tooShort) {
+            return null;
+        }
+        addressSnapshot[field] = text;
+    }
+    return createHash('sha256').update(JSON.stringify(addressSnapshot)).digest('hex');
+}
 
 const STRAPI_URL = getStrapiBaseUrl();
 // دریافت توکن ادمین از متغیرهای محیطی
@@ -13,7 +43,7 @@ const PROFILE_ALLOWED_INCLUDES = new Set(['basic', 'cart', 'address', 'courses']
 
 function buildStrapiProfileQuery(includeParam) {
     if (!includeParam) {
-        return 'populate[0]=address&populate[1]=courses&populate[2]=address.cityLink';
+        return 'populate[0]=address&populate[1]=courses&populate[2]=address.cityLink&populate[3]=address.cityLink.province';
     }
 
     const tokens = includeParam
@@ -22,7 +52,7 @@ function buildStrapiProfileQuery(includeParam) {
         .filter((t) => PROFILE_ALLOWED_INCLUDES.has(t));
 
     if (tokens.length === 0) {
-        return 'populate[0]=address&populate[1]=courses&populate[2]=address.cityLink';
+        return 'populate[0]=address&populate[1]=courses&populate[2]=address.cityLink&populate[3]=address.cityLink.province';
     }
 
     const params = new URLSearchParams();
@@ -47,7 +77,7 @@ function buildStrapiProfileQuery(includeParam) {
         params.set('populate[courses][fields][5]', 'isFree');
     }
     if (tokens.includes('address')) {
-        params.set('populate[address][populate][0]', 'cityLink');
+        params.set('populate[address][populate][cityLink][populate][0]', 'province');
     }
 
     [...fields].forEach((field, idx) => {
@@ -94,6 +124,12 @@ export async function GET(request) {
         const userData = rawText ? JSON.parse(rawText) : {};
         if (!Array.isArray(userData.enrolledChapterIntegrationIds)) {
             userData.enrolledChapterIntegrationIds = [];
+        }
+        if (userData.address && typeof userData.address === 'object') {
+            userData.address = {
+                ...userData.address,
+                addressVersion: computeAddressVersion(userData.address),
+            };
         }
 
         return NextResponse.json(userData);

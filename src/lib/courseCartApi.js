@@ -22,6 +22,7 @@ async function requestCart(path, jwt, { body, method = 'GET', signal } = {}) {
         method, headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' },
         ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', signal,
     });
+    if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
         const error = new Error(data.error || data.message || (typeof data.errors?.[0] === 'string' ? data.errors[0] : 'دریافت وضعیت سبد ممکن نیست. دوباره تلاش کنید.'));
@@ -59,10 +60,26 @@ function protectedStatuses(canonicalItems) {
     return hasProduct ? ['AwaitingTopUp', 'UnderReview'] : ['AwaitingTopUp', 'Paid', 'UnderReview'];
 }
 
+// سبد بدون کالا نسخهٔ آدرس ندارد؛ تغییر آدرس کالای فیزیکی باید شناسهٔ تازه بسازد.
+function normalizeAddressVersion(canonicalItems, addressVersion) {
+    const hasProduct = canonicalItems.some(item => item.type === 'product');
+    if (!hasProduct) return null;
+    return typeof addressVersion === 'string' && addressVersion.trim() ? addressVersion.trim() : null;
+}
+
+function cartStorageKey(userId, canonicalItems, couponCode, addressVersion) {
+    return `course-cart:${JSON.stringify([
+        userId,
+        canonicalItems,
+        couponCode || null,
+        normalizeAddressVersion(canonicalItems, addressVersion),
+    ])}`;
+}
+
 // شناسه برای تکرار همان درخواست ثابت می‌ماند؛ مبلغ تنها از سرور خوانده می‌شود.
-export function getExistingCourseCartId(userId, externalCourseIds, couponCode, revision = 0, items = null) {
+export function getExistingCourseCartId(userId, externalCourseIds, couponCode, revision = 0, items = null, addressVersion = null) {
     const canonicalItems = buildCartIdentityItems(items, externalCourseIds);
-    const key = `course-cart:${JSON.stringify([userId, canonicalItems, couponCode || null])}`;
+    const key = cartStorageKey(userId, canonicalItems, couponCode, addressVersion);
     const id = readStored(key);
     if (!id) return null;
     const status = readStored('course-cart-status:' + id);
@@ -70,9 +87,9 @@ export function getExistingCourseCartId(userId, externalCourseIds, couponCode, r
     return protectedStatuses(canonicalItems).includes(status) || (sameRevision && status === 'Ready') ? id : null;
 }
 
-export function getCourseCartId(userId, externalCourseIds, couponCode, revision = 0, items = null) {
+export function getCourseCartId(userId, externalCourseIds, couponCode, revision = 0, items = null, addressVersion = null) {
     const canonicalItems = buildCartIdentityItems(items, externalCourseIds);
-    const key = `course-cart:${JSON.stringify([userId, canonicalItems, couponCode || null])}`;
+    const key = cartStorageKey(userId, canonicalItems, couponCode, addressVersion);
     const previous = readStored(key);
     const protectedCart = previous && protectedStatuses(canonicalItems).includes(readStored('course-cart-status:' + previous));
     const sameRevision = !previous || (readStored('course-cart-revision:' + previous) || '0') === String(revision);
@@ -99,6 +116,93 @@ function rememberCart(body, data) {
     if (data.status === 'Ready' && data.expiresAtUtc) writeStored(key, data.expiresAtUtc);
     else writeStored(key, null);
     writeStored('course-cart-status:' + body.cartId, data.status);
+}
+
+function activeKeyFor(userId) {
+    return userId == null ? null : `course-cart-active:${userId}`;
+}
+
+function readActiveEntry(userId) {
+    const activeKey = activeKeyFor(userId);
+    if (!activeKey) return null;
+    try { return JSON.parse(readStored(activeKey)); } catch { return null; }
+}
+
+export function rememberActiveCourseCart(userId, data, key = null) {
+    if (!data?.cartId) return;
+    rememberCart({ cartId: data.cartId }, data);
+    const activeKey = activeKeyFor(userId);
+    if (!activeKey) return;
+    if (data.status === 'Preparing' || data.status === 'Ready' || data.status === 'AwaitingTopUp') {
+        const resolvedKey = key ?? cartKeys.get(data.cartId) ?? readActiveEntry(userId)?.key ?? null;
+        writeStored(activeKey, JSON.stringify({ cartId: data.cartId, key: resolvedKey }));
+        return;
+    }
+    const existing = readActiveEntry(userId);
+    if (existing?.cartId === data.cartId) {
+        writeStored(activeKey, null);
+    }
+}
+
+export function adoptActiveCourseCart(userId, data, items, couponCode, revision = 0, addressVersion = null) {
+    if (userId == null || !data?.cartId) return;
+    const canonicalItems = buildCartIdentityItems(items, null);
+    const key = cartStorageKey(userId, canonicalItems, couponCode, addressVersion);
+    writeStored(key, data.cartId);
+    cartKeys.set(data.cartId, key);
+    cartOwners.set(data.cartId, String(userId));
+    writeStored('course-cart-revision:' + data.cartId, String(revision));
+    rememberActiveCourseCart(userId, data, key);
+}
+
+export function hasActiveCourseCart(userId) {
+    const entry = readActiveEntry(userId);
+    if (!entry?.cartId) return false;
+    const status = readStored('course-cart-status:' + entry.cartId);
+    return !['AwaitingTopUp', 'Paid', 'Failed', 'Expired'].includes(status);
+}
+
+export async function getActiveCourseCart(jwt, signal = undefined, userId = null) {
+    const data = await requestCart('/active', jwt, { signal });
+    if (!data) {
+        const activeKey = activeKeyFor(userId);
+        if (activeKey) {
+            const existing = readActiveEntry(userId);
+            const status = existing?.cartId ? readStored('course-cart-status:' + existing.cartId) : null;
+            if (!status || status === 'Preparing' || status === 'Ready') {
+                writeStored(activeKey, null);
+            }
+        }
+        return null;
+    }
+    rememberActiveCourseCart(userId, data);
+    return data;
+}
+
+export async function cancelCourseCart(cartId, jwt, userId = null) {
+    if (!cartId || !jwt) return null;
+    const data = await requestCart(`/${encodeURIComponent(cartId)}/cancel`, jwt, { method: 'POST' });
+    if (data) {
+        rememberActiveCourseCart(userId ?? cartOwners.get(cartId) ?? null, data);
+    }
+    return data;
+}
+
+export async function cancelActiveCourseCart(userId, jwt) {
+    if (userId == null || !jwt) return null;
+    const previous = readActiveEntry(userId);
+    if (!previous?.cartId) return null;
+    const status = readStored('course-cart-status:' + previous.cartId);
+    if (['AwaitingTopUp', 'Paid', 'Failed', 'Expired'].includes(status)) return null;
+    try {
+        return await cancelCourseCart(previous.cartId, jwt, userId);
+    } catch (error) {
+        if (error?.code === 'CART_NOT_FOUND') {
+            writeStored(activeKeyFor(userId), null);
+            return null;
+        }
+        throw error;
+    }
 }
 
 // لغو مصرف‌کننده فقط پاسخ همان صفحه را کنار می‌گذارد؛ درخواست مشترک رزرو قطع نمی‌شود.
@@ -133,7 +237,7 @@ export function prepareCourseCart(body, jwt, signal) {
             // بای‌مانی فقط اقلام تایپ‌دار می‌پذیرد (BND-09)؛ externalCourseIds فقط برای شناسهٔ محلی سبد است.
             const checkoutBody = { cartId: body.cartId, items: canonicalItems, couponCode: body.couponCode };
             const data = await requestCart('/checkout', jwt, { method: 'POST', body: checkoutBody });
-            rememberCart(body, data);
+            rememberActiveCourseCart(userId, data, cartKeys.get(body.cartId));
             return data;
         });
         preparations.set(requestKey, pending);
