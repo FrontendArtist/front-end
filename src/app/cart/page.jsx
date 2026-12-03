@@ -331,7 +331,7 @@ export default function CartPage() {
             })
             .catch(error => {
                 if (controller.signal.aborted) return;
-                const message = buyerFacingText(error.message);
+                const message = buyerFacingText(error.message, error.reason);
                 if (couponCode) {
                     useCartStore.setState({ appliedCoupon: null, couponError: message });
                 }
@@ -445,7 +445,7 @@ export default function CartPage() {
         } catch (err) {
             if (currentPreviewKey.current !== paymentKey) return;
             console.error('Payment Error:', err);
-            setErrorMessage(cartStockErrorMessage(err, items) || buyerFacingText(err.message) || 'خطا در فرآیند پرداخت. لطفاً مجدداً تلاش کنید.');
+            setErrorMessage(cartStockErrorMessage(err, items) || buyerFacingText(err.message, err.reason) || 'خطا در فرآیند پرداخت. لطفاً مجدداً تلاش کنید.');
         } finally {
             paymentLock.current = false;
             setIsProcessing(false);

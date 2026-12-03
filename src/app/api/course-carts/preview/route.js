@@ -7,9 +7,11 @@ import { buyerFacingText } from '@/lib/buyerFacingText';
 function forBuyer(data) {
     if (!data || typeof data !== 'object') return data;
     const next = { ...data };
-    if (typeof next.error === 'string') next.error = buyerFacingText(next.error);
-    else if (next.error && typeof next.error.message === 'string') next.error = { ...next.error, message: buyerFacingText(next.error.message) };
-    if (typeof next.message === 'string') next.message = buyerFacingText(next.message);
+    if (typeof next.error === 'string') next.error = buyerFacingText(next.error, next.reason);
+    else if (next.error && typeof next.error.message === 'string') {
+        next.error = { ...next.error, message: buyerFacingText(next.error.message, next.error.reason || next.reason) };
+    }
+    if (typeof next.message === 'string') next.message = buyerFacingText(next.message, next.reason);
     if (typeof next.shippingRuleLabel === 'string') next.shippingRuleLabel = buyerFacingText(next.shippingRuleLabel);
     return next;
 }
@@ -55,12 +57,27 @@ export async function POST(request) {
             body: JSON.stringify(forwardedBody),
             cache: 'no-store', signal: request.signal,
         });
-        const data = forBuyer(await response.json());
+        const rawPayload = await response.json();
         if (!response.ok) {
-            const raw = data.error?.message || data.error || data.message || 'بررسی قیمت سبد ممکن نیست.';
-            return NextResponse.json({ error: buyerFacingText(typeof raw === 'string' ? raw : 'بررسی قیمت سبد ممکن نیست.') },
-                { status: response.status });
+            const rawReason = (typeof rawPayload?.reason === 'string' && rawPayload.reason.trim())
+                ? rawPayload.reason.trim()
+                : ((typeof rawPayload?.error?.reason === 'string' && rawPayload.error.reason.trim()) ? rawPayload.error.reason.trim() : null);
+            const rawMessage = rawPayload?.error?.message || rawPayload?.error || rawPayload?.message || 'بررسی قیمت سبد ممکن نیست.';
+            const rawText = typeof rawMessage === 'string' ? rawMessage : 'بررسی قیمت سبد ممکن نیست.';
+            const shown = buyerFacingText(rawText, rawReason);
+            if (
+                (typeof rawMessage === 'string' && shown !== rawText)
+                || rawReason === 'SHIPPING_CONFIG_ERROR'
+                || rawReason === 'CARRIER_UNAVAILABLE'
+            ) {
+                console.error('[PREVIEW_SHIPPING_CONFLICT]', response.status, { reason: rawReason, message: rawText });
+            }
+            return NextResponse.json(
+                rawReason ? { error: shown, reason: rawReason } : { error: shown },
+                { status: response.status },
+            );
         }
+        const data = forBuyer(rawPayload);
         return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } });
     } catch {
         return NextResponse.json({ error: 'ارتباط با سرویس قیمت‌گذاری برقرار نشد.' }, { status: 503 });

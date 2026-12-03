@@ -13,7 +13,11 @@ export function previewCourseCart(body, jwt, signal) {
             body: JSON.stringify(body), cache: 'no-store',
         }).then(async response => {
             const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'بررسی قیمت سبد ممکن نیست.');
+            if (!response.ok) {
+                const error = new Error(data.error || 'بررسی قیمت سبد ممکن نیست.');
+                if (data.reason) error.reason = data.reason;
+                throw error;
+            }
             return data;
         });
         previews.set(key, pending);

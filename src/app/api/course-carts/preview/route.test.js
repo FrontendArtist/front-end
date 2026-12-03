@@ -38,11 +38,36 @@ test('نام حامل در خطا و برچسب ارسال به خریدار ن�
     });
     const failed = await POST(request({ externalCourseIds: ['one'] }));
     expect(failed.status).toBe(409);
-    expect((await failed.json()).error).toBe('برآورد هزینهٔ ارسال از شرکت پستی ممکن نیست.');
+    expect((await failed.json()).error).toBe('محاسبهٔ هزینهٔ ارسال این سبد ممکن نیست. لطفاً کمی بعد دوباره تلاش کنید.');
 });
 test('خطای قرارداد و قطع سرویس به موفقیت تبدیل نمی‌شوند', async () => {
     fetch.mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ error: 'کوپن معتبر نیست.' }) });
     expect((await POST(request({ externalCourseIds: ['one'] }))).status).toBe(400);
     fetch.mockRejectedValueOnce(new Error('offline'));
     expect((await POST(request({ externalCourseIds: ['one'] }))).status).toBe(503);
+});
+
+test('لاگ [PREVIEW_SHIPPING_CONFLICT] پیام خام و reason استرپی را پیش از پاک‌سازی ثبت می‌کند و reason را برمی‌گرداند', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    fetch.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+            error: 'جزئیات داخلی تنظیمات ارسال پستکس',
+            reason: 'SHIPPING_CONFIG_ERROR',
+        }),
+    });
+    const res = await POST(request({ externalCourseIds: ['one'] }));
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body).toEqual({
+        error: 'محاسبهٔ هزینهٔ ارسال این سبد ممکن نیست. لطفاً کمی بعد دوباره تلاش کنید.',
+        reason: 'SHIPPING_CONFIG_ERROR',
+    });
+    expect(errorSpy).toHaveBeenCalledWith(
+        '[PREVIEW_SHIPPING_CONFLICT]',
+        409,
+        { reason: 'SHIPPING_CONFIG_ERROR', message: 'جزئیات داخلی تنظیمات ارسال پستکس' },
+    );
+    errorSpy.mockRestore();
 });

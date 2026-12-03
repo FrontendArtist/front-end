@@ -43,5 +43,5 @@ export async function POST(_request, { params }) {
     else if (result.conflict) status = 409;
     else if (!result.networkError) status = 500;
 
-    return NextResponse.json({ success: false, error: buyerFacingText(result.error) }, { status });
+    return NextResponse.json({ success: false, error: buyerFacingText(result.error, result.reason) }, { status });
 }

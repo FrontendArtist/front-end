@@ -240,3 +240,15 @@ test('پیش‌نمایش مختلط استراپی که شامل فیلد items
     expect(sameCourseCartPrice(strapiMixedPreview, byeMoneyCart)).toBe(true);
 });
 
+test('در خطای پیش‌نمایش سبد، فیلد reason روی Error حفظ می‌شود', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: 'پیام خطا', reason: 'CARRIER_UNAVAILABLE' }),
+    });
+    await expect(previewCourseCart({ externalCourseIds: ['err-reason'] }, 'jwt')).rejects.toMatchObject({
+        message: 'پیام خطا',
+        reason: 'CARRIER_UNAVAILABLE',
+    });
+});
+

@@ -631,14 +631,14 @@ test('نام حامل در خطای سبد و برچسب ارسال خریدار
     expect(screen.queryByText(/پستکس/)).toBeNull();
     unmount();
 
-    previewCourseCart.mockRejectedValueOnce(new Error('برآورد هزینهٔ ارسال از پستکس ممکن نیست.'));
+    previewCourseCart.mockRejectedValueOnce(new Error('برآورد هزینهٔ ارسال از پستکس ممکن نیست. Postex رد کرد.'));
     render(<CartPage />);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('برآورد هزینهٔ ارسال از شرکت پستی ممکن نیست.');
-    expect(alert.textContent).not.toContain('پستکس');
+    expect(alert.textContent).toContain('محاسبهٔ هزینهٔ ارسال این سبد ممکن نیست.');
+    expect(alert.textContent).not.toMatch(/پستکس|Postex/);
 });
 
-test('خطای عدم تنظیم هزینه ارسال برای کالای فیزیکی در سایدبار سبد خرید نمایش داده می‌شود', async () => {
+test('خطای تنظیم ارسال فروشگاه در سایدبار با جملهٔ عمومی نشان داده می‌شود', async () => {
     previewCourseCart.mockRejectedValueOnce(new Error('خرید کالای فیزیکی تا تنظیم مبلغ ارسال فعال نیست.'));
     useCartStore.setState({
         items: [
@@ -648,8 +648,8 @@ test('خطای عدم تنظیم هزینه ارسال برای کالای فی�
 
     render(<CartPage />);
     const alert = await screen.findByRole('alert');
-    expect(alert).toBeTruthy();
-    expect(alert.textContent).toContain('خرید کالای فیزیکی تا تنظیم مبلغ ارسال فعال نیست.');
+    expect(alert.textContent).toContain('محاسبهٔ هزینهٔ ارسال این سبد ممکن نیست.');
+    expect(alert.textContent).not.toContain('تنظیم مبلغ ارسال');
     expect(screen.getByRole('button', { name: 'بررسی دوباره' })).toBeTruthy();
 });
 
@@ -933,4 +933,52 @@ test('تغییر addressVersion کالای فیزیکی cartId تازه می‌�
     expect(prepareCourseCart.mock.calls.at(-1)[0].cartId).toBe(courseId);
     expect(getCourseCartId).toHaveBeenLastCalledWith(7, ['course-1'], null, expect.any(Number), expect.any(Array), null);
     delete global.fetch;
+});
+
+test('خطای پیش‌نمایش و پرداخت با reason ساختاریافته به پیام خریدار نگاشت می‌شود و بدون reason به متن برمی‌گردد', async () => {
+    useCartStore.setState({
+        items: [{ id: 10, documentId: 'prod-doc-1', type: 'product', title: 'کتاب فیزیکی', price: 100, quantity: 1, slug: 'book' }],
+    });
+
+    const previewErr = Object.assign(new Error('متن فنی تغییریافته در سرور'), { reason: 'VALUE_EXCEEDS_CARRIER_CAP' });
+    previewCourseCart.mockRejectedValueOnce(previewErr);
+    const { unmount } = render(<CartPage />);
+    const previewAlert = await screen.findByRole('alert');
+    expect(previewAlert.textContent).toContain('مبلغ کالاهای این سبد از سقف مجاز ارسال بیشتر است. تعداد یا اقلام را کم کنید.');
+    expect(previewAlert.textContent).not.toContain('متن فنی تغییریافته');
+    unmount();
+
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+            address: {
+                recipientName: 'گیرنده',
+                recipientPhone: '09120000000',
+                fullAddress: 'تهران، خیابان آزادی، پلاک ۱',
+                cityLink: { documentId: 'c1', name: 'تهران', province: { name: 'تهران' } },
+            },
+        }),
+    });
+    previewCourseCart.mockResolvedValue({
+        couponCode: null, originalTotalInNoor: 100, itemDiscountInNoor: 0, couponDiscountInNoor: 0,
+        shippingAmountInNoor: 10, priceInNoor: 110,
+        items: [{ externalId: 'prod-doc-1', externalCourseId: 'prod-doc-1', title: 'کتاب فیزیکی', type: 'product', basePriceInNoor: 100, priceInNoor: 100, quantity: 1 }],
+    });
+    const checkoutErr = Object.assign(new Error('any raw checkout error'), { reason: 'MULTIPLE_ORIGINS' });
+    prepareCourseCart.mockRejectedValueOnce(checkoutErr);
+
+    const view2 = render(<CartPage />);
+    fireEvent.click(await purchaseButton());
+    expect(await screen.findByText('این کالاها را نمی‌توان در یک سفارش با هم فرستاد. یکی را حذف کنید و جداگانه بخرید.')).toBeTruthy();
+    view2.unmount();
+
+    // رفتار بازگشت (fallback) برای خطای بدون reason
+    prepareCourseCart.mockRejectedValueOnce(new Error('آدرس ارسال معتبر نیست.'));
+    render(<CartPage />);
+    fireEvent.click(await purchaseButton());
+    expect(await screen.findByText('آدرس ارسال کامل نیست. لطفاً آدرس را بررسی کنید.')).toBeTruthy();
+
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
 });

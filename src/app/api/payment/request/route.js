@@ -163,7 +163,7 @@ export async function POST(request) {
     } catch (error) {
         console.error('[POST /api/payment/request Error]:', error);
         return NextResponse.json(
-            { success: false, message: buyerFacingText(error.message) || 'خطای غیرمنتظره در ثبت درخواست پرداخت' },
+            { success: false, message: buyerFacingText(error.message, error.reason) || 'خطای غیرمنتظره در ثبت درخواست پرداخت' },
             { status: 500 }
         );
     }

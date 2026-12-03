@@ -82,7 +82,9 @@ export async function executeNoorCoursePurchase({
         });
         const payment = await response.json().catch(() => ({}));
         if (!response.ok || !payment.success) {
-            throw new Error(payment.message || payment.error || 'شروع پرداخت آنلاین ممکن نیست. لطفاً دوباره تلاش کنید.');
+            const error = new Error(payment.message || payment.error || 'شروع پرداخت آنلاین ممکن نیست. لطفاً دوباره تلاش کنید.');
+            if (payment.reason) error.reason = payment.reason;
+            throw error;
         }
         if (payment.paidWithWallet) {
             purchaseResult = payment;
@@ -169,7 +171,11 @@ export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline =
             body: JSON.stringify({ paymentType: 'course_cart', cartId }),
         });
         const payment = await response.json().catch(() => ({}));
-        if (!response.ok || !payment.success) throw new Error(payment.message || payment.error || 'شروع پرداخت ممکن نیست.');
+        if (!response.ok || !payment.success) {
+            const error = new Error(payment.message || payment.error || 'شروع پرداخت ممکن نیست.');
+            if (payment.reason) error.reason = payment.reason;
+            throw error;
+        }
         if (!payment.paidWithWallet && !payment.alreadyProcessing) {
             if (!payment.token || !payment.topUpRequestId) throw new Error('پاسخ پرداخت معتبر نیست.');
             submitGatewayPayment(payment);
