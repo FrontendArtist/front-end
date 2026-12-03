@@ -224,8 +224,8 @@ export function getAmountRows(order) {
     }
     const shipping = Number(summary?.shippingAmountInNoor);
     const hasProduct = (order?.items || []).some(isProduct);
-    if (shipping > 0) rows.push({ key: 'shipping', label: 'هزینهٔ ارسال', value: formatNoor(shipping) });
-    else if (hasProduct && summary?.shippingAmountInNoor != null) rows.push({ key: 'shipping', label: 'هزینهٔ ارسال', value: 'رایگان' });
+    if (shipping > 0) rows.push({ key: 'shipping', label: 'هزینهٔ ارسال و بسته‌بندی', value: formatNoor(shipping) });
+    else if (hasProduct && summary?.shippingAmountInNoor != null) rows.push({ key: 'shipping', label: 'هزینهٔ ارسال و بسته‌بندی', value: 'رایگان' });
 
     const finalAmount = order?.totalPrice ?? summary?.finalAmountInNoor;
     if (

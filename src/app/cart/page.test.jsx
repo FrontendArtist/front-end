@@ -626,7 +626,7 @@ test('نام حامل در خطای سبد و برچسب ارسال خریدار
         ],
     });
     const { unmount } = render(<CartPage />);
-    expect(await screen.findByText('برآورد هزینه ارسال:')).toBeTruthy();
+    expect(await screen.findByText('برآورد هزینهٔ ارسال و بسته‌بندی:')).toBeTruthy();
     expect(screen.queryByText(/پستکس/)).toBeNull();
     unmount();
 
