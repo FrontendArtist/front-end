@@ -1,6 +1,7 @@
 import { verifySepTransaction, reverseSepTransaction, getSepErrorMessage, SEP_TERMINAL_ID } from './sepPayment';
 import { claimAttempt, updateAttempt, getTopUpConfirmation, isConfirmedTopUp,
   recordGatewayOutcome, deliverGatewayOutcome } from './gatewayTopUp';
+import { invalidateProductsCache } from './revalidateCache';
 
 const DEFINITIVE_UNPAID_STATES = {
   CanceledByUser: '1', Failed: '3', InvalidParameters: '5',
@@ -270,6 +271,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
   const delivery = await deliverGatewayOutcome(recorded).catch(() => ({ ok: false }));
   if (delivery.ok) {
     await updateAttempt(verified, { status: 'confirmed', lastAttemptAtUtc: new Date().toISOString() });
+    invalidateProductsCache();
     const resolvedTraceNo = detail.StraceNo || traceNo || detail.RRN;
     return result({
       status: 'success',

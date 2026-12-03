@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import { ChevronDown, BookOpen, Package } from 'lucide-react';
 import { useAccountOrders } from '@/hooks/useAccountOrders';
 import { fetchProfileCartData } from '@/lib/client/profileClientApi';
 import { isOrderPaid } from '@/lib/constants/orderConstants';
@@ -11,7 +12,6 @@ import { isChapterOrderItem } from '@/lib/courseAccessUtils';
 import CardSkeletonHorizontal from '@/components/ui/Skeleton/CardSkeletonHorizontal';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
 import styles from './PurchasesList.module.scss';
-import cartStyles from '@/app/cart/Cart.module.scss'; // Reuse cart styles
 
 export default function PurchasesList() {
     const { orders, isLoading, error, fetchOrders, hasFetched } = useAccountOrders();
@@ -19,7 +19,15 @@ export default function PurchasesList() {
     const [profileCourses, setProfileCourses] = useState([]);
     const [courseCatalog, setCourseCatalog] = useState([]);
     const [refreshAttempt, setRefreshAttempt] = useState(0);
+    const [expandedSections, setExpandedSections] = useState({ courses: true, products: true });
     const userId = sessionStatus === 'authenticated' ? session?.user?.id : null;
+
+    const toggleSection = (sectionKey) => {
+        setExpandedSections(prev => ({
+            ...prev,
+            [sectionKey]: !prev[sectionKey]
+        }));
+    };
 
     useEffect(() => {
         fetchOrders(true);
@@ -113,7 +121,7 @@ export default function PurchasesList() {
     const productRows = [];
     const seenRowKeys = new Set();
 
-    const pushRow = (item, fallbackKey) => {
+    const pushRow = (item, fallbackKey, orderMeta = null) => {
         if (!item || typeof item !== 'object') return;
 
         const isChapter = isChapterOrderItem(item);
@@ -145,15 +153,25 @@ export default function PurchasesList() {
         }
         seenRowKeys.add(rowKey);
 
-        const row = { ...item, __key: rowKey, __isChapter: isChapter };
+        const row = {
+            ...item,
+            __key: rowKey,
+            __isChapter: isChapter,
+            __orderDate: orderMeta?.date || item.purchasedAtUtc || item.createdAt || null,
+            __orderNumber: orderMeta?.orderNumber || null,
+        };
         (isCourseItem ? courseRows : productRows).push(row);
     };
 
     paidOrders.forEach((order, orderIndex) => {
         const items = order.attributes?.items || order.items;
         if (!Array.isArray(items)) return;
+        const orderMeta = {
+            date: order.attributes?.createdAt || order.createdAt || order.purchasedAtUtc || null,
+            orderNumber: order.attributes?.orderNumber || order.orderNumber || null,
+        };
         items.forEach((item, itemIndex) => {
-            pushRow(item, `${order.documentId || order.id || orderIndex}-${itemIndex}`);
+            pushRow(item, `${order.documentId || order.id || orderIndex}-${itemIndex}`, orderMeta);
         });
     });
 
@@ -183,12 +201,9 @@ export default function PurchasesList() {
     const courses = courseRows;
     const products = productRows;
 
-    const formatPrice = (price) => {
-        return Number(price || 0).toLocaleString('fa-IR');
-    };
-
     const renderItem = (item, isCourse) => {
         const isChapter = Boolean(item.__isChapter);
+        const itemKey = item.__key || item.documentId || item.id || item.slug;
         const itemUrl = isCourse
             ? resolvePurchasedCourseHref(item, courseCatalog)
             : (item.slug ? `/product/${item.slug}` : '');
@@ -196,113 +211,108 @@ export default function PurchasesList() {
             ? resolvePurchasedCourseTitle(item, courseCatalog)
             : (item.title || '');
         const isFreeItem = item.isFree || item.price === 0;
-
-        const imageStyle = {
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'rgba(246, 217, 130, 0.08)',
-            borderRadius: '10px'
-        };
-
-        const imageContent = isCourse ? (
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--color-primary)' }}>
-                <path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z" />
-                <path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z" />
-            </svg>
-        ) : (
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--color-primary)' }}>
-                <circle cx="9" cy="21" r="1" />
-                <circle cx="20" cy="21" r="1" />
-                <path d="M1 1h4l2.68 13.39a2 2 0 001.61H18a2 2 0 002-1.61L23 6H6" />
-            </svg>
-        );
-
-        const infoContent = (
-            <>
-                <h3 className={cartStyles.itemTitle}>{displayTitle || (isCourse ? 'دوره آموزشی' : 'محصول')}</h3>
-                <div className={cartStyles.itemPrice}>
-                    {isFreeItem ? 'رایگان' : <PriceWithHint price={item.price} size="sm" />}
-                </div>
-                <span className={cartStyles.courseLabel}>
-                    {isChapter ? 'فصل آموزشی' : isCourse ? 'دوره آموزشی' : 'محصول فیزیکی'}
-                </span>
-            </>
-        );
+        const typeLabel = isChapter ? 'فصل آموزشی' : isCourse ? 'دوره آموزشی' : 'محصول فیزیکی';
 
         return (
-            <div key={item.__key || item.documentId || item.id || item.slug} className={cartStyles.cartItem}>
-                {/* 1. تصویر/آیکون */}
-                {itemUrl ? (
-                    <Link href={itemUrl} className={cartStyles.itemImage} style={imageStyle}>
-                        {imageContent}
-                    </Link>
-                ) : (
-                    <div className={cartStyles.itemImage} style={imageStyle}>
-                        {imageContent}
+            <div key={itemKey} className={styles.itemCard}>
+                <div className={styles.itemHeader}>
+                    <div className={styles.itemInfoGroup}>
+                        <div className={styles.itemIcon}>
+                            {isCourse ? <BookOpen size={22} /> : <Package size={22} />}
+                        </div>
+
+                        <div className={styles.itemSummary}>
+                            <h4 className={styles.itemTitle}>
+                                {displayTitle || (isCourse ? 'دوره آموزشی' : 'محصول')}
+                            </h4>
+                            <div className={styles.itemMeta}>
+                                <span className={styles.typeBadge}>{typeLabel}</span>
+                                <span className={styles.priceInline}>
+                                    {isFreeItem ? 'رایگان' : <PriceWithHint price={item.price} size="sm" />}
+                                </span>
+                                {!isCourse && (item.quantity || 1) > 1 && (
+                                    <span className={styles.qtyBadge}>
+                                        تعداد: {(item.quantity || 1).toLocaleString('fa-IR')}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                )}
 
-                {/* 2. اطلاعات آیتم */}
-                {itemUrl ? (
-                    <Link href={itemUrl} className={cartStyles.itemInfo}>
-                        {infoContent}
-                    </Link>
-                ) : (
-                    <div className={cartStyles.itemInfo}>
-                        {infoContent}
+                    <div className={styles.itemHeaderActions}>
+                        {itemUrl ? (
+                            <Link href={itemUrl} className={styles.viewBtn}>
+                                مشاهده
+                            </Link>
+                        ) : (
+                            <span
+                                className={`${styles.viewBtn} ${styles.viewBtnDisabled}`}
+                                aria-disabled="true"
+                            >
+                                —
+                            </span>
+                        )}
                     </div>
-                )}
-
-                {/* 3. فضای خالی (برای حفظ ساختار 5 ستونه) */}
-                <div className={cartStyles.spacer}></div>
-
-                {/* 4. تعداد کالا / یا مبلغ کل */}
-                <div className={cartStyles.itemTotal} style={{ color: 'var(--color-text-primary)' }}>
-                    {!isCourse && (item.quantity || 1) > 1 ? `تعداد کل: ${item.quantity || 1}` : ''}
                 </div>
-
-                {/* 5. دکمه مشاهده؛ بدون اسلاگ معتبر لینک مرده ساخته نمی‌شود */}
-                {itemUrl ? (
-                    <Link href={itemUrl} className={styles.viewBtn}>
-                        مشاهده
-                    </Link>
-                ) : (
-                    <span className={styles.viewBtn} aria-disabled="true" style={{ opacity: 0.45, cursor: 'default' }}>
-                        —
-                    </span>
-                )}
             </div>
         );
     };
 
     return (
         <div className={styles.purchases}>
-            <h2 className={styles.purchases__title}>محصولات و دوره‌های من</h2>
+            <h2 className={styles.purchases__title}>خریدهای من</h2>
 
             {courses.length === 0 && products.length === 0 ? (
                 <div className={styles.purchases__empty}>
                     <p>{isRetrying
-                        ?'در حال به‌روزرسانی فهرست خریدها…'
+                        ? 'در حال به‌روزرسانی فهرست خریدها…'
                         : 'شما تاکنون محصول یا دوره‌ای خریداری نکرده‌اید.'}</p>
                 </div>
             ) : (
                 <>
                     {courses.length > 0 && (
                         <div className={styles.purchases__section}>
-                            <h3 className={styles.purchases__sectionTitle}>دوره‌های آموزشی ({courses.length})</h3>
-                            <div className={cartStyles.itemsList}>
-                                {courses.map((course) => renderItem(course, true))}
-                            </div>
+                            <button
+                                type="button"
+                                className={styles.purchases__sectionToggle}
+                                onClick={() => toggleSection('courses')}
+                                aria-expanded={expandedSections.courses}
+                            >
+                                <h3 className={styles.purchases__sectionTitle}>
+                                    دوره‌های آموزشی ({courses.length})
+                                </h3>
+                                <span className={`${styles.sectionChevron} ${expandedSections.courses ? styles.sectionChevronOpen : ''}`}>
+                                    <ChevronDown size={18} />
+                                </span>
+                            </button>
+                            {expandedSections.courses && (
+                                <div className={styles.itemsList}>
+                                    {courses.map((course) => renderItem(course, true))}
+                                </div>
+                            )}
                         </div>
                     )}
 
                     {products.length > 0 && (
                         <div className={styles.purchases__section}>
-                            <h3 className={styles.purchases__sectionTitle}>محصولات فیزیکی ({products.length})</h3>
-                            <div className={cartStyles.itemsList}>
-                                {products.map((product) => renderItem(product, false))}
-                            </div>
+                            <button
+                                type="button"
+                                className={styles.purchases__sectionToggle}
+                                onClick={() => toggleSection('products')}
+                                aria-expanded={expandedSections.products}
+                            >
+                                <h3 className={styles.purchases__sectionTitle}>
+                                    محصولات فیزیکی ({products.length})
+                                </h3>
+                                <span className={`${styles.sectionChevron} ${expandedSections.products ? styles.sectionChevronOpen : ''}`}>
+                                    <ChevronDown size={18} />
+                                </span>
+                            </button>
+                            {expandedSections.products && (
+                                <div className={styles.itemsList}>
+                                    {products.map((product) => renderItem(product, false))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </>

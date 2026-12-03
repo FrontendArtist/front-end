@@ -67,10 +67,12 @@ function CheckoutResultContent() {
     const isVerifiedCourse = isCoursePurchase && checkout.phase === 'completed';
     // سفارش دارای کالای فیزیکی (فقط‌کالا یا مختلط) متن کلی و بی‌طرف می‌گیرد؛ فقط‌دوره متن دوره‌محور فعلی را نگه می‌دارد
     const isPhysicalEntry = (entry) => entry?.itemType === 'Product' || entry?.type === 'product';
-    const hasPhysicalItem = isCoursePurchase && (
-        (checkout.courses || []).some(isPhysicalEntry) ||
-        (Array.isArray(checkout.receipts) ? checkout.receipts : []).some(isPhysicalEntry)
-    );
+    const checkoutEntries = [
+        ...(checkout.courses || []),
+        ...(Array.isArray(checkout.receipts) ? checkout.receipts : [])
+    ];
+    const hasPhysicalItem = isCoursePurchase && checkoutEntries.some(isPhysicalEntry);
+    const isProductOnly = hasPhysicalItem && checkoutEntries.every(isPhysicalEntry);
     const reviewNoticeText = useReviewNoticeText(isReviewOrPending);
     const courseMessage = checkout.phase === 'checking' ? (hasPhysicalItem ? 'در حال بررسی نتیجه خرید…' : 'در حال بررسی نتیجه خرید و فعال‌سازی دوره‌ها…')
         : checkout.phase === 'completed' ? (hasPhysicalItem ? 'خرید شما با موفقیت ثبت شد.' : 'خرید با موفقیت انجام شد و دسترسی همه دوره‌ها برای شما فعال است.')
@@ -679,21 +681,35 @@ function CheckoutResultContent() {
                     <div className={styles.bottomActions}>
                         {isCoursePurchase ? (
                             isSuccess ? (
-                                <>
-                                    <Link href="/profile/purchases" className={styles.primaryButton}>
-                                        <GraduationCap size={18} />
-                                        مشاهده دوره‌های من
-                                    </Link>
-                                    <div className={styles.textLinks}>
-                                        <Link href="/profile/orders" className={styles.textLink}>
+                                isProductOnly ? (
+                                    <>
+                                        <Link href="/profile/orders" className={styles.primaryButton}>
+                                            <Receipt size={18} />
                                             سفارش‌های من
                                         </Link>
-                                        <span className={styles.textLinkDot}>•</span>
-                                        <Link href="/profile/wallet" className={styles.textLink}>
-                                            کیف پول
+                                        <div className={styles.textLinks}>
+                                            <Link href="/profile/wallet" className={styles.textLink}>
+                                                کیف پول
+                                            </Link>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Link href="/profile/purchases" className={styles.primaryButton}>
+                                            <GraduationCap size={18} />
+                                            مشاهده خریدهای من
                                         </Link>
-                                    </div>
-                                </>
+                                        <div className={styles.textLinks}>
+                                            <Link href="/profile/orders" className={styles.textLink}>
+                                                سفارش‌های من
+                                            </Link>
+                                            <span className={styles.textLinkDot}>•</span>
+                                            <Link href="/profile/wallet" className={styles.textLink}>
+                                                کیف پول
+                                            </Link>
+                                        </div>
+                                    </>
+                                )
                             ) : isReviewOrPending ? (
                                 <>
                                     <div className={styles.actions}>
@@ -707,10 +723,14 @@ function CheckoutResultContent() {
                                         </Link>
                                     </div>
                                     <div className={styles.textLinks}>
-                                        <Link href="/profile/purchases" className={styles.textLink}>
-                                            مشاهده دوره‌های من
-                                        </Link>
-                                        <span className={styles.textLinkDot}>•</span>
+                                        {!isProductOnly && (
+                                            <>
+                                                <Link href="/profile/purchases" className={styles.textLink}>
+                                                    مشاهده خریدهای من
+                                                </Link>
+                                                <span className={styles.textLinkDot}>•</span>
+                                            </>
+                                        )}
                                         <Link href="/profile/orders" className={styles.textLink}>
                                             سفارش‌های من
                                         </Link>
@@ -736,10 +756,14 @@ function CheckoutResultContent() {
                                                 <span className={styles.textLinkDot}>•</span>
                                             </>
                                         )}
-                                        <Link href="/profile/purchases" className={styles.textLink}>
-                                            مشاهده دوره‌های من
-                                        </Link>
-                                        <span className={styles.textLinkDot}>•</span>
+                                        {!isProductOnly && (
+                                            <>
+                                                <Link href="/profile/purchases" className={styles.textLink}>
+                                                    مشاهده خریدهای من
+                                                </Link>
+                                                <span className={styles.textLinkDot}>•</span>
+                                            </>
+                                        )}
                                         <Link href="/profile/orders" className={styles.textLink}>
                                             سفارش‌های من
                                         </Link>
@@ -770,12 +794,12 @@ function CheckoutResultContent() {
                                     ) : (
                                         <Link href="/profile/purchases" className={styles.primaryButton}>
                                             <GraduationCap size={18} />
-                                            مشاهده دوره‌های من
+                                            مشاهده خریدهای من
                                         </Link>
                                     )}
                                     <div className={styles.textLinks}>
                                         <Link href="/profile/purchases" className={styles.textLink}>
-                                            دوره‌های من
+                                            خریدهای من
                                         </Link>
                                         <span className={styles.textLinkDot}>•</span>
                                         <Link href="/" className={styles.textLink}>
@@ -798,7 +822,7 @@ function CheckoutResultContent() {
                                 </div>
                                 <div className={styles.textLinks}>
                                     <Link href="/profile/purchases" className={styles.textLink}>
-                                        دوره‌های من
+                                        خریدهای من
                                     </Link>
                                     <span className={styles.textLinkDot}>•</span>
                                     <Link href="/" className={styles.textLink}>
@@ -814,7 +838,7 @@ function CheckoutResultContent() {
                                 </Link>
                                 <div className={styles.textLinks}>
                                     <Link href="/profile/purchases" className={styles.textLink}>
-                                        دوره‌های من
+                                        خریدهای من
                                     </Link>
                                     <span className={styles.textLinkDot}>•</span>
                                     <Link href="/" className={styles.textLink}>

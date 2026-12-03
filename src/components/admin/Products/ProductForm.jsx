@@ -18,7 +18,6 @@ import AdminButton from '../Shared/AdminButton';
 import { uploadMedia } from '@/lib/client/admin/mediaClient';
 import { createProduct, updateProduct, deleteProduct } from '@/lib/client/admin/productsClient';
 import { STRAPI_API_URL } from '@/lib/api';
-import { Editor } from '@tinymce/tinymce-react';
 import styles from './Products.module.scss';
 
 const STRAPI_URL = STRAPI_API_URL;
@@ -110,13 +109,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
     const router = useRouter();
     const { toasts, addToast } = useToast();
     const fileInputRef = useRef(null);
-    const editorRef = useRef(null);
     const isEdit = !!product;
-
-    const [isMounted, setIsMounted] = useState(false);
-    useEffect(() => {
-        setIsMounted(true);
-    }, []);
 
     // ── Form fields state ────────────────────────────────────────────────────
     const [title, setTitle] = useState(product?.title || '');
@@ -143,7 +136,6 @@ export default function ProductForm({ product = null, categories = [], tags = []
     const [stock, setStock] = useState(product?.stock ?? '');
     const [isAvailable, setIsAvailable] = useState(product?.isAvailable ?? true);
     const [shortDescription, setShortDescription] = useState(product?.shortDescription || '');
-    const [content, setContent] = useState(product?.content || '');
     const [specifications, setSpecifications] = useState(() =>
         Array.isArray(product?.specifications) ? product.specifications : []
     );
@@ -303,9 +295,6 @@ export default function ProductForm({ product = null, categories = [], tags = []
                     }))
                 : [];
 
-            // Get content from TinyMCE editor if available
-            const currentContent = editorRef.current ? editorRef.current.getContent() : content;
-
             // Filter out empty specifications
             const cleanSpecs = specifications
                 .filter((s) => s.key?.trim() || s.value?.trim())
@@ -324,7 +313,6 @@ export default function ProductForm({ product = null, categories = [], tags = []
                 stock: stock !== '' ? Number(stock) : null,
                 isAvailable,
                 shortDescription: shortDescription.trim() || null,
-                content: currentContent.trim() || null,
                 specifications: cleanSpecs,
                 description: descriptionBlocks,
                 images: allImageIds,
@@ -543,43 +531,6 @@ export default function ProductForm({ product = null, categories = [], tags = []
                             </span>
                         </div>
 
-                        {/* ── محتوای عمیق (TinyMCE Rich Text Editor) ─────── */}
-                        <div className={`${styles.field} ${styles['field--full']}`}>
-                            <label>محتوای کامل و عمیق (ویرایشگر بصری TinyMCE)</label>
-                            {isMounted ? (
-                                <Editor
-                                    tinymceScriptSrc="/tinymce/tinymce.min.js"
-                                    onInit={(_evt, editor) => (editorRef.current = editor)}
-                                    initialValue={product?.content || content || ''}
-                                    init={{
-                                        height: 480,
-                                        menubar: false,
-                                        license_key: 'gpl',
-                                        language: 'fa',
-                                        language_url: '/tinymce/langs/fa.js',
-                                        directionality: 'rtl',
-                                        plugins: [
-                                            'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
-                                            'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
-                                            'insertdatetime', 'media', 'table', 'help', 'wordcount'
-                                        ],
-                                        toolbar: 'undo redo | blocks | ' +
-                                            'bold italic forecolor | alignright aligncenter alignleft alignjustify | ' +
-                                            'bullist numlist outdent indent | ' +
-                                            'table link image media | code preview fullscreen | removeformat',
-                                        content_style: 'body { font-family:tahoma,arial,sans-serif; font-size:14px; direction: rtl; text-align: right; }'
-                                    }}
-                                />
-                            ) : (
-                                <div style={{ height: 480, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-primary)' }}>
-                                    در حال بارگذاری ویرایشگر...
-                                </div>
-                            )}
-                            <span className={styles.hint}>
-                                می‌توانید از منوی تیترها (Blocks) عنوان‌های «Heading 2» یا «Heading 3» انتخاب کنید تا فهرست مطالب (TOC) در صفحه محصول به‌صورت خودکار ایجاد شود.
-                            </span>
-                        </div>
-
                         {/* ── مشخصات فنی (Key-Value) ───────────────────── */}
                         <div className={`${styles.field} ${styles['field--full']}`}>
                             <label>مشخصات فنی (جدول ویژگی‌ها)</label>
@@ -631,9 +582,9 @@ export default function ProductForm({ product = null, categories = [], tags = []
                             </div>
                         </div>
 
-                        {/* ── توضیحات عمومی ───────────────────────────── */}
+                        {/* ── توضیحات محصول ────────────────────────────── */}
                         <div className={`${styles.field} ${styles['field--full']}`}>
-                            <label htmlFor="pf-description">توضیحات پیش‌فرض (Blocks)</label>
+                            <label htmlFor="pf-description">توضیحات کامل محصول (Blocks)</label>
                             <textarea
                                 id="pf-description"
                                 className={styles.textarea}
