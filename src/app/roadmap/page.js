@@ -201,21 +201,21 @@ export default function RoadmapPage() {
               </div>
 
               <div className={styles.desktopTopRightCol}>
-                <div className={`${styles.nodeCardDesktop} ${styles.nodeTwoLineDesktop}`}>
+                <Link href="/courses/theLostCity" className={`${styles.nodeCardDesktop} ${styles.nodeTwoLineDesktop}`}>
                   <span className={styles.nodeTextDesktop}>
                     شروع آموزش: تماشای دو جلسه
                     <br />
                     «راز شهر گم‌شده»
                   </span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow compact={true} />
 
-                <div className={styles.nodeCardDesktop}>
+                <Link href="/courses/az-khak-ta-aflak" className={styles.nodeCardDesktop}>
                   <span className={styles.nodeTextDesktop}>
                     از خاک تا افلاک: قدم‌های ۱ تا ۵
                   </span>
-                </div>
+                </Link>
               </div>
             </div>
 
@@ -226,48 +226,48 @@ export default function RoadmapPage() {
             <div className={styles.desktopParallelRow}>
               {/* شاخه میانی-چپ: ۳ مرحله */}
               <div className={styles.desktopParallelLeftCol}>
-                <div className={styles.nodeCardDesktop}>
+                <Link href="/courses/az-khak-ta-aflak" className={styles.nodeCardDesktop}>
                   <span className={styles.nodeTextDesktop}>
                     ادامه «از خاک تا افلاک»: قدم‌های ۶ تا ۱۳
                   </span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow stretch={true} compact={true} />
 
-                <div className={styles.nodeCardDesktop}>
+                <Link href="/courses/az-khak-ta-aflak" className={styles.nodeCardDesktop}>
                   <span className={styles.nodeTextDesktop}>تغییر مسیر: «۲ قدم»</span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow stretch={true} compact={true} />
 
-                <div className={styles.nodeCardDesktop}>
+                <Link href="/courses/mohajerat-az-khak-be-aflak" className={styles.nodeCardDesktop}>
                   <span className={styles.nodeTextDesktop}>مهاجرت: «۳ قدم»</span>
-                </div>
+                </Link>
               </div>
 
               {/* شاخه راست: ۴ مرحله */}
               <div className={styles.desktopParallelRightCol}>
-                <div className={styles.nodeCardDesktop}>
+                <Link href="/courses/shadows" className={styles.nodeCardDesktop}>
                   <span className={styles.nodeTextDesktop}>شناخت سایه‌های درون</span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow compact={true} />
 
-                <div className={styles.nodeCardDesktop}>
+                <Link href="/courses/ezdevaj" className={styles.nodeCardDesktop}>
                   <span className={styles.nodeTextDesktop}>ازدواج کائناتی</span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow compact={true} />
 
-                <div className={styles.nodeCardDesktop}>
-                  <span className={styles.nodeTextDesktop}>کیمیاگری روح</span>
-                </div>
+                <Link href="/courses/kare-asheghane" className={styles.nodeCardDesktop}>
+                  <span className={styles.nodeTextDesktop}>کار عاشقانه</span>
+                </Link>
 
                 <InlineVerticalArrow compact={true} />
 
-                <div className={styles.nodeCardDesktop}>
+                <Link href="/courses/seven-chakras-seven-bodies" className={styles.nodeCardDesktop}>
                   <span className={styles.nodeTextDesktop}>شناخت هفت چاکرا</span>
-                </div>
+                </Link>
               </div>
             </div>
 
@@ -339,11 +339,11 @@ export default function RoadmapPage() {
                 </div>
               </div>
               <div className={styles.colRight}>
-                <div className={styles.nodeCard}>
+                <Link href="/courses/theLostCity" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     شروع آموزش: تماشای دو جلسه «راز شهر گم‌شده»
                   </span>
-                </div>
+                </Link>
               </div>
             </div>
 
@@ -354,11 +354,11 @@ export default function RoadmapPage() {
             <div className={styles.gridRow}>
               <div className={styles.colLeft} />
               <div className={styles.colRight}>
-                <div className={styles.nodeCard}>
+                <Link href="/courses/az-khak-ta-aflak" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     «از خاک تا افلاک»: قدم‌های ۱ تا ۵
                   </span>
-                </div>
+                </Link>
               </div>
             </div>
 
@@ -368,59 +368,59 @@ export default function RoadmapPage() {
             {/* ۴. دو شاخه آموزشی موازی */}
             <div className={`${styles.gridRow} ${styles.parallelBranchesRow}`}>
               <div className={styles.colLeftParallel}>
-                <div className={styles.nodeCard}>
+                <Link href="/courses/az-khak-ta-aflak" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     ادامه «از خاک تا افلاک»: قدم‌های ۶ تا ۱۳
                   </span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow />
 
-                <div className={styles.nodeCard}>
+                <Link href="/courses/az-khak-ta-aflak" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     «تغییر مسیر»: ۲ قدم
                   </span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow stretch={true} />
 
-                <div className={styles.nodeCard}>
+                <Link href="/courses/mohajerat-az-khak-be-aflak" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     «مهاجرت»: ۳ قدم
                   </span>
-                </div>
+                </Link>
               </div>
 
               <div className={styles.colRightParallel}>
-                <div className={styles.nodeCard}>
+                <Link href="/courses/shadows" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     «شناخت سایه‌های درون»
                   </span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow />
 
-                <div className={styles.nodeCard}>
+                <Link href="/courses/ezdevaj" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     «ازدواج کائناتی»
                   </span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow />
 
-                <div className={styles.nodeCard}>
+                <Link href="/courses/kare-asheghane" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
-                    «کیمیاگری روح»
+                    «کار عاشقانه»
                   </span>
-                </div>
+                </Link>
 
                 <InlineVerticalArrow />
 
-                <div className={styles.nodeCard}>
+                <Link href="/courses/seven-chakras-seven-bodies" className={styles.nodeCard}>
                   <span className={styles.nodeText}>
                     «شناخت هفت چاکرا»
                   </span>
-                </div>
+                </Link>
               </div>
             </div>
 

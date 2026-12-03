@@ -33,7 +33,7 @@ export const PRODUCTS_PAGE_SIZE = 12;
 /**
  * تعداد دوره‌ها در هر صفحه
  */
-export const COURSES_PAGE_SIZE = 9;
+export const COURSES_PAGE_SIZE = 21;
 
 
 /**
