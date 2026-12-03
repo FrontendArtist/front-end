@@ -610,7 +610,7 @@ export default function ByeMoneyOrderPanel({ order, onSummary, onPhysicalCancell
                                     )}
                                     {receipt.cartSummary.shippingAmountInNoor > 0 && (
                                         <div className={styles.expanded_field}>
-                                            <span className={styles.expanded_field__label}>هزینهٔ ارسال</span>
+                                            <span className={styles.expanded_field__label}>هزینهٔ ارسال و بسته‌بندی</span>
                                             <span className={styles.expanded_field__value}>{fa(receipt.cartSummary.shippingAmountInNoor)} نور</span>
                                         </div>
                                     )}

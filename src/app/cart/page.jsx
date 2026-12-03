@@ -804,8 +804,8 @@ export default function CartPage() {
                                 <div className={styles.summaryRow}>
                                     <span>
                                         {buyerFacingText(preview?.data?.shippingRuleLabel) === 'برآورد هزینه ارسال'
-                                            ? 'برآورد هزینه ارسال:'
-                                            : 'هزینه ارسال:'}
+                                            ? 'برآورد هزینهٔ ارسال و بسته‌بندی:'
+                                            : 'هزینهٔ ارسال و بسته‌بندی:'}
                                     </span>
                                     {isCartEligible && !preview?.data ? 'در انتظار بررسی' :
                                         (preview?.data?.shippingAmountInNoor === 0 ? (
