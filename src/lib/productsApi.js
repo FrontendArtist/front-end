@@ -74,7 +74,7 @@ export async function getProductCategoryPath(slug) {
   return withErrorHandling(
     async () => {
       const res = await apiClient(
-        `/api/products?filters[slug][$eq]=${encodeURIComponent(slug)}&fields[0]=slug&populate[categories][fields][0]=slug&populate[categories][fields][1]=isPrimary&populate[categories][populate][parent][fields][0]=slug`,
+        `/api/products?filters[slug][$eq]=${encodeURIComponent(slug)}&fields[0]=slug&populate[categories][fields][0]=slug&populate[categories][populate][parent][fields][0]=slug`,
         PRODUCT_CACHE_OPTIONS
       );
 
@@ -95,22 +95,13 @@ export async function getProductCategoryPath(slug) {
         return { ...attrs, parent: parentAttrs };
       });
 
-      // اولویت 1: دسته Primary
-      const primaryCat = normalizedCats.find(c => c.isPrimary === true);
-      if (primaryCat) {
-        if (primaryCat.parent?.slug) {
-          return { categorySlug: primaryCat.parent.slug, subcategorySlug: primaryCat.slug, productSlug: slug };
-        }
-        return { categorySlug: primaryCat.slug, subcategorySlug: null, productSlug: slug };
-      }
-
-      // اولویت 2: اولین دسته‌ای که parent دارد
+      // اولویت 1: اولین دسته‌ای که parent دارد (زیردسته)
       const deepCat = normalizedCats.find(c => c.parent?.slug);
       if (deepCat) {
         return { categorySlug: deepCat.parent.slug, subcategorySlug: deepCat.slug, productSlug: slug };
       }
 
-      // اولویت 3: Fallback
+      // اولویت 2: Fallback
       const firstCat = normalizedCats[0];
       return { categorySlug: firstCat.slug, subcategorySlug: null, productSlug: slug };
     },

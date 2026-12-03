@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import PurchasesList from '../PurchasesList';
 import { useSession } from 'next-auth/react';
@@ -249,7 +249,78 @@ describe('PurchasesList Component', () => {
         render(<PurchasesList />);
 
         await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'خریدهای من' })).toBeInTheDocument();
             expect(screen.getByText('شما تاکنون محصول یا دوره‌ای خریداری نکرده‌اید.')).toBeInTheDocument();
         });
+    });
+
+    it('expands and collapses purchase sections when toggled', async () => {
+        useOrdersStore.mockReturnValue({
+            orders: [
+                {
+                    id: 501,
+                    orderNumber: 'ORD-501',
+                    orderStatus: 'paid',
+                    paymentStatus: 'paid',
+                    items: [
+                        {
+                            __component: 'order.course-order-item',
+                            id: 201,
+                            courseId: 124,
+                            slug: 'nejatmali',
+                            title: 'نجات از مشکلات مالی',
+                            price: 100000,
+                        },
+                        {
+                            type: 'product',
+                            id: 301,
+                            slug: 'book-1',
+                            title: 'کتاب طرح الهی',
+                            price: 250000,
+                        }
+                    ]
+                }
+            ],
+            isLoading: false,
+            error: null,
+            fetchOrders: jest.fn(),
+            hasFetched: true,
+        });
+
+        useSession.mockReturnValue({
+            data: { user: { id: 24, courses: [] } },
+            status: 'authenticated'
+        });
+
+        fetchProfileCartData.mockResolvedValue({ courses: [] });
+
+        render(<PurchasesList />);
+
+        await waitFor(() => {
+            expect(screen.getByText('نجات از مشکلات مالی')).toBeInTheDocument();
+            expect(screen.getByText('کتاب طرح الهی')).toBeInTheDocument();
+        });
+
+        // Both sections are expanded by default
+        const coursesToggle = screen.getByRole('button', { name: /دوره‌های آموزشی \(1\)/ });
+        const productsToggle = screen.getByRole('button', { name: /محصولات فیزیکی \(1\)/ });
+        expect(coursesToggle).toHaveAttribute('aria-expanded', 'true');
+        expect(productsToggle).toHaveAttribute('aria-expanded', 'true');
+
+        // Collapse courses section
+        fireEvent.click(coursesToggle);
+        expect(coursesToggle).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByText('نجات از مشکلات مالی')).not.toBeInTheDocument();
+        expect(screen.getByText('کتاب طرح الهی')).toBeInTheDocument();
+
+        // Expand courses section again
+        fireEvent.click(coursesToggle);
+        expect(coursesToggle).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByText('نجات از مشکلات مالی')).toBeInTheDocument();
+
+        // Collapse products section
+        fireEvent.click(productsToggle);
+        expect(productsToggle).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByText('کتاب طرح الهی')).not.toBeInTheDocument();
     });
 });

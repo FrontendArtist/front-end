@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { CANCEL_REASON_MAX, isGuid } from '@/lib/physicalCancel';
+import { invalidateProductsCache } from '@/lib/revalidateCache';
 
 /** JWT را فقط از session سروری می‌خواند؛ برای ادمین نقش administrator لازم است. */
 export async function getCancelSession({ admin }) {
@@ -26,7 +27,10 @@ export async function readCancelBody(request, { withQuantity }) {
 
 /** توکن یا جزئیات داخلی بازتاب داده نمی‌شود؛ فقط code ساختاریافته و پیام فارسی سرور. */
 export function respondCancelResult(result) {
-    if (result.success) return NextResponse.json({ success: true, data: result.data });
+    if (result.success) {
+        invalidateProductsCache();
+        return NextResponse.json({ success: true, data: result.data });
+    }
     const allowed = [400, 401, 403, 404, 409, 503];
     const status = allowed.includes(result.status) ? result.status : 502;
     return NextResponse.json({ success: false, code: result.code, error: result.error }, { status });

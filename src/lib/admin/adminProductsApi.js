@@ -136,7 +136,6 @@ export async function getAdminProductById(documentId, jwt) {
         isAvailable: attrs.isAvailable ?? false,
         description: attrs.description,
         shortDescription: attrs.shortDescription || '',
-        content: attrs.content || '',
         specifications: Array.isArray(attrs.specifications) ? attrs.specifications : [],
         publishedAt: actualPublishedAt,
         images,

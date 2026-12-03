@@ -10,6 +10,7 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { getStrapiBaseUrl } from '@/lib/api';
 import { NextResponse } from 'next/server';
+import { invalidateProductsCache } from '@/lib/revalidateCache';
 
 const STRAPI_URL = getStrapiBaseUrl();
 
@@ -28,7 +29,7 @@ export async function POST(request) {
 
     const {
         title, slug, price, stock, isAvailable,
-        description, shortDescription, content, specifications,
+        description, shortDescription, specifications,
         images, categories, tags, publishedAt,
     } = body;
 
@@ -41,7 +42,6 @@ export async function POST(request) {
             isAvailable: !!isAvailable,
             description,
             shortDescription: shortDescription || null,
-            content: content || null,
             specifications: Array.isArray(specifications) ? specifications : [],
             images,      // array of media ids
             categories,  // array of documentIds
@@ -73,6 +73,7 @@ export async function POST(request) {
             );
         }
 
+        invalidateProductsCache();
         return NextResponse.json(data, { status: 201 });
     } catch (error) {
         return NextResponse.json({ error: 'Server error' }, { status: 500 });

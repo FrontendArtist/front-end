@@ -10,6 +10,7 @@ import { getSepMockEnvironmentError, isSepMockEnabled } from '@/lib/sepMock';
 import { getCourseCheckout } from '@/lib/courseCheckoutApi';
 import { purchaseCourseWithByeMoney } from '@/lib/byeMoneyApi';
 import { buyerFacingText } from '@/lib/buyerFacingText';
+import { invalidateProductsCache } from '@/lib/revalidateCache';
 
 
 function getPaymentRedirectUrl(request) {
@@ -75,6 +76,7 @@ export async function POST(request) {
                 if (!isCartPayable) return NextResponse.json({ success: false, message: 'سبد برای پرداخت آماده نیست؛ نتیجه قبلی را در حساب کاربری پیگیری کنید.' }, { status: 409 });
                 if (checkout.status === 'Ready' && checkout.shortfallInNoor === 0) {
                     const data = await purchaseCourseCart(body.cartId, session.user.jwt);
+                    invalidateProductsCache();
                     return NextResponse.json({ success: true, paidWithWallet: true, data });
                 }
                 cartTopUp = await topUpCourseCart(body.cartId, session.user.jwt);

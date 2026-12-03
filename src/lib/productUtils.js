@@ -24,7 +24,7 @@ export function formatStrapiProducts(apiResponse) {
         attrs.excerpt ||
         '';
 
-      const content = attrs.content || null;
+      const description = attrs.description ?? null;
       const specifications = Array.isArray(attrs.specifications) ? attrs.specifications : [];
       const stock = typeof attrs.stock === 'number' ? attrs.stock : 0;
       const isAvailable = attrs.isAvailable !== false; 
@@ -88,7 +88,7 @@ export function formatStrapiProducts(apiResponse) {
         discountPrice: discountPrice,
         discountUntil: discountUntil,
         shortDescription: shortDescription,
-        content: content,
+        description: description,
         specifications: specifications,
         stock: stock,
         isAvailable: isAvailable,

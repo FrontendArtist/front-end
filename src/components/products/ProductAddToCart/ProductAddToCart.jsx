@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { isSameCartKey } from '@/lib/cartItemKey';
+import { checkProductAvailability } from '@/lib/client/productAvailability';
 import { useCartStore } from '@/store/useCartStore';
 import { useAccountOrderItems } from '@/hooks/useAccountOrders';
 import styles from './ProductAddToCart.module.scss';
@@ -21,11 +22,20 @@ export default function ProductAddToCart({ product }) {
     const formattedPrice = (typeof price === 'object' ? price?.toman : price) || 0;
 
     const [isHydrated, setIsHydrated] = useState(false);
+    const [liveStock, setLiveStock] = useState(stock);
+    const [liveIsAvailable, setLiveIsAvailable] = useState(isAvailable);
+    const [isCheckingStock, setIsCheckingStock] = useState(false);
+    const [stockError, setStockError] = useState('');
     const { status } = useSession();
 
     useEffect(() => {
         setIsHydrated(true);
     }, []);
+
+    useEffect(() => {
+        setLiveStock(stock);
+        setLiveIsAvailable(isAvailable);
+    }, [stock, isAvailable]);
 
     const orders = useAccountOrderItems();
   const pendingOrder = (() => {
@@ -58,14 +68,41 @@ export default function ProductAddToCart({ product }) {
     const isInCart = isHydrated && !!cartItem;
     const currentQuantity = cartItem?.quantity || 0;
 
-    const isOutOfStock = isAvailable === false || (typeof stock === 'number' && stock <= 0);
-    const isMaxStockReached = typeof stock === 'number' && currentQuantity >= stock;
+    const effectiveStock = typeof liveStock === 'number' ? liveStock : stock;
+    const effectiveAvailable = liveIsAvailable !== undefined ? liveIsAvailable : isAvailable;
+    const isOutOfStock = effectiveAvailable === false || (typeof effectiveStock === 'number' && effectiveStock <= 0);
+    const isMaxStockReached = typeof effectiveStock === 'number' && currentQuantity >= effectiveStock;
 
-    const handleAddToCart = (e) => {
+    const syncLiveAvailability = async () => {
+        setIsCheckingStock(true);
+        setStockError('');
+        try {
+            const live = await checkProductAvailability({ slug, documentId, id });
+            if (!live.fallback) {
+                if (typeof live.stock === 'number' || live.stock === null) {
+                    setLiveStock(live.stock);
+                }
+                if (typeof live.isAvailable === 'boolean') {
+                    setLiveIsAvailable(live.isAvailable);
+                }
+            }
+            return live;
+        } finally {
+            setIsCheckingStock(false);
+        }
+    };
+
+    const handleAddToCart = async (e) => {
         e.preventDefault();
         e.stopPropagation();
 
-        if (isOutOfStock) return;
+        if (isOutOfStock || isCheckingStock) return;
+
+        const live = await syncLiveAvailability();
+        if (!live.available || (typeof live.stock === 'number' && live.stock <= 0)) {
+            setStockError('موجودی این محصول به اتمام رسید');
+            return;
+        }
 
         let categorySlug = null;
         let subcategorySlug = null;
@@ -89,6 +126,9 @@ export default function ProductAddToCart({ product }) {
         const numOriginal = product.originalPrice ?? (typeof price === 'object' && price?.original ? price.original : formattedPrice);
 
         const docId = documentId || product.documentId || String(id);
+        const resolvedStock = typeof live.stock === 'number'
+            ? live.stock
+            : (typeof effectiveStock === 'number' ? effectiveStock : null);
         addItem({
             id,
             documentId: docId,
@@ -100,17 +140,27 @@ export default function ProductAddToCart({ product }) {
             discountPercent: product.discountPercent || 0,
             image: imageUrl,
             type: 'product',
-            stock: typeof stock === 'number' ? stock : null,
+            stock: resolvedStock,
             categorySlug,
             subcategorySlug,
         });
     };
 
-    const handleIncrement = (e) => {
+    const handleIncrement = async (e) => {
         e.preventDefault();
         e.stopPropagation();
 
-        if (isMaxStockReached) return;
+        if (isMaxStockReached || isCheckingStock) return;
+
+        const live = await syncLiveAvailability();
+        if (!live.available || (typeof live.stock === 'number' && live.stock <= 0)) {
+            setStockError('موجودی این محصول به اتمام رسید');
+            return;
+        }
+        if (typeof live.stock === 'number' && currentQuantity + 1 > live.stock) {
+            setStockError(`حداکثر موجودی این محصول ${live.stock} عدد است`);
+            return;
+        }
         updateQuantity(id, currentQuantity + 1, 'product');
     };
 
@@ -153,6 +203,15 @@ export default function ProductAddToCart({ product }) {
     );
 
     if (isOutOfStock) {
+        if (stockError) {
+            return (
+                <div className={styles.wrapper}>
+                    <p role="alert" style={{ color: '#f87171', fontSize: '0.875rem', margin: 0 }}>
+                        {stockError}
+                    </p>
+                </div>
+            );
+        }
         return (
             <div >
                 
@@ -198,6 +257,7 @@ export default function ProductAddToCart({ product }) {
                 <button
                     className={styles.addToCartButton}
                     onClick={handleAddToCart}
+                    disabled={isCheckingStock}
                     aria-label={`افزودن ${title} به سبد خرید`}
                 >
                     <CartIcon />
@@ -208,7 +268,7 @@ export default function ProductAddToCart({ product }) {
                     <button
                         className={styles.quantityButton}
                         onClick={handleIncrement}
-                        disabled={isMaxStockReached}
+                        disabled={isMaxStockReached || isCheckingStock}
                         aria-label="افزایش تعداد"
                         title={isMaxStockReached ? "حداکثر موجودی" : "افزایش"}
                     >
@@ -224,6 +284,11 @@ export default function ProductAddToCart({ product }) {
                         {currentQuantity === 1 ? <TrashIcon /> : <MinusIcon />}
                     </button>
                 </div>
+            )}
+            {stockError && (
+                <p role="alert" style={{ color: '#f87171', fontSize: '0.875rem', margin: '0.35rem 0 0' }}>
+                    {stockError}
+                </p>
             )}
         </div>
     );

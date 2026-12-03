@@ -1,5 +1,6 @@
 import { formatStrapiCourses, getEffectiveCoursePrice } from '../courseUtils';
 import { formatStrapiProducts, formatStrapiProduct } from '../productUtils';
+import { strapiBlocksToHtml, parseRichTextToHtml } from '../htmlUtils';
 
 describe('courseUtils & productUtils with Noor pricing', () => {
   test('formatStrapiCourses extracts priceNoor and rounds the discount down, preserving the base precision', () => {
@@ -63,3 +64,61 @@ test.each([undefined, '2099-01-01', '2000-01-01', 'invalid'])(
     expect(formatStrapiProducts({ data: [record] })[0].priceNoor).toBe(expected);
     expect(formatStrapiProduct(record).priceNoor).toBe(expected);
   });
+
+describe('product description & htmlUtils', () => {
+  test('formatStrapiProducts preserves description and shortDescription without content', () => {
+    const blocks = [
+      { type: 'heading', level: 2, children: [{ type: 'text', text: 'معرفی محصول' }] },
+      { type: 'paragraph', children: [{ type: 'text', text: 'متن کامل توضیحات' }] },
+    ];
+    const formatted = formatStrapiProducts({
+      data: [
+        {
+          id: 21,
+          documentId: 'doc-prod-21',
+          title: 'کتاب نمونه',
+          slug: 'sample-book',
+          shortDescription: 'توضیح کوتاه ثابت',
+          description: blocks,
+          content: 'legacy-content-should-be-ignored',
+        },
+      ],
+    });
+
+    expect(formatted).toHaveLength(1);
+    expect(formatted[0].shortDescription).toBe('توضیح کوتاه ثابت');
+    expect(formatted[0].description).toEqual(blocks);
+    expect(formatted[0]).not.toHaveProperty('content');
+  });
+
+  test('strapiBlocksToHtml renders headings, links, and skips empty paragraphs', () => {
+    const html = strapiBlocksToHtml([
+      { type: 'heading', level: 2, children: [{ type: 'text', text: 'سرتیتر' }] },
+      { type: 'paragraph', children: [{ type: 'text', text: '' }] },
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'text', text: 'مشاهده ' },
+          { type: 'link', url: 'https://tarhelahi.ir', children: [{ type: 'text', text: 'لینک', bold: true }] },
+        ],
+      },
+    ]);
+
+    expect(html).toBe(
+      '<h2>سرتیتر</h2><p>مشاهده <a href="https://tarhelahi.ir" target="_blank" rel="noopener noreferrer"><strong>لینک</strong></a></p>'
+    );
+  });
+
+  test('parseRichTextToHtml returns empty string for empty blocks and parses non-empty blocks', async () => {
+    await expect(
+      parseRichTextToHtml([{ type: 'paragraph', children: [{ type: 'text', text: '' }] }])
+    ).resolves.toBe('');
+
+    await expect(
+      parseRichTextToHtml([
+        { type: 'heading', level: 2, children: [{ type: 'text', text: 'توضیحات' }] },
+        { type: 'paragraph', children: [{ type: 'text', text: 'متن محصول' }] },
+      ])
+    ).resolves.toBe('<h2>توضیحات</h2><p>متن محصول</p>');
+  });
+});

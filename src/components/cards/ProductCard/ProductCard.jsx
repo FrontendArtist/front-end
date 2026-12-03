@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { isSameCartKey } from '@/lib/cartItemKey';
+import { checkProductAvailability } from '@/lib/client/productAvailability';
 import { useCartStore } from '@/store/useCartStore';
 import DiscountCountdown from '@/components/ui/DiscountCountdown/DiscountCountdown';
 import GradientBorderCard from '@/components/ui/GradientBorderCard/GradientBorderCard';
@@ -37,10 +38,19 @@ const ProductCard = ({ product }) => {
   const hasDiscount = discountPercent > 0 && originalPrice > formattedPrice;
 
   const [isHydrated, setIsHydrated] = useState(false);
+  const [liveStock, setLiveStock] = useState(stock);
+  const [liveIsAvailable, setLiveIsAvailable] = useState(isAvailable);
+  const [isCheckingStock, setIsCheckingStock] = useState(false);
+  const [stockError, setStockError] = useState('');
 
   useEffect(() => {
     setIsHydrated(true);
   }, []);
+
+  useEffect(() => {
+    setLiveStock(stock);
+    setLiveIsAvailable(isAvailable);
+  }, [stock, isAvailable]);
 
   const addItem = useCartStore((state) => state.addItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
@@ -50,14 +60,41 @@ const ProductCard = ({ product }) => {
   const isInCart = isHydrated && !!cartItem;
   const currentQuantity = cartItem?.quantity || 0;
 
-  const isOutOfStock = isAvailable === false || (typeof stock === 'number' && stock <= 0);
-  const isMaxStockReached = typeof stock === 'number' && currentQuantity >= stock;
+  const effectiveStock = typeof liveStock === 'number' ? liveStock : stock;
+  const effectiveAvailable = liveIsAvailable !== undefined ? liveIsAvailable : isAvailable;
+  const isOutOfStock = effectiveAvailable === false || (typeof effectiveStock === 'number' && effectiveStock <= 0);
+  const isMaxStockReached = typeof effectiveStock === 'number' && currentQuantity >= effectiveStock;
 
-  const handleAddToCart = (e) => {
+  const syncLiveAvailability = async () => {
+    setIsCheckingStock(true);
+    setStockError('');
+    try {
+      const live = await checkProductAvailability({ slug, documentId, id });
+      if (!live.fallback) {
+        if (typeof live.stock === 'number' || live.stock === null) {
+          setLiveStock(live.stock);
+        }
+        if (typeof live.isAvailable === 'boolean') {
+          setLiveIsAvailable(live.isAvailable);
+        }
+      }
+      return live;
+    } finally {
+      setIsCheckingStock(false);
+    }
+  };
+
+  const handleAddToCart = async (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (isOutOfStock) return;
+    if (isOutOfStock || isCheckingStock) return;
+
+    const live = await syncLiveAvailability();
+    if (!live.available || (typeof live.stock === 'number' && live.stock <= 0)) {
+      setStockError('موجودی این محصول به اتمام رسید');
+      return;
+    }
 
     let categorySlug = null;
     let subcategorySlug = null;
@@ -76,6 +113,9 @@ const ProductCard = ({ product }) => {
     }
 
     const docId = documentId || product.documentId || String(id);
+    const resolvedStock = typeof live.stock === 'number'
+      ? live.stock
+      : (typeof effectiveStock === 'number' ? effectiveStock : null);
     const productToAdd = {
       id,
       documentId: docId,
@@ -87,7 +127,7 @@ const ProductCard = ({ product }) => {
       discountPercent: hasDiscount ? discountPercent : 0,
       image: (typeof image === 'string' && image.trim() !== '') ? image : (image?.url || '/images/forempties2.png'),
       type: 'product',
-      stock: typeof stock === 'number' ? stock : null,
+      stock: resolvedStock,
       categorySlug,
       subcategorySlug,
     };
@@ -95,11 +135,21 @@ const ProductCard = ({ product }) => {
     addItem(productToAdd);
   };
 
-  const handleIncrement = (e) => {
+  const handleIncrement = async (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (isMaxStockReached) return;
+    if (isMaxStockReached || isCheckingStock) return;
+
+    const live = await syncLiveAvailability();
+    if (!live.available || (typeof live.stock === 'number' && live.stock <= 0)) {
+      setStockError('موجودی این محصول به اتمام رسید');
+      return;
+    }
+    if (typeof live.stock === 'number' && currentQuantity + 1 > live.stock) {
+      setStockError(`حداکثر موجودی این محصول ${live.stock} عدد است`);
+      return;
+    }
     updateQuantity(id, currentQuantity + 1, 'product');
   };
 
@@ -211,6 +261,7 @@ const ProductCard = ({ product }) => {
             <button
               className={styles.addToCartButton}
               onClick={handleAddToCart}
+              disabled={isCheckingStock}
               aria-label={`افزودن ${title} به سبد خرید`}
             >
               <CartIcon />
@@ -221,7 +272,7 @@ const ProductCard = ({ product }) => {
               <button
                 className={styles.quantityButton}
                 onClick={handleIncrement}
-                disabled={isMaxStockReached}
+                disabled={isMaxStockReached || isCheckingStock}
                 aria-label="افزایش تعداد"
                 title={isMaxStockReached ? "حداکثر موجودی" : "افزایش"}
               >
@@ -239,6 +290,11 @@ const ProductCard = ({ product }) => {
             </div>
           )}
         </div>
+        {stockError && (
+          <p role="alert" style={{ color: '#f87171', fontSize: '0.75rem', margin: '0.35rem 0 0' }}>
+            {stockError}
+          </p>
+        )}
       </div>
     </GradientBorderCard>
   );

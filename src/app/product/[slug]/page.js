@@ -6,13 +6,13 @@
  */
 
 import { notFound, permanentRedirect } from 'next/navigation';
-import Breadcrumb from '@/components/ui/BreadCrumb/Breadcrumb';
-import ProductGallery from '@/components/products/ProductGallery/ProductGallery';
-import ProductAddToCart from '@/components/products/ProductAddToCart/ProductAddToCart';
+import ProductDetails from '@/modules/products/ProductDetails/ProductDetails';
+import ArticleReader from '@/app/articles/[slug]/ArticleReader';
 import { getProductBySlug, getProductCategoryPath } from '@/lib/productsApi';
 import { getComments } from '@/lib/commentsApi';
+import { parseRichTextToHtml } from '@/lib/htmlUtils';
 import CommentsSection from '@/modules/comments/CommentsSection';
-import styles from './page.module.scss';
+import productPageStyles from '@/app/products/[category]/[subcategory]/[slug]/page.module.scss';
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -59,31 +59,24 @@ export default async function ProductPage({ params }) {
     { label: product.title, active: true },
   ];
 
-  // Fetch comments for this product
-  const initialComments = await getComments('product', product.documentId);
+  // Fetch comments and parse description in parallel
+  const [initialComments, parsedDescription] = await Promise.all([
+    getComments('product', product.documentId),
+    parseRichTextToHtml(product.description),
+  ]);
 
   return (
     <>
-      <main className={styles.productPage}>
-        <div className="container">
-          <Breadcrumb items={breadcrumbItems} />
-          <div className={styles.layoutGrid}>
-            <div className={styles.gallery}>
-              <ProductGallery images={product.images} />
-            </div>
+      <ProductDetails product={product} breadcrumbItems={breadcrumbItems} />
 
-            <div className={styles.details}>
-              <h1 className={styles.detailsTitle}>{product.title}</h1>
-              <div className={styles.detailsPrice}>{product.price.toman.toLocaleString()} تومان</div>
-              <p className={styles.detailsDescription}>{product.shortDescription}</p>
-              <ProductAddToCart product={product} />
-            </div>
-          </div>
+      {parsedDescription && (
+        <div className={`container ${productPageStyles.contentSection}`}>
+          <ArticleReader content={parsedDescription} />
         </div>
-      </main>
+      )}
 
       {/* Comments Section */}
-      <div className="container">
+      <div className={`container ${productPageStyles.commentsSection}`}>
         <CommentsSection
           entityType="product"
           entityId={product.documentId}

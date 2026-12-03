@@ -10,6 +10,7 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { getStrapiBaseUrl } from '@/lib/api';
 import { NextResponse } from 'next/server';
+import { invalidateProductsCache } from '@/lib/revalidateCache';
 
 const STRAPI_URL = getStrapiBaseUrl();
 
@@ -64,6 +65,7 @@ export async function PUT(request, { params }) {
             );
         }
 
+        invalidateProductsCache();
         return NextResponse.json(updateData, { status: 200 });
     } catch (err) {
         if (process.env.NODE_ENV === 'development') console.error('[AdminProductsAPI] Server error:', err.message);
@@ -97,6 +99,7 @@ export async function DELETE(request, { params }) {
             );
         }
 
+        invalidateProductsCache();
         return NextResponse.json({ success: true }, { status: 200 });
     } catch {
         return NextResponse.json({ error: 'Server error' }, { status: 500 });
