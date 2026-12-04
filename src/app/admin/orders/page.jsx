@@ -13,7 +13,7 @@ import { getByeMoneyAdminOrders, getByeMoneyOrderCounts, readOrderFilters } from
 import ByeMoneyOrders from '@/components/admin/Orders/ByeMoney/ByeMoneyOrders';
 
 export const metadata = {
-    title: 'سفارش‌ها',
+    title: 'مدیریت سفارش‌ها',
     robots: { index: false, follow: false },
 };
 

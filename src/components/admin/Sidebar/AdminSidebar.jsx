@@ -21,8 +21,6 @@ import Link from 'next/link';
 import {
     LayoutDashboard,  // Dashboard overview icon
     ShoppingCart,     // Orders icon
-    Scale,            // Settlements & archive icon
-    History,          // Legacy (Strapi) orders icon
     Users,            // Users management icon
     Package,          // Products icon
     FileText,         // Articles icon
@@ -57,15 +55,7 @@ import styles from './AdminSidebar.module.scss';
  */
 const NAV_LINKS = [
     { href: '/admin', label: 'داشبورد', icon: LayoutDashboard },
-    {
-        href: '/admin/orders',
-        label: 'سفارش‌ها',
-        icon: ShoppingCart,
-        children: [
-            { href: '/admin/orders/settlements', label: 'تسویه و آرشیو', icon: Scale },
-            { href: '/admin/orders/legacy', label: 'سفارش‌های قدیمی', icon: History },
-        ],
-    },
+    { href: '/admin/orders', label: 'سفارش‌ها', icon: ShoppingCart },
     { href: '/admin/gateway-reviews', label: 'رسیدگی پرداخت‌ها', icon: ShieldAlert },
     { href: '/admin/noor-withdrawals', label: 'خروج نور', icon: Banknote },
     { href: '/admin/users', label: 'کاربران', icon: Users },
@@ -101,8 +91,6 @@ export default function AdminSidebar({ user, financialOnly = false }) {
      */
     const isActive = (href) => {
         if (href === '/admin') return pathname === '/admin';
-        // ثبت دستی زیر همان «سفارش‌ها» فعال می‌شود؛ زیرمسیرهای دارای آیتم منو جدا فعال می‌شوند
-        if (href === '/admin/orders') return pathname === '/admin/orders' || pathname.startsWith('/admin/orders/new');
         return pathname.startsWith(href);
     };
 

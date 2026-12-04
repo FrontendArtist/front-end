@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { PermissionsProvider } from '@/context/PermissionsContext';
 import AdminSidebar from '../AdminSidebar';
@@ -15,25 +15,23 @@ const renderWith = (permissions) => render(
   </PermissionsProvider>,
 );
 
-describe('AdminSidebar orders submenu', () => {
-  test('settlements sits under orders only with Purchases.View; manual order has no menu item', () => {
+describe('AdminSidebar orders navigation', () => {
+  test('orders has no settlements or legacy submenu items even with full permissions', () => {
     renderWith(['Purchases.View', 'Courses.Manage']);
-    const sub = screen.getByRole('list', { name: 'زیرمنوی سفارش‌ها' });
-    expect(within(sub).getByRole('link', { name: 'تسویه و آرشیو' })).toHaveAttribute('href', '/admin/orders/settlements');
+    expect(screen.getByRole('link', { name: 'سفارش‌ها' })).toHaveAttribute('href', '/admin/orders');
+    expect(screen.queryByRole('list', { name: 'زیرمنوی سفارش‌ها' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تسویه و آرشیو' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'سفارش‌های قدیمی' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'ثبت دستی' })).not.toBeInTheDocument();
   });
 
-  test('without Purchases.View the submenu is hidden', () => {
-    renderWith([]);
-    expect(screen.queryByRole('link', { name: 'تسویه و آرشیو' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'سفارش‌ها' })).toBeInTheDocument();
-  });
-
-  test('only the active page is marked current', () => {
-    mockPath = '/admin/orders/settlements';
-    renderWith(['Purchases.View']);
-    expect(screen.getByRole('link', { name: 'تسویه و آرشیو' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'سفارش‌ها' })).not.toHaveAttribute('aria-current');
+  test('orders link stays active across /admin/orders, /admin/orders/new, and /admin/orders/legacy', () => {
+    for (const p of ['/admin/orders', '/admin/orders/new', '/admin/orders/legacy']) {
+      mockPath = p;
+      const { unmount } = renderWith(['Purchases.View']);
+      expect(screen.getByRole('link', { name: 'سفارش‌ها' })).toHaveAttribute('aria-current', 'page');
+      unmount();
+    }
     mockPath = '/admin/orders';
   });
 });

@@ -6,6 +6,8 @@
  * پس از بسته‌شدن همهٔ سفارش‌های باز، فقط‌خواندنی یا حذف از منو (تصمیم بعدی).
  */
 
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { getOrders, getStrapiOrdersStats } from '@/lib/admin/adminOrdersApi';
@@ -41,6 +43,10 @@ export default async function AdminLegacyOrdersPage() {
                     </div>
                     <p className={styles.page__subtitle}>سفارش‌های تومانی پیش از سامانه مالی (کارت‌به‌کارت، آنلاین، رایگان)</p>
                 </div>
+                <Link href="/admin/orders" className={styles.backLink}>
+                    <ArrowRight size={16} aria-hidden="true" />
+                    بازگشت به سفارش‌ها
+                </Link>
             </header>
 
             {error && (
