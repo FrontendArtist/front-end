@@ -78,6 +78,40 @@
         border: 1px solid fade(var(--color-gold), 30%);
     }
 
+    &__topUpBtn {
+        margin-top: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 22px;
+        border: none;
+        border-radius: 999px;
+        background: var(--gradient-button-gold, linear-gradient(135deg, var(--color-gold), var(--color-title-hover)));
+        color: var(--color-bg-primary, #061818);
+        font-family: inherit;
+        font-size: var(--font-sm);
+        font-weight: var(--font-weight-bold);
+        cursor: pointer;
+        box-shadow: 0 4px 14px fade(var(--color-gold), 24%);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+
+        &:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px fade(var(--color-gold), 34%);
+            filter: brightness(1.04);
+        }
+
+        &:active {
+            transform: translateY(0);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--color-gold);
+            outline-offset: 2px;
+        }
+    }
+
     &__sectionTitle {
         font-size: var(--font-lg);
         color: var(--color-text-primary);

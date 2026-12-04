@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import CardSkeletonVertical from '@/components/ui/Skeleton/CardSkeletonVertical';
 import SortControls from '@/components/ui/SortControls/SortControls';
+import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
 import styles from './ProductGrid.module.scss';
@@ -107,11 +108,14 @@ const ProductGrid = ({
         <EmptyState title="هیچ محصولی یافت نشد" />
       ) : (
         <>
-          <SortControls
-            options={SORT_OPTIONS}
-            currentSort={sort}
-            onSortChange={onSortChange}
-          />
+          <div className={styles.toolbar}>
+            <SortControls
+              options={SORT_OPTIONS}
+              currentSort={sort}
+              onSortChange={onSortChange}
+            />
+            <NoorRateBadge align="end" />
+          </div>
 
           <div className={styles.grid}>
             {products.map((product) => (

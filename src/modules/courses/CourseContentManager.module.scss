@@ -650,6 +650,13 @@
 /* -----------------------------------------------------------------------------
    شاخه B: ساختار آکوردئونی فصل‌ها (Branch B - Chaptered Accordion)
    ----------------------------------------------------------------------------- */
+.chaptersRateBar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+}
+
 .accordion {
   display: flex;
   flex-direction: column;

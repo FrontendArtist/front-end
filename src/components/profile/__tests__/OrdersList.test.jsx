@@ -295,7 +295,7 @@ describe('OrdersList Component', () => {
     expect(screen.getByText('کالای فیزیکی لغو شد')).toBeInTheDocument();
   });
 
-  it('shows stored-rate Toman hint for paid ByeMoney orders, hides hint when paid order lacks stored rate, and keeps legacy Strapi Toman label', () => {
+  it('hides Toman hint for ByeMoney Noor orders in order history list and keeps legacy Strapi Toman label', () => {
     useDisplayRate.mockReturnValue({ tomanPerNoor: 5000 });
     useAccountOrders.mockReturnValue({
       orders: [
@@ -342,14 +342,12 @@ describe('OrdersList Component', () => {
 
     render(<OrdersList />);
 
-    // (a) Paid ByeMoney order with stored rate (10 rial/noor = 1 toman/noor): 1000 noor -> معادل : ۱٬۰۰۰ تومان (not live 5000)
-    expect(screen.getByText('(معادل : ۱٬۰۰۰ تومان)')).toBeInTheDocument();
+    // ByeMoney Noor orders show Noor only (no Toman hint in order history list)
+    expect(screen.queryByText(/معادل/)).not.toBeInTheDocument();
     expect(screen.queryByText(/۵٬۰۰۰٬۰۰۰/)).not.toBeInTheDocument();
-
-    // (b) Paid ByeMoney order with null stored rate: no live-rate hint (2000 * 5000 = ۱۰٬۰۰۰٬۰۰۰)
     expect(screen.queryByText(/۱۰٬۰۰۰٬۰۰۰/)).not.toBeInTheDocument();
 
-    // (c) Legacy Strapi order still renders with Toman label
+    // Legacy Strapi order still renders with Toman label
     expect(screen.getByText(`${Number(803017).toLocaleString('fa-IR')} تومان`)).toBeInTheDocument();
   });
 });

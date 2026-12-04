@@ -295,6 +295,7 @@ export default function CartIcon() {
                                     <PriceWithHint
                                         price={item.price * item.quantity}
                                         originalPrice={item.originalPrice && item.originalPrice > item.price ? item.originalPrice * item.quantity : null}
+                                        hideHint={true}
                                         size="sm"
                                     />
                                 </div>
@@ -313,7 +314,7 @@ export default function CartIcon() {
                     <div className={styles.dropdownFooter}>
                         <div className={styles.totalPrice}>
                             <span>جمع کل:</span>
-                            <PriceWithHint price={totalPrice} size="sm" />
+                            <PriceWithHint price={totalPrice} size="sm" className={styles.totalPriceValue} />
                         </div>
                         <Link
                             href="/cart"

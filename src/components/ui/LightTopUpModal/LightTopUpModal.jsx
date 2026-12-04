@@ -183,14 +183,23 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
 
                 {/* ── موجودی فعلی ─────────────────────────────────────────── */}
                 <div className={styles.currentBalance}>
-                    <span className={styles.balanceLabel}>موجودی فعلی شما:</span>
-                    <span className={styles.balanceValue}>
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                            fill="currentColor" strokeWidth="0">
-                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                        </svg>
-                        {formatNumber(effectiveLight)} نور
-                    </span>
+                    <div className={styles.balanceRow}>
+                        <span className={styles.balanceLabel}>موجودی فعلی شما:</span>
+                        <span className={styles.balanceValue}>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                fill="currentColor" strokeWidth="0">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                            </svg>
+                            {formatNumber(effectiveLight)} نور
+                        </span>
+                    </div>
+                    {tomanPerNoor > 0 && (
+                        <div className={styles.rateRow}>
+                            <span className={styles.ratePill}>
+                                {`نرخ فعلی: ۱ نور = ${formatNumber(tomanPerNoor)} تومان`}
+                            </span>
+                        </div>
+                    )}
                 </div>
 
                 {/* ── ورودی مقدار ─────────────────────────────────────────── */}
@@ -226,7 +235,7 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
                                 <line x1="12" y1="8" x2="12" y2="12" />
                                 <line x1="12" y1="16" x2="12.01" y2="16" />
                             </svg>
-                            معادل تقریبی {formatNumber(tomanEquivalent)} تومان
+                            <span>{`مبلغ قابل پرداخت در درگاه: ${formatNumber(tomanEquivalent)} تومان`}</span>
                         </div>
                     )}
                 </div>

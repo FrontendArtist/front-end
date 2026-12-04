@@ -228,7 +228,7 @@ export default function PurchasesList() {
                             <div className={styles.itemMeta}>
                                 <span className={styles.typeBadge}>{typeLabel}</span>
                                 <span className={styles.priceInline}>
-                                    {isFreeItem ? 'رایگان' : <PriceWithHint price={item.price} size="sm" />}
+                                    {isFreeItem ? 'رایگان' : <PriceWithHint price={item.price} size="sm" hideHint={true} />}
                                 </span>
                                 {!isCourse && (item.quantity || 1) > 1 && (
                                     <span className={styles.qtyBadge}>

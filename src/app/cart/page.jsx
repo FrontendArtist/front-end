@@ -661,7 +661,7 @@ export default function CartPage() {
                                         <Link href={constructProductUrl(item)} className={styles.itemInfo}>
                                             <h3 className={styles.itemTitle}>{item.title}</h3>
                                             <div className={styles.itemPrice}>
-                                                <PriceWithHint price={item.price} size="sm" />
+                                                <PriceWithHint price={item.price} size="sm" hideHint={true} />
                                             </div>
                                         </Link>
 
@@ -688,7 +688,7 @@ export default function CartPage() {
 
                                         {/* قیمت کل (قیمت × تعداد) */}
                                         <div className={styles.itemTotal}>
-                                            <PriceWithHint price={(Number(item.price) || 0) * (Number(item.quantity) || 1)} size="sm" />
+                                            <PriceWithHint price={(Number(item.price) || 0) * (Number(item.quantity) || 1)} size="sm" hideHint={true} />
                                         </div>
 
                                         {/* دکمه حذف */}
@@ -748,7 +748,7 @@ export default function CartPage() {
                                             <Link href={itemHref} className={styles.itemInfo}>
                                                 <h3 className={styles.itemTitle}>{itemTitle}</h3>
                                                 <div className={styles.itemPrice}>
-                                                    {price == null ? 'در انتظار بررسی قیمت' : <PriceWithHint price={price} size="sm" />}
+                                                    {price == null ? 'در انتظار بررسی قیمت' : <PriceWithHint price={price} size="sm" hideHint={true} />}
                                                 </div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                                     <span className={styles.courseLabel}>
@@ -791,7 +791,7 @@ export default function CartPage() {
 
                                             {/* قیمت */}
                                             <div className={styles.itemTotal}>
-                                                {price == null ? 'در انتظار بررسی قیمت' : <PriceWithHint price={price} size="sm" />}
+                                                {price == null ? 'در انتظار بررسی قیمت' : <PriceWithHint price={price} size="sm" hideHint={true} />}
                                             </div>
 
                                             {/* دکمه حذف */}

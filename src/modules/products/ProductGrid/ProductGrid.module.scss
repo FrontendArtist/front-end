@@ -4,6 +4,19 @@
   width: 100%;
 }
 
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 2rem;
+
+  > div:first-child {
+    margin-bottom: 0;
+  }
+}
+
 .sortControls {
   display: flex;
   gap: 1rem;

@@ -281,11 +281,12 @@
 .totalPrice {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
+    gap: 12px;
     font-size: var(--font-sm);
     color: var(--color-white);
 
-    span {
+    > span {
         font-weight: var(--font-weight-regular);
         color: fade(var(--color-white), 80%);
     }
@@ -295,6 +296,11 @@
         color: var(--color-white);
         font-weight: var(--font-weight-bold);
     }
+}
+
+.totalPriceValue {
+    align-items: flex-end;
+    text-align: left;
 }
 
 .viewCartButton {

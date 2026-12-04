@@ -1,0 +1,82 @@
+@use '@/styles/base/mixins' as *;
+
+.wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: fade(var(--color-gold), 10%);
+  border: 1px solid fade(var(--color-gold), 28%);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--font-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: fade(var(--color-gold), 18%);
+    border-color: fade(var(--color-gold), 50%);
+    outline: none;
+  }
+}
+
+.badgeActive {
+  background: fade(var(--color-gold), 18%);
+  border-color: fade(var(--color-gold), 50%);
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-gold);
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  z-index: 40;
+  width: max-content;
+  max-width: min(290px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: var(--border-radius);
+  background: var(--color-bg-primary, #061818);
+  border: 1px solid fade(var(--color-gold), 35%);
+  color: var(--color-card-text, #e2e8f0);
+  font-size: var(--font-xs);
+  line-height: 1.7;
+  text-align: right;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  animation: fadeSlideIn 0.16s ease-out;
+}
+
+// در چیدمان RTL: start = سمت راست، end = سمت چپ
+.popoverStart {
+  right: 0;
+  left: auto;
+}
+
+.popoverEnd {
+  left: 0;
+  right: auto;
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

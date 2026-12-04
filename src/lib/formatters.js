@@ -54,7 +54,7 @@ export function formatNoorWithUnit(amount) {
  * ساخت متن راهنمای تومانی (Display Hint) بر مبنای نرخ پویای دریافت‌شده از سرور
  * @param {number|string} noorAmount - مبلغ به نور
  * @param {number|null} tomanPerNoor - نرخ هر نور به تومان از ByeMoney
- * @returns {string|null} - مثلاً "معادل تقریبی: ۲۵۰,۰۰۰ تومان" یا در صورت نبود نرخ null
+ * @returns {string|null} - مثلاً "معادل ۲۵۰,۰۰۰ تومان" یا در صورت نبود نرخ null
  */
 export function formatTomanHint(noorAmount, tomanPerNoor) {
   const numericNoor = Number(noorAmount);
@@ -65,5 +65,5 @@ export function formatTomanHint(noorAmount, tomanPerNoor) {
   }
 
   const estimatedToman = Math.round(numericNoor * rate);
-  return `معادل : ${formatPrice(estimatedToman)} تومان`;
+  return `معادل ${formatPrice(estimatedToman)} تومان`;
 }

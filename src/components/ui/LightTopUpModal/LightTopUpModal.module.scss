@@ -30,20 +30,22 @@
 // MODAL — کارت اصلی
 // ═══════════════════════════════════════════════════════════════
 .modal {
-    background: var(--color-bg-primary);
-    border: 1px solid fade(var(--color-text-primary), 20%);
+    background:
+        radial-gradient(circle at 85% 0%, fade(var(--color-gold), 14%), transparent 52%),
+        var(--color-bg-primary);
+    border: 1px solid fade(var(--color-gold), 28%);
     border-radius: var(--radius-card);
-    padding: 32px;
+    padding: 30px;
     width: 100%;
     max-width: 480px;
     max-height: 90vh;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 18px;
     box-shadow:
-        0 25px 60px rgba(0, 0, 0, 0.5),
-        0 0 0 1px fade(var(--color-text-primary), 8%);
+        0 28px 64px rgba(0, 0, 0, 0.58),
+        0 0 0 1px fade(var(--color-gold), 10%);
     animation: slideUp 0.25s ease-out;
     position: relative;
 
@@ -83,11 +85,11 @@
 }
 
 .headerIcon {
-    width: 40px;
-    height: 40px;
-    background: fade(var(--color-text-primary), 12%);
-    border: 1px solid fade(var(--color-text-primary), 25%);
-    border-radius: var(--border-radius);
+    width: 42px;
+    height: 42px;
+    background: linear-gradient(135deg, fade(var(--color-gold), 22%), fade(var(--color-gold), 8%));
+    border: 1px solid fade(var(--color-gold), 35%);
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -96,7 +98,7 @@
     svg {
         width: 20px;
         height: 20px;
-        color: var(--color-text-primary);
+        color: var(--color-gold, var(--color-text-primary));
     }
 }
 
@@ -139,13 +141,40 @@
 .currentBalance,
 .balanceBox {
     display: flex;
+    flex-direction: column;
+    padding: 14px 18px;
+    background:
+        linear-gradient(135deg, fade(var(--color-gold), 11%), fade(var(--color-primary), 5%));
+    border: 1px solid fade(var(--color-gold), 28%);
+    border-radius: var(--border-radius);
+    gap: 10px;
+}
+
+.balanceRow {
+    display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 18px;
-    background: fade(var(--color-text-primary), 6%);
-    border: 1px solid fade(var(--color-text-primary), 18%);
-    border-radius: var(--border-radius);
     gap: 12px;
+    width: 100%;
+}
+
+.rateRow {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 8px;
+    border-top: 1px dashed fade(var(--color-gold), 22%);
+}
+
+.ratePill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: var(--font-xs);
+    color: var(--color-text-primary);
+    background: fade(var(--color-gold), 12%);
+    border: 1px solid fade(var(--color-gold), 28%);
 }
 
 .balanceLabel {
@@ -238,16 +267,20 @@
 }
 
 .tomanEquivalent {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
     color: var(--color-success);
-    padding: 0 4px;
+    background: fade(var(--color-success), 10%);
+    border: 1px solid fade(var(--color-success), 25%);
+    border-radius: 10px;
+    padding: 8px 12px;
 
     svg {
-        width: 14px;
-        height: 14px;
+        width: 15px;
+        height: 15px;
         color: var(--color-success);
         flex-shrink: 0;
     }
@@ -300,11 +333,11 @@
 }
 
 .quickBtnActive {
-    background: fade(var(--color-text-primary), 15%);
-    border-color: fade(var(--color-text-primary), 60%);
+    background: fade(var(--color-gold), 16%);
+    border-color: fade(var(--color-gold), 65%);
     color: var(--color-text-primary);
     font-weight: var(--font-weight-bold);
-    box-shadow: 0 0 0 2px fade(var(--color-text-primary), 15%);
+    box-shadow: 0 0 0 2px fade(var(--color-gold), 18%);
 }
 
 // ═══════════════════════════════════════════════════════════════

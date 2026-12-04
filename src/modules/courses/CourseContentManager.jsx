@@ -15,6 +15,7 @@ import VideoJSPlayer from './VideoJSPlayer';
 import PlyrAudioPlayer from './PlyrAudioPlayer';
 import AddToCartButton from '@/components/ui/AddToCartButton/AddToCartButton';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
+import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
 import { formatChapterDisplayTitle, rememberChapterCourse } from '@/lib/courseTitleUtils';
 import moduleStyles from './CourseContentManager.module.scss';
 
@@ -530,7 +531,16 @@ export default function CourseContentManager({ course, styles: propStyles }) {
       <div className={styles.curriculumSection}>
 
         {isChaptered ? (
-          <div className={styles.accordion}>
+          <>
+            {course.chapters.some((chapter) => {
+              const chapterPrice = chapter.priceNoor ?? (typeof chapter.price === 'object' ? (chapter.price?.noor ?? chapter.price?.toman) : chapter.price) ?? 0;
+              return !checkChapterAccess(chapter) && chapterPrice > 0;
+            }) && (
+              <div className={styles.chaptersRateBar}>
+                <NoorRateBadge align="start" />
+              </div>
+            )}
+            <div className={styles.accordion}>
             {course.chapters.map((chapter, index) => {
               const isUnlocked = checkChapterAccess(chapter);
               const isOpen = openChapterId === chapter.id;
@@ -563,7 +573,7 @@ export default function CourseContentManager({ course, styles: propStyles }) {
                       {/* نمایش قیمت و دکمه خرید فصل مستقیماً روی هدر فصل */}
                       {!isUnlocked && chapterPrice > 0 ? (
                         <div className={styles.chapterBuyAction}>
-                          <PriceWithHint price={chapterPrice} size="sm" />
+                          <PriceWithHint price={chapterPrice} size="sm" hideHint={true} />
                           {isParentCourseInCart ? (
                             <button
                               type="button"
@@ -728,6 +738,7 @@ export default function CourseContentManager({ course, styles: propStyles }) {
               );
             })}
           </div>
+          </>
         ) : (
           course.curriculum && (
             <ul className={styles.lessonList} ref={listRef}>

@@ -124,6 +124,7 @@ export default function RelatedProductCTA({ enableCta = true, items, ctaItems, i
                     <PriceWithHint
                       price={finalPrice}
                       originalPrice={strikethroughPrice}
+                      hideHint={true}
                       size="md"
                     />
                   </div>

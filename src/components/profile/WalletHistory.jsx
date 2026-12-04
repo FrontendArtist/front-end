@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { getWalletBalanceWithByeMoney, getWalletTransactionsWithByeMoney } from '@/lib/byeMoneyApi';
 import { syncByeMoneyUser } from '@/lib/byeMoneySync';
+import { useDisplayRate } from '@/context/DisplayRateContext';
+import { formatTomanHint } from '@/lib/formatters';
+import LightTopUpModal from '@/components/ui/LightTopUpModal/LightTopUpModal';
 import styles from './WalletHistory.module.scss';
 
 const PAGE_SIZE = 20;
@@ -55,6 +58,7 @@ export function resolveTypeLabel(item) {
 export default function WalletHistory() {
     const { data: session, status } = useSession();
     const jwt = status === 'authenticated' ? session?.user?.jwt : null;
+    const { tomanPerNoor } = useDisplayRate();
 
     const [page, setPage] = useState(1);
     const [balance, setBalance] = useState(null);
@@ -63,6 +67,7 @@ export default function WalletHistory() {
     const [totalCount, setTotalCount] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
+    const [isTopUpOpen, setIsTopUpOpen] = useState(false);
 
     const load = useCallback(async (targetPage) => {
         if (!jwt) return;
@@ -102,6 +107,7 @@ export default function WalletHistory() {
 
     const hasMore = items.length < totalCount;
     const isFirstLoad = isLoading && items.length === 0;
+    const balanceTomanHint = balance ? formatTomanHint(balance.total, tomanPerNoor) : null;
 
     return (
         <div className={styles.wallet}>
@@ -115,9 +121,9 @@ export default function WalletHistory() {
                             {formatNoor(balance.total)}
                             <span className={styles.wallet__unit}> نور</span>
                         </strong>
-                        {balance.gift > 0 && (
-                            <span className={styles.wallet__hint} data-testid="wallet-gift">
-                                {`شامل ${formatNoor(balance.gift)} نور هدیه (فقط برای خرید)`}
+                        {balanceTomanHint && (
+                            <span className={styles.wallet__hint} data-testid="wallet-toman-hint">
+                                ({balanceTomanHint})
                             </span>
                         )}
                     </>
@@ -128,6 +134,27 @@ export default function WalletHistory() {
                 ) : (
                     <strong className={styles.wallet__balanceValue} data-testid="wallet-total">—</strong>
                 )}
+                <button
+                    type="button"
+                    className={styles.wallet__topUpBtn}
+                    onClick={() => setIsTopUpOpen(true)}
+                >
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    <span>شارژ کیف پول</span>
+                </button>
             </section>
 
             <h3 className={styles.wallet__sectionTitle}>گردش حساب</h3>
@@ -191,6 +218,12 @@ export default function WalletHistory() {
                     )}
                 </>
             )}
+
+            <LightTopUpModal
+                isOpen={isTopUpOpen}
+                onClose={() => setIsTopUpOpen(false)}
+                currentLight={balance?.total ?? 0}
+            />
         </div>
     );
 }

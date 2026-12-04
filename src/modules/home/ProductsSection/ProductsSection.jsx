@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import BaseSlider from '@/components/layout/BaseSlider/BaseSlider';
+import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
 import styles from './ProductsSection.module.scss';
 
 const ProductsSection = ({ data = [], serverError = false }) => {
@@ -53,7 +54,10 @@ const ProductsSection = ({ data = [], serverError = false }) => {
     <section id="products-section" className={`${styles.productsSection} section`}>
       <div className="container">
         <header className={styles.header}>
-          <h2 className={styles.title}>آخرین محصولات</h2>
+          <div className={styles.titleGroup}>
+            <h2 className={styles.title}>آخرین محصولات</h2>
+            <NoorRateBadge align="start" />
+          </div>
           <Link href="/products" className={styles.viewAllLink}>
             مشاهده همه ...
           </Link>

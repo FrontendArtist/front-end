@@ -5,10 +5,19 @@ import WalletHistory from '../WalletHistory';
 import { useSession } from 'next-auth/react';
 import { getWalletBalanceWithByeMoney, getWalletTransactionsWithByeMoney } from '@/lib/byeMoneyApi';
 import { syncByeMoneyUser } from '@/lib/byeMoneySync';
+import { useDisplayRate } from '@/context/DisplayRateContext';
 
 jest.mock('next-auth/react');
 jest.mock('@/lib/byeMoneyApi');
 jest.mock('@/lib/byeMoneySync');
+jest.mock('@/context/DisplayRateContext', () => ({
+    useDisplayRate: jest.fn(),
+}));
+jest.mock('@/components/ui/LightTopUpModal/LightTopUpModal', () => {
+    return ({ isOpen, currentLight }) => (
+        isOpen ? <div data-testid="light-topup-modal" data-current-light={currentLight} /> : null
+    );
+});
 jest.mock('next/link', () => {
     return ({ children, href, className }) => (
         <a href={href} className={className}>{children}</a>
@@ -39,6 +48,7 @@ describe('WalletHistory', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         useSession.mockReturnValue({ status: 'authenticated', data: { user: { jwt: 'user-jwt' } } });
+        useDisplayRate.mockReturnValue({ tomanPerNoor: 1 });
         syncByeMoneyUser.mockResolvedValue(undefined);
         getWalletBalanceWithByeMoney.mockResolvedValue({ success: true, balance: 50, giftBalance: 0 });
     });
@@ -51,11 +61,12 @@ describe('WalletHistory', () => {
         render(<WalletHistory />);
 
         expect(await screen.findByText('خرید')).toBeInTheDocument();
-        expect(screen.getByText('شارژ کیف پول')).toBeInTheDocument();
+        expect(screen.getByText('شارژ کیف پول', { selector: '.wallet__type' })).toBeInTheDocument();
         expect(screen.getByText('−۵۰')).toBeInTheDocument();
         expect(screen.getByText('+۱۰۰')).toBeInTheDocument();
         expect(screen.getByText(/شامل ۳۰ نور هدیه/)).toBeInTheDocument();
         expect(screen.getByTestId('wallet-total')).toHaveTextContent('۵۰ نور');
+        expect(screen.getByTestId('wallet-toman-hint')).toHaveTextContent('(معادل ۵۰ تومان)');
         expect(screen.queryByTestId('wallet-gift')).not.toBeInTheDocument();
 
         const links = screen.getAllByText('مشاهدهٔ سفارش');
@@ -67,7 +78,8 @@ describe('WalletHistory', () => {
         expect(getWalletTransactionsWithByeMoney).toHaveBeenCalledWith({ jwt: 'user-jwt', page: 1, pageSize: 20 });
     });
 
-    it('shows gift balance separately when present', async () => {
+    it('shows dynamic Toman equivalent under balance, hides gift balance, and opens top-up modal', async () => {
+        useDisplayRate.mockReturnValue({ tomanPerNoor: 100 });
         getWalletBalanceWithByeMoney.mockResolvedValue({ success: true, balance: 80, giftBalance: 20 });
         getWalletTransactionsWithByeMoney.mockResolvedValue({
             success: true, items: [topUp], page: 1, pageSize: 20, totalCount: 1,
@@ -75,7 +87,11 @@ describe('WalletHistory', () => {
 
         render(<WalletHistory />);
 
-        expect(await screen.findByTestId('wallet-gift')).toHaveTextContent('۲۰ نور');
+        expect(await screen.findByTestId('wallet-toman-hint')).toHaveTextContent('(معادل ۸٬۰۰۰ تومان)');
+        expect(screen.queryByTestId('wallet-gift')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /شارژ کیف پول/ }));
+        expect(screen.getByTestId('light-topup-modal')).toHaveAttribute('data-current-light', '80');
     });
 
     it('shows empty state', async () => {
@@ -110,7 +126,7 @@ describe('WalletHistory', () => {
         await waitFor(() => expect(getWalletTransactionsWithByeMoney)
             .toHaveBeenLastCalledWith({ jwt: 'user-jwt', page: 2, pageSize: 20 }));
         expect(await screen.findByText('خرید')).toBeInTheDocument();
-        expect(screen.getByText('شارژ کیف پول')).toBeInTheDocument();
+        expect(screen.getByText('شارژ کیف پول', { selector: '.wallet__type' })).toBeInTheDocument();
         await waitFor(() => expect(screen.queryByText('نمایش بیشتر')).not.toBeInTheDocument());
     });
 
@@ -148,7 +164,7 @@ describe('WalletHistory', () => {
 
         expect(await screen.findByText('شارژ از درگاه')).toBeInTheDocument();
         expect(screen.getByText('شارژ کارت‌به‌کارت (ثبت مدیر)')).toBeInTheDocument();
-        expect(screen.getAllByText('شارژ کیف پول')).toHaveLength(2);
+        expect(screen.getAllByText('شارژ کیف پول', { selector: '.wallet__type' })).toHaveLength(2);
     });
 
     it('tells the user when the balance cannot be loaded', async () => {

@@ -246,6 +246,7 @@ const ProductCard = ({ product }) => {
           <PriceWithHint
             price={formattedPrice}
             originalPrice={hasDiscount ? originalPrice : null}
+            hideHint={true}
             size="sm"
           />
 
