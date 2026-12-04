@@ -36,6 +36,7 @@ import ByeMoneySettlementArchiveModal from './ByeMoneySettlementArchiveModal';
 
 const PAGE_SIZE = 20;
 const DEFAULT_TAB = 'action';
+const DEFAULT_PERIOD = 'current';
 const TZ = 'Asia/Tehran';
 
 const TABS = [
@@ -52,6 +53,7 @@ function readParams(sp) {
         tab: TABS.some((t) => t.key === tab) ? tab : DEFAULT_TAB,
         q: (sp.get('q') || '').trim(),
         view: sp.get('view') === 'restock' ? 'restock' : null,
+        period: sp.get('period') === 'all' ? 'all' : DEFAULT_PERIOD,
         order: sp.get('order') || null,
     };
 }
@@ -60,16 +62,26 @@ function readParams(sp) {
 function writeParams(patch, { replace = false } = {}) {
     const params = new URLSearchParams(window.location.search);
     Object.entries(patch).forEach(([k, v]) => {
-        if (v === null || v === undefined || v === '' || (k === 'tab' && v === DEFAULT_TAB)) params.delete(k);
-        else params.set(k, v);
+        if (
+            v === null ||
+            v === undefined ||
+            v === '' ||
+            (k === 'tab' && v === DEFAULT_TAB) ||
+            (k === 'period' && v === DEFAULT_PERIOD)
+        ) {
+            params.delete(k);
+        } else {
+            params.set(k, v);
+        }
     });
     const qs = params.toString();
     const url = `${window.location.pathname}${qs ? `?${qs}` : ''}`;
     window.history[replace ? 'replaceState' : 'pushState'](null, '', url);
 }
 
-async function fetchOrders({ tab, q, view, start = 0, counts = false }) {
+async function fetchOrders({ tab, q, view, period = DEFAULT_PERIOD, start = 0, counts = false }) {
     const params = new URLSearchParams({ tab, start: String(start), limit: String(PAGE_SIZE) });
+    if (period === 'all') params.set('period', 'all');
     if (q) params.set('q', q);
     if (view) params.set('view', view);
     if (counts) params.set('counts', '1');
@@ -141,8 +153,11 @@ function DateCell({ value }) {
  */
 export default function ByeMoneyOrders({ initialData, initialKey }) {
     const searchParams = useSearchParams();
-    const { tab, q, view, order: openOrderId } = readParams(searchParams);
-    const filterKey = `${tab}|${q}|${view || ''}`;
+    const { tab, q, view, period, order: openOrderId } = readParams(searchParams);
+    const normalizedInitialKey = initialKey && initialKey.split('|').length === 3
+        ? `${DEFAULT_PERIOD}|${initialKey}`
+        : initialKey;
+    const filterKey = `${period}|${tab}|${q}|${view || ''}`;
 
     const { hasPermission } = usePermissions();
     const canCreateManual = hasPermission(ADMIN_PERMISSIONS.COURSES_MANAGE);
@@ -162,7 +177,6 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
 
     // ── وضعیت پنل تسویه و آرشیو (کلاسیک settlementPanel) ──────────────────
     const [isSettlementPanelOpen, setIsSettlementPanelOpen] = useState(false);
-    const [periodMode, setPeriodMode] = useState('all'); // 'all' | 'current'
     const [activePeriod, setActivePeriod] = useState(null);
     const [settlementPreview, setSettlementPreview] = useState(null);
     const [periodsTotalCount, setPeriodsTotalCount] = useState(0);
@@ -179,8 +193,9 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
         error: null,
     });
 
-    const loadedKey = useRef(initialKey);
+    const loadedKey = useRef(normalizedInitialKey);
     const lastQ = useRef(q);
+    const lastPeriod = useRef(period);
     const lastCommittedQ = useRef(q);
     const debounceTimer = useRef(null);
     const drawerDirty = useRef(false);
@@ -213,8 +228,9 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
         }
     }, [canViewSettlements, refreshSettlementSummary]);
 
-    // ── واکشی سفارش‌های دوره جاری یا دوره آرشیوشده ──────────────────────
-    const loadPeriodOrders = useCallback(async ({ period, mode, page = 1, append = false }) => {
+    // ── واکشی سفارش‌های دورهٔ آرشیوشده ────────────────────────────────────
+    const loadArchivePeriodOrders = useCallback(async ({ archivePeriod, page = 1, append = false }) => {
+        if (!archivePeriod?.periodId) return;
         setPeriodOrdersState((prev) => ({
             ...prev,
             loading: !append,
@@ -222,33 +238,17 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
             error: null,
         }));
         try {
-            if (period) {
-                const res = await fetchJson(
-                    `/api/admin/order-settlements/${encodeURIComponent(period.periodId)}/orders?page=${page}&pageSize=${PAGE_SIZE}`
-                );
-                setPeriodOrdersState((prev) => ({
-                    items: append ? [...prev.items, ...(res.items || [])] : (res.items || []),
-                    page,
-                    totalCount: res.totalCount ?? (res.items || []).length,
-                    loading: false,
-                    loadingMore: false,
-                    error: null,
-                }));
-            } else if (mode === 'current') {
-                const res = await fetchJson(
-                    `/api/admin/order-settlements/preview?page=${page}&pageSize=${PAGE_SIZE}`
-                );
-                if (page === 1) setSettlementPreview(res);
-                const list = res?.orders || {};
-                setPeriodOrdersState((prev) => ({
-                    items: append ? [...prev.items, ...(list.items || [])] : (list.items || []),
-                    page,
-                    totalCount: list.totalCount ?? res?.orderCount ?? (list.items || []).length,
-                    loading: false,
-                    loadingMore: false,
-                    error: null,
-                }));
-            }
+            const res = await fetchJson(
+                `/api/admin/order-settlements/${encodeURIComponent(archivePeriod.periodId)}/orders?page=${page}&pageSize=${PAGE_SIZE}`
+            );
+            setPeriodOrdersState((prev) => ({
+                items: append ? [...prev.items, ...(res.items || [])] : (res.items || []),
+                page,
+                totalCount: res.totalCount ?? (res.items || []).length,
+                loading: false,
+                loadingMore: false,
+                error: null,
+            }));
         } catch (err) {
             setPeriodOrdersState((prev) => ({
                 ...prev,
@@ -259,7 +259,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
         }
     }, []);
 
-    const isSettlementListMode = Boolean(activePeriod) || periodMode === 'current';
+    const isSettlementListMode = Boolean(activePeriod);
 
     // ── همگام‌سازی جستجو و آدرس ──────────────────────────────────────────
     useEffect(() => {
@@ -285,7 +285,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
         setError(null);
         setLoadMoreError(null);
         try {
-            const json = await fetchOrders({ tab, q, view, counts: withCounts });
+            const json = await fetchOrders({ tab, q, view, period, counts: withCounts });
             setData(json);
             if (json.counts) setCounts(json.counts);
             loadedKey.current = filterKey;
@@ -294,22 +294,22 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
         } finally {
             setLoading(false);
         }
-    }, [tab, q, view, filterKey]);
+    }, [tab, q, view, period, filterKey]);
 
     useEffect(() => {
         if (loadedKey.current === filterKey) return;
-        const withCounts = lastQ.current !== q;
+        const withCounts = lastQ.current !== q || lastPeriod.current !== period;
         lastQ.current = q;
+        lastPeriod.current = period;
         reload({ withCounts });
-    }, [filterKey, q, reload]);
+    }, [filterKey, q, period, reload]);
 
     const loadMore = useCallback(async () => {
         if (isSettlementListMode) {
             const hasMorePeriod = periodOrdersState.items.length < periodOrdersState.totalCount;
             if (periodOrdersState.loadingMore || periodOrdersState.loading || !hasMorePeriod) return;
-            await loadPeriodOrders({
-                period: activePeriod,
-                mode: periodMode,
+            await loadArchivePeriodOrders({
+                archivePeriod: activePeriod,
                 page: periodOrdersState.page + 1,
                 append: true,
             });
@@ -320,7 +320,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
         setLoadingMore(true);
         setLoadMoreError(null);
         try {
-            const json = await fetchOrders({ tab, q, view, start: data.orders.length });
+            const json = await fetchOrders({ tab, q, view, period, start: data.orders.length });
             setData((prev) => {
                 const ids = new Set(prev.orders.map((o) => o.orderId));
                 return { ...json, orders: [...prev.orders, ...json.orders.filter((o) => !ids.has(o.orderId))] };
@@ -332,8 +332,8 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
             setLoadingMore(false);
         }
     }, [
-        isSettlementListMode, periodOrdersState, activePeriod, periodMode, loadPeriodOrders,
-        loadingMore, loading, data, tab, q, view, toast,
+        isSettlementListMode, periodOrdersState, activePeriod, loadArchivePeriodOrders,
+        loadingMore, loading, data, tab, q, view, period, toast,
     ]);
 
     const activeHasMore = isSettlementListMode
@@ -383,7 +383,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
             setDrawerOrderOverride(null);
             if (drawerDirty.current) {
                 drawerDirty.current = false;
-                loadPeriodOrders({ period: activePeriod, mode: periodMode, page: 1, append: false });
+                loadArchivePeriodOrders({ archivePeriod: activePeriod, page: 1, append: false });
             }
             requestAnimationFrame(() => selectedRowRef.current?.focus());
             return;
@@ -401,7 +401,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
             if (canViewSettlements) refreshSettlementSummary();
         }
         requestAnimationFrame(() => selectedRowRef.current?.focus());
-    }, [drawerOrderOverride, activePeriod, periodMode, loadPeriodOrders, reload, canViewSettlements, refreshSettlementSummary]);
+    }, [drawerOrderOverride, activePeriod, loadArchivePeriodOrders, reload, canViewSettlements, refreshSettlementSummary]);
 
     const shareUrl = openOrderId && !drawerOrderOverride && typeof window !== 'undefined'
         ? `${window.location.origin}/admin/orders?order=${encodeURIComponent(openOrderId)}`
@@ -424,23 +424,19 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
     const showRestock = () => writeParams({ view: 'restock', order: null });
     const clearView = () => writeParams({ view: null, order: null });
 
-    const switchToPeriodMode = (mode) => {
+    const switchToPeriodMode = (nextPeriod) => {
         setActivePeriod(null);
-        setPeriodMode(mode);
-        if (mode === 'current') {
-            loadPeriodOrders({ period: null, mode: 'current', page: 1, append: false });
-        }
+        writeParams({ period: nextPeriod, order: null });
     };
 
-    const handleSelectArchivePeriod = (period) => {
-        setActivePeriod(period);
-        setPeriodMode('all');
-        loadPeriodOrders({ period, mode: 'all', page: 1, append: false });
+    const handleSelectArchivePeriod = (archivePeriod) => {
+        setActivePeriod(archivePeriod);
+        loadArchivePeriodOrders({ archivePeriod, page: 1, append: false });
     };
 
     const handleExitArchivePeriod = () => {
         setActivePeriod(null);
-        setPeriodMode('all');
+        writeParams({ period: 'current', order: null });
     };
 
     const handleSettlementSuccess = async (closedPeriod) => {
@@ -448,18 +444,18 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
             type: 'success',
             text: `دوره تسویه با موفقیت بسته شد و ${faNumber(closedPeriod?.orderCount ?? 0)} سفارش به ارزش ${faNumber(closedPeriod?.totalNetAmountInNoor ?? 0)} نور در آرشیو ثبت شد.`,
         });
-        await refreshSettlementSummary();
-        if (periodMode === 'current') {
-            await loadPeriodOrders({ period: null, mode: 'current', page: 1, append: false });
-        }
+        await Promise.all([
+            refreshSettlementSummary(),
+            reload({ silent: false, withCounts: true }),
+        ]);
     };
 
     const handleSettlementConflict = async (msg) => {
         setSettlementAlert({ type: 'error', text: msg });
-        await refreshSettlementSummary();
-        if (periodMode === 'current') {
-            await loadPeriodOrders({ period: null, mode: 'current', page: 1, append: false });
-        }
+        await Promise.all([
+            refreshSettlementSummary(),
+            reload({ silent: true, withCounts: true }),
+        ]);
     };
 
     const restockCount = restockSet.size;
@@ -579,7 +575,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                             onClick={handleExitArchivePeriod}
                         >
                             <ArrowLeft size={16} />
-                            <span>بازگشت به سفارش‌ها</span>
+                            <span>بازگشت به سفارش‌های دوره جاری</span>
                         </button>
                     </div>
                 ) : (
@@ -594,9 +590,9 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                             <div className={styles.settlementPanel__badge}>
                                 <span className={styles.settlementPanel__dot} />
                                 <span>
-                                    {periodMode === 'current'
-                                        ? 'دوره مالی جاری (آماده تسویه)'
-                                        : 'دوره مالی جاری'}
+                                    {period === 'current'
+                                        ? 'دوره مالی جاری'
+                                        : 'نمایش کل تاریخچه سفارش‌ها'}
                                 </span>
                             </div>
                             <ChevronDown
@@ -631,14 +627,14 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                                         <div className={styles.periodSwitch}>
                                             <button
                                                 type="button"
-                                                className={`${styles.periodSwitch__btn} ${periodMode === 'current' ? styles['periodSwitch__btn--active'] : ''}`}
+                                                className={`${styles.periodSwitch__btn} ${period === 'current' ? styles['periodSwitch__btn--active'] : ''}`}
                                                 onClick={() => switchToPeriodMode('current')}
                                             >
                                                 دوره جاری
                                             </button>
                                             <button
                                                 type="button"
-                                                className={`${styles.periodSwitch__btn} ${periodMode === 'all' ? styles['periodSwitch__btn--active'] : ''}`}
+                                                className={`${styles.periodSwitch__btn} ${period === 'all' ? styles['periodSwitch__btn--active'] : ''}`}
                                                 onClick={() => switchToPeriodMode('all')}
                                             >
                                                 همه تاریخچه
@@ -763,7 +759,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                             variant="default"
                             onClick={() => (
                                 isSettlementListMode
-                                    ? loadPeriodOrders({ period: activePeriod, mode: periodMode, page: 1, append: false })
+                                    ? loadArchivePeriodOrders({ archivePeriod: activePeriod, page: 1, append: false })
                                     : reload()
                             )}
                         >

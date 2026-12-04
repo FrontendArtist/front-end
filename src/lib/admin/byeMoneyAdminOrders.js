@@ -12,7 +12,14 @@
  * سقف ACTION_PAGE_SIZE فقط برای حجم پاسخ است؛ بیشتر از آن با truncated اعلام می‌شود.
  */
 
-import { getAdminCourseOrders, getAdminCourseOrderDetails, getPendingPhysicalRestocks, CourseOrderId } from '../byeMoneyApi';
+import {
+    getAdminCourseOrders,
+    getAdminCourseOrderDetails,
+    getPendingPhysicalRestocks,
+    getCourseOrderSettlementPeriods,
+    getCourseOrderSettlementPeriodOrders,
+    CourseOrderId,
+} from '../byeMoneyApi';
 import { lookupPeople } from '../courseOrderSettlementRoute';
 import { findStrapiUserIdForByeMoney, findStrapiUserIdsForByeMoney } from './adminOrdersApi';
 import { mapByeMoneyOrderRow } from './orderTracking';
@@ -20,6 +27,18 @@ import { carrierReturnStatusOf, carrierAlertStatusOf, closedParcelRefundStatusOf
 
 export const ORDER_TABS = ['action', 'all', 'paid', 'pending', 'canceled'];
 export const DEFAULT_TAB = 'action';
+export const DEFAULT_PERIOD = 'current';
+
+/** کش درون‌حافظه‌ای سفارش‌های هر دورهٔ تسویهٔ بسته‌شده (دوره‌های بسته‌شده تغییرناپذیرند) */
+const settledPeriodOrdersCache = new Map();
+
+export function clearSettledPeriodCache() {
+    settledPeriodOrdersCache.clear();
+}
+
+export function normalizePeriod(period) {
+    return period === 'all' ? 'all' : DEFAULT_PERIOD;
+}
 
 /** فیلترهای API برای هر تب (به ترتیب نمایش). تب action جداگانه ساخته می‌شود. */
 const TAB_FILTERS = {
@@ -47,6 +66,7 @@ export function readOrderFilters(source) {
         tab: normalizeTab(one(get('tab'))),
         q,
         view: one(get('view')) === 'restock' ? 'restock' : null,
+        period: normalizePeriod(one(get('period'))),
     };
 }
 
@@ -331,6 +351,126 @@ async function withPeople(jwt, rows) {
     });
 }
 
+/**
+ * شناسه‌های سفارش‌های تسویه‌شده در دوره‌های بسته‌شده (برای حذف از نمای «دوره جاری»).
+ * هر دورهٔ بسته‌شده تغییرناپذیر است و سفارش‌هایش در حافظه کش می‌شوند تا درخواست تکراری نرود.
+ */
+async function getSettledOrderInfo(jwt) {
+    const empty = { settledIds: new Set(), settledByBuyer: new Map() };
+    if (typeof getCourseOrderSettlementPeriods !== 'function' || typeof getCourseOrderSettlementPeriodOrders !== 'function') {
+        return empty;
+    }
+    try {
+        const periods = [];
+        let page = 1;
+        const pageSize = 100;
+        while (page <= 20) {
+            const res = await getCourseOrderSettlementPeriods({ jwt, page, pageSize });
+            if (!res?.success || !res.data) break;
+            const items = res.data.items || [];
+            periods.push(...items);
+            const total = res.data.totalCount ?? items.length;
+            if (periods.length >= total || items.length < pageSize) break;
+            page++;
+        }
+
+        const missingIds = periods
+            .map((p) => p?.periodId)
+            .filter((id) => id && !settledPeriodOrdersCache.has(id));
+
+        if (missingIds.length > 0) {
+            await mapLimit(missingIds, DETAIL_CONCURRENCY, async (periodId) => {
+                const entries = [];
+                let pPage = 1;
+                while (pPage <= 50) {
+                    const res = await getCourseOrderSettlementPeriodOrders({ jwt, periodId, page: pPage, pageSize: 100 });
+                    if (!res?.success || !res.data) return;
+                    const items = res.data.items || [];
+                    for (const item of items) {
+                        if (item?.orderId) {
+                            entries.push({ orderId: item.orderId, buyerExternalUserId: item.buyerExternalUserId || null });
+                        }
+                    }
+                    const total = res.data.totalCount ?? items.length;
+                    if (entries.length >= total || items.length < 100) break;
+                    pPage++;
+                }
+                settledPeriodOrdersCache.set(periodId, entries);
+            });
+        }
+
+        const settledIds = new Set();
+        const settledByBuyer = new Map();
+        for (const p of periods) {
+            const entries = settledPeriodOrdersCache.get(p?.periodId) || [];
+            for (const { orderId, buyerExternalUserId } of entries) {
+                settledIds.add(orderId);
+                if (buyerExternalUserId) {
+                    let set = settledByBuyer.get(buyerExternalUserId);
+                    if (!set) {
+                        set = new Set();
+                        settledByBuyer.set(buyerExternalUserId, set);
+                    }
+                    set.add(orderId);
+                }
+            }
+        }
+        return { settledIds, settledByBuyer };
+    } catch {
+        return empty;
+    }
+}
+
+function countSettledForBuyers(settledInfo, buyerIds) {
+    if (!settledInfo || settledInfo.settledIds.size === 0) return 0;
+    if (!buyerIds || buyerIds.length === 0) return settledInfo.settledIds.size;
+    const matched = new Set();
+    for (const b of buyerIds) {
+        const set = settledInfo.settledByBuyer.get(b);
+        if (set) {
+            for (const id of set) matched.add(id);
+        }
+    }
+    return matched.size;
+}
+
+/** صفحه‌بندی روی یک فیلتر با حذف سفارش‌های تسویه‌شده (برای نمای «دوره جاری») */
+async function fetchUnsettledSingleFilter(jwt, filter, { start, limit, buyer, settledIds, settledCountForScope }) {
+    const scanPageSize = Math.min(100, Math.max(limit * 2, 50));
+    const collected = [];
+    let skipped = 0;
+    let page = 1;
+    let rawTotal = 0;
+    let warning = false;
+    let forbidden = false;
+
+    while (collected.length < limit && page <= 50) {
+        const res = await fetchPage(jwt, filter, page, scanPageSize, buyer);
+        if (res.forbidden) forbidden = true;
+        if (res.error) {
+            warning = true;
+            break;
+        }
+        if (page === 1) rawTotal = res.totalCount;
+        if (res.items.length === 0) break;
+
+        for (const item of res.items) {
+            if (settledIds.has(item.orderId)) continue;
+            if (skipped < start) {
+                skipped++;
+            } else if (collected.length < limit) {
+                collected.push(item);
+            }
+        }
+
+        if (page * scanPageSize >= rawTotal || res.items.length < scanPageSize) break;
+        page++;
+    }
+
+    const totalCount = Math.max(0, rawTotal - settledCountForScope);
+    return { items: collected, totalCount, warning, forbidden };
+}
+
 // ── API عمومی ماژول ───────────────────────────────────────────────────────
 
 /**
@@ -338,36 +478,60 @@ async function withPeople(jwt, rows) {
  * @returns {Promise<{ orders: object[], total: number, hasMore: boolean, warning: boolean,
  *   truncated: boolean, forbidden: boolean, restockIds: string[], restockError: string|null }>}
  */
-export async function getByeMoneyAdminOrders(jwt, { tab, q, view, start = 0, limit = 20 } = {}) {
+export async function getByeMoneyAdminOrders(jwt, { tab, q, view, period = DEFAULT_PERIOD, start = 0, limit = 20 } = {}) {
     const empty = { orders: [], total: 0, hasMore: false, warning: false, truncated: false, forbidden: false };
-    const buyerIds = await resolveBuyerIds(jwt, q);
-    const restock = await getRestockOrderIds(jwt);
+    const normalizedTab = normalizeTab(tab);
+    const normalizedPeriod = normalizePeriod(period);
+    const excludeSettled = normalizedPeriod === 'current' && (normalizedTab === 'all' || normalizedTab === 'paid' || normalizedTab === 'action' || view === 'restock');
+
+    const [buyerIds, restock, settledInfo] = await Promise.all([
+        resolveBuyerIds(jwt, q),
+        getRestockOrderIds(jwt),
+        excludeSettled ? getSettledOrderInfo(jwt) : Promise.resolve({ settledIds: new Set(), settledByBuyer: new Map() }),
+    ]);
+
     const base = { restockIds: restock.ids, restockError: restock.error };
     if (Array.isArray(buyerIds) && buyerIds.length === 0) return { ...empty, ...base };
+
+    const { settledIds } = settledInfo;
+    const filterUnsettled = (list) => (settledIds.size > 0 ? list.filter((x) => !settledIds.has(x.orderId)) : list);
 
     if (view === 'restock') {
         const r = await getRestockRows(jwt, restock.ids);
         const buyerSet = buyerIds ? new Set(buyerIds) : null;
-        const rows = buyerSet ? r.rows.filter((x) => buyerSet.has(x.buyerExternalUserId)) : r.rows;
+        const rows = filterUnsettled(buyerSet ? r.rows.filter((x) => buyerSet.has(x.buyerExternalUserId)) : r.rows);
         return { ...empty, ...base, orders: await withPeople(jwt, rows), total: rows.length, warning: r.warning };
     }
 
-    if (normalizeTab(tab) === 'action') {
+    if (normalizedTab === 'action') {
         const r = await getActionRowsForBuyers(jwt, buyerIds, restock.ids);
+        const rows = filterUnsettled(r.rows);
         return {
             ...empty,
             ...base,
-            orders: await withPeople(jwt, r.rows),
-            total: r.rows.length,
+            orders: await withPeople(jwt, rows),
+            total: rows.length,
             warning: r.warning,
             truncated: r.truncated,
             forbidden: r.forbidden,
         };
     }
 
-    const filters = TAB_FILTERS[normalizeTab(tab)];
+    const filters = TAB_FILTERS[normalizedTab];
+    const useSettledFilter = excludeSettled && settledIds.size > 0 && filters.length === 1;
+
     if (!buyerIds || buyerIds.length === 1) {
-        const r = await fetchFiltered(jwt, filters, { start, limit, buyer: buyerIds?.[0] || null });
+        const singleBuyer = buyerIds?.[0] || null;
+        const r = useSettledFilter
+            ? await fetchUnsettledSingleFilter(jwt, filters[0], {
+                start,
+                limit,
+                buyer: singleBuyer,
+                settledIds,
+                settledCountForScope: countSettledForBuyers(settledInfo, singleBuyer ? [singleBuyer] : null),
+            })
+            : await fetchFiltered(jwt, filters, { start, limit, buyer: singleBuyer });
+
         return {
             ...empty,
             ...base,
@@ -380,7 +544,17 @@ export async function getByeMoneyAdminOrders(jwt, { tab, q, view, start = 0, lim
     }
 
     const results = await Promise.all(
-        buyerIds.map((b) => fetchFiltered(jwt, filters, { start: 0, limit: start + limit, buyer: b }))
+        buyerIds.map((b) => (
+            useSettledFilter
+                ? fetchUnsettledSingleFilter(jwt, filters[0], {
+                    start: 0,
+                    limit: start + limit,
+                    buyer: b,
+                    settledIds,
+                    settledCountForScope: countSettledForBuyers(settledInfo, [b]),
+                })
+                : fetchFiltered(jwt, filters, { start: 0, limit: start + limit, buyer: b })
+        ))
     );
     const merged = dedupeAndSortByDate(results.flatMap((res) => res.items));
     const sliced = merged.slice(start, start + limit);
@@ -396,18 +570,38 @@ export async function getByeMoneyAdminOrders(jwt, { tab, q, view, start = 0, lim
     };
 }
 
-/** شمارندهٔ تب‌ها (با همان جستجوی خریدار). action در صورت داشتن فهرست همان تب از طول آن گرفته می‌شود. */
-export async function getByeMoneyOrderCounts(jwt, { q, actionCount } = {}) {
-    const buyerIds = await resolveBuyerIds(jwt, q);
+/** شمارندهٔ تب‌ها (با همان جستجوی خریدار و دوره). action در صورت داشتن فهرست همان تب از طول آن گرفته می‌شود. */
+export async function getByeMoneyOrderCounts(jwt, { q, period = DEFAULT_PERIOD, actionCount } = {}) {
+    const normalizedPeriod = normalizePeriod(period);
+    const [buyerIds, settledInfo] = await Promise.all([
+        resolveBuyerIds(jwt, q),
+        normalizedPeriod === 'current'
+            ? getSettledOrderInfo(jwt)
+            : Promise.resolve({ settledIds: new Set(), settledByBuyer: new Map() }),
+    ]);
+
     if (Array.isArray(buyerIds) && buyerIds.length === 0) return { action: 0, all: 0, paid: 0, pending: 0, canceled: 0 };
-    const [all, paid, pending, canceled, action] = await Promise.all([
+
+    const settledCount = normalizedPeriod === 'current' ? countSettledForBuyers(settledInfo, buyerIds) : 0;
+
+    const [rawAll, rawPaid, pending, canceled, action] = await Promise.all([
         countFilteredForBuyers(jwt, TAB_FILTERS.all, buyerIds),
         countFilteredForBuyers(jwt, TAB_FILTERS.paid, buyerIds),
         countFilteredForBuyers(jwt, TAB_FILTERS.pending, buyerIds),
         countFilteredForBuyers(jwt, TAB_FILTERS.canceled, buyerIds),
         actionCount !== undefined
             ? actionCount
-            : getRestockOrderIds(jwt).then((r) => getActionRowsForBuyers(jwt, buyerIds, r.ids)).then((r) => r.rows.length).catch(() => null),
+            : getRestockOrderIds(jwt)
+                .then((r) => getActionRowsForBuyers(jwt, buyerIds, r.ids))
+                .then((r) => (
+                    settledInfo.settledIds.size > 0
+                        ? r.rows.filter((x) => !settledInfo.settledIds.has(x.orderId)).length
+                        : r.rows.length
+                ))
+                .catch(() => null),
     ]);
+
+    const all = rawAll === null ? null : Math.max(0, rawAll - settledCount);
+    const paid = rawPaid === null ? null : Math.max(0, rawPaid - settledCount);
     return { action, all, paid, pending, canceled };
 }

@@ -25,13 +25,14 @@ export default async function AdminOrdersPage({ searchParams }) {
     const list = await getByeMoneyAdminOrders(jwt, filters);
     const counts = await getByeMoneyOrderCounts(jwt, {
         q: filters.q,
+        period: filters.period,
         actionCount: filters.tab === 'action' && !filters.view ? list.total : undefined,
     });
 
     return (
         <ByeMoneyOrders
             initialData={{ ...list, counts }}
-            initialKey={`${filters.tab}|${filters.q}|${filters.view || ''}`}
+            initialKey={`${filters.period}|${filters.tab}|${filters.q}|${filters.view || ''}`}
         />
     );
 }

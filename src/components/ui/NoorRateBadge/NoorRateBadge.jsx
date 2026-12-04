@@ -90,7 +90,7 @@ export default function NoorRateBadge({ align = 'end', className = '' }) {
           role="tooltip"
           className={`${styles.popover} ${alignClass}`.trim()}
         >
-          {`«نور» واحد پرداخت در طرح الهی است. در حال حاضر هر ۱ نور معادل ${formattedRate} تومان است و معادل تومانی سفارش در صفحه محصول و سبد خرید نمایش داده می‌شود.`}
+          {`«نور» واحد پرداخت در طرح الهی است. در حال حاضر هر ۱ نور معادل ${formattedRate} تومان است ، معادل قیمت تومانی سفارش در صفحه محصول و سبد خرید نمایش داده می‌شود.`}
         </div>
       )}
     </div>

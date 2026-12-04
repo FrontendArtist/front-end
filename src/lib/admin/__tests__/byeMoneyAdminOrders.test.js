@@ -1,5 +1,11 @@
-import { hasUnshippedItems, readOrderFilters, normalizeTab, getByeMoneyAdminOrders, getByeMoneyOrderCounts } from '../byeMoneyAdminOrders';
-import { getAdminCourseOrders, getAdminCourseOrderDetails, getPendingPhysicalRestocks } from '../../byeMoneyApi';
+import { hasUnshippedItems, readOrderFilters, normalizeTab, getByeMoneyAdminOrders, getByeMoneyOrderCounts, clearSettledPeriodCache } from '../byeMoneyAdminOrders';
+import {
+    getAdminCourseOrders,
+    getAdminCourseOrderDetails,
+    getPendingPhysicalRestocks,
+    getCourseOrderSettlementPeriods,
+    getCourseOrderSettlementPeriodOrders,
+} from '../../byeMoneyApi';
 import { lookupPeople } from '../../courseOrderSettlementRoute';
 import { getRowShippingBadge, getItemsShippingState, shortOrderNumber } from '../orderDisplay';
 import { findStrapiUserIdsForByeMoney } from '../adminOrdersApi';
@@ -8,6 +14,8 @@ jest.mock('../../byeMoneyApi', () => ({
     getAdminCourseOrders: jest.fn(),
     getAdminCourseOrderDetails: jest.fn(),
     getPendingPhysicalRestocks: jest.fn(),
+    getCourseOrderSettlementPeriods: jest.fn(async () => ({ success: true, data: { items: [], totalCount: 0 } })),
+    getCourseOrderSettlementPeriodOrders: jest.fn(async () => ({ success: true, data: { items: [], totalCount: 0 } })),
     CourseOrderId: { for: (s, id) => `cart:${id}` },
 }));
 jest.mock('../../courseOrderSettlementRoute', () => ({ lookupPeople: jest.fn() }));
@@ -39,9 +47,9 @@ describe('فیلترهای آدرس', () => {
     test('مقدار نامعتبر به پیش‌فرض برمی‌گردد', () => {
         expect(normalizeTab('x')).toBe('action');
         expect(readOrderFilters({ tab: 'paid', q: '  علی ', view: 'restock' }))
-            .toEqual({ tab: 'paid', q: 'علی', view: 'restock' });
-        expect(readOrderFilters(new URLSearchParams('tab=bad&view=other')))
-            .toEqual({ tab: 'action', q: '', view: null });
+            .toEqual({ tab: 'paid', q: 'علی', view: 'restock', period: 'current' });
+        expect(readOrderFilters(new URLSearchParams('tab=bad&view=other&period=all')))
+            .toEqual({ tab: 'action', q: '', view: null, period: 'all' });
     });
 });
 
@@ -238,5 +246,53 @@ describe('تب «نیاز به اقدام» با فیلتر سروری (SHIP-TRA
         expect(result.orders).toHaveLength(1);
         expect(result.orders[0].buyerExternalUserId).toBe('u2');
         expect(result.total).toBe(1);
+    });
+
+    test('در دوره جاری (پیش‌فرض) سفارش‌های تسویه‌شده حذف می‌شوند و در همه تاریخچه همه سفارش‌ها می‌آیند', async () => {
+        clearSettledPeriodCache();
+        const settled = Array.from({ length: 7 }, (_, i) => ({
+            orderId: `cart:0000000${i}-0000-0000-0000-000000000000`,
+            sourceType: 'Cart',
+            financialStatus: 'Paid',
+            createdAtUtc: `2026-11-0${i + 1}T10:00:00Z`,
+            buyerExternalUserId: 'u1',
+        }));
+        const unsettled = [
+            { orderId: 'cart:aaaaaaaa-0000-0000-0000-000000000001', sourceType: 'Cart', financialStatus: 'Paid', createdAtUtc: '2026-11-11T10:00:00Z', buyerExternalUserId: 'u2' },
+            { orderId: 'cart:aaaaaaaa-0000-0000-0000-000000000002', sourceType: 'Cart', financialStatus: 'Paid', createdAtUtc: '2026-11-12T10:00:00Z', buyerExternalUserId: 'u3' },
+        ];
+        const allNine = [...unsettled, ...settled];
+
+        getCourseOrderSettlementPeriods.mockResolvedValue({
+            success: true,
+            data: { items: [{ periodId: 'period-x' }], totalCount: 1 },
+        });
+        getCourseOrderSettlementPeriodOrders.mockResolvedValue({
+            success: true,
+            data: { items: settled.map((o) => ({ orderId: o.orderId, buyerExternalUserId: o.buyerExternalUserId })), totalCount: 7 },
+        });
+        getAdminCourseOrders.mockResolvedValue({
+            success: true,
+            data: { items: allNine, totalCount: 9 },
+        });
+
+        // دوره جاری: فقط ۲ سفارش جدید
+        const currentRes = await getByeMoneyAdminOrders('jwt', { tab: 'all', period: 'current' });
+        expect(currentRes.orders).toHaveLength(2);
+        expect(currentRes.total).toBe(2);
+        expect(currentRes.orders.map((o) => o.orderId)).toEqual(unsettled.map((o) => o.orderId));
+
+        const currentCounts = await getByeMoneyOrderCounts('jwt', { period: 'current', actionCount: 0 });
+        expect(currentCounts.all).toBe(2);
+        expect(currentCounts.paid).toBe(2);
+
+        // همه تاریخچه: هر ۹ سفارش
+        const allRes = await getByeMoneyAdminOrders('jwt', { tab: 'all', period: 'all' });
+        expect(allRes.orders).toHaveLength(9);
+        expect(allRes.total).toBe(9);
+
+        const allCounts = await getByeMoneyOrderCounts('jwt', { period: 'all', actionCount: 0 });
+        expect(allCounts.all).toBe(9);
+        expect(allCounts.paid).toBe(9);
     });
 });
