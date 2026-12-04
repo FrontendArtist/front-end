@@ -730,7 +730,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                 ) : (
                     <AdminToolbar>
                         <div className={styles.filterTabs}>
-                            <span className={styles.toolbar__count}>
+                            <span className={styles.toolbar__count} style={{ marginTop: '10px' }}>
                                 {activePeriod
                                     ? `سفارش‌های آرشیو‌شده در «${activePeriod.title || 'دورهٔ بدون عنوان'}»`
                                     : 'سفارش‌های پرداخت‌شده و ارسال‌شده آماده تسویه در دوره جاری'}

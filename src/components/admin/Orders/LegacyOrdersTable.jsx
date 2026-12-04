@@ -360,7 +360,7 @@ export default function LegacyOrdersTable({
     const [hasMore, setHasMore] = useState(
         initialMeta?.pagination
             ? ((initialMeta.pagination.start ?? 0) + (initialMeta.pagination.limit ?? initialOrders.length) < initialMeta.pagination.total) ||
-              (initialMeta.pagination.page && initialMeta.pagination.page < initialMeta.pagination.pageCount)
+            (initialMeta.pagination.page && initialMeta.pagination.page < initialMeta.pagination.pageCount)
             : initialOrders.length < initialTotal
     );
     const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -770,18 +770,6 @@ export default function LegacyOrdersTable({
 
             {/* ── نوار ابزار: پاکسازی گروهی و جستجو ─────────────────── */}
             <AdminToolbar>
-                <div className={styles.filterTabs}>
-                    {cleanupOptions.length > 0 && (
-                        <AdminSelect
-                            value=""
-                            onChange={(val) => setBulkDeleteTarget(val)}
-                            options={cleanupOptions}
-                            placeholder="پاکسازی گروهی"
-                            icon={<Trash2 size={14} />}
-                            ariaLabel="پاکسازی گروهی سفارش‌ها"
-                        />
-                    )}
-                </div>
 
                 <div className={details.toolbarEnd}>
                     <AdminSearch
