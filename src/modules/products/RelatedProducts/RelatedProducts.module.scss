@@ -43,10 +43,10 @@
     position: absolute;
     bottom: 0;
     right: 0;
-    width: 56px;
+    width: 100px;
     height: 3px;
-    background: linear-gradient(90deg, var(--color-title-hover), transparent);
-    border-radius: 3px;
+    background: linear-gradient(270deg, var(--color-title-hover), transparent);
+    border-radius: 999px;
   }
 
   @include respond(sm) {

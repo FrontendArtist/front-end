@@ -144,7 +144,6 @@
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border-radius: var(--radius-card);
-    border: 1px solid fade(var(--color-primary), 18%);
     box-shadow: var(--shadow-card-strong);
     overflow: hidden;
     transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
@@ -213,10 +212,11 @@
 .itemTitle {
     margin: 0;
     font-size: var(--font-md);
-    font-weight: 600;
+    font-weight: 500;
     color: var(--color-text-primary);
     line-height: 1.5;
     word-break: break-word;
+    margin-bottom: 10px;
 
     @include respond(sm) {
         font-size: var(--font-sm);

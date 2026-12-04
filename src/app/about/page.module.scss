@@ -16,7 +16,7 @@
 .heroHeader {
     text-align: center;
     margin-bottom: 40px;
-    
+
     @include respond(md) {
         margin-bottom: 32px;
     }
@@ -57,7 +57,8 @@
     @include respond(md) {
         padding: 24px 20px;
     }
-        @include respond(sm) {
+
+    @include respond(sm) {
         background: var(--gradient-card-vertical);
     }
 }
@@ -102,11 +103,11 @@
     &::after {
         content: '';
         display: block;
-        width: 40px;
+        width: 100px;
         height: 3px;
-        background: var(--color-title-hover);
-        border-radius: 2px;
-        margin-top: 6px;
+        background: linear-gradient(270deg, var(--color-title-hover), transparent);
+        border-radius: 999px;
+        margin-top: 8px;
     }
 
     @include respond(sm) {
@@ -126,9 +127,10 @@
     box-sizing: border-box;
 
     @include respond(md) {
-        
+
         padding: 24px 20px;
     }
+
     @include respond(sm) {
         background: var(--gradient-card-vertical);
     }
@@ -161,6 +163,7 @@
     @include respond(lg) {
         grid-template-columns: repeat(2, 1fr);
     }
+
     @include respond(md) {
         grid-template-columns: repeat(1, 1fr);
     }
@@ -241,6 +244,7 @@
     @include respond(md) {
         padding: 24px 20px;
     }
+
     @include respond(sm) {
         background: var(--gradient-card-vertical);
     }
@@ -290,7 +294,7 @@
     box-sizing: border-box;
 
     @include respond(md) {
-        
+
         padding: 32px 20px;
     }
 }
@@ -338,5 +342,3 @@
         font-size: var(--font-lg);
     }
 }
-
-

@@ -280,24 +280,6 @@
     }
 }
 
-// ── آیتم افزایش نور (رنگ طلایی ویژه) ─────────────────────────
-.dropdownItemLight {
-    color: var(--color-text-primary);
-
-    svg {
-        color: var(--color-text-primary);
-    }
-
-    &:hover {
-        background: fade(var(--color-text-primary), 10%);
-        color: var(--color-title-hover);
-
-        svg {
-            color: var(--color-title-hover);
-        }
-    }
-}
-
 // ═══════════════════════════════════════════════════════════════
 // RTL SUPPORT
 // ═══════════════════════════════════════════════════════════════

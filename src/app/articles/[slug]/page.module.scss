@@ -276,10 +276,10 @@
       position: absolute;
       bottom: 0;
       right: 0;
-      width: 60px;
+      width: 100px;
       height: 3px;
-      background: linear-gradient(90deg, var(--color-title-hover), transparent);
-      border-radius: 3px;
+      background: linear-gradient(270deg, var(--color-title-hover, #F5C452), transparent);
+      border-radius: 999px;
     }
   }
 
@@ -298,10 +298,10 @@
       position: absolute;
       bottom: 0;
       right: 0;
-      width: 60px;
+      width: 100px;
       height: 3px;
-      background: linear-gradient(90deg, var(--color-title-hover), transparent);
-      border-radius: 3px;
+      background: linear-gradient(270deg, var(--color-title-hover, #F5C452), transparent);
+      border-radius: 999px;
     }
   }
 
@@ -847,7 +847,8 @@
       color: #7B5A14;
 
       &::after {
-        background: linear-gradient(90deg, #C79A2B, transparent);
+        background: linear-gradient(270deg, #C79A2B, transparent);
+        box-shadow: 0 2px 10px rgba(199, 154, 43, 0.28);
       }
     }
 

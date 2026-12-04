@@ -10,8 +10,6 @@ import styles from './EmptyCartState.module.scss';
 export default function EmptyCartState({
     title = 'سبد خرید شما خالی است',
     description = 'هنوز محصول یا دوره‌ای به سبد خرید خود اضافه نکرده‌اید.',
-    buttonText = 'بازگشت به دوره',
-    buttonHref = '/courses',
 }) {
     return (
         <div className={styles.emptyState}>
@@ -24,9 +22,14 @@ export default function EmptyCartState({
             </div>
             <h2 className={styles.emptyTitle}>{title}</h2>
             <p className={styles.emptyText}>{description}</p>
-            <Link href={buttonHref} className={styles.emptyButton}>
-                {buttonText}
-            </Link>
+            <div className={styles.emptyActions}>
+                <Link href="/products" className={styles.emptyButton}>
+                    محصولات
+                </Link>
+                <Link href="/courses" className={styles.emptyButton}>
+                    دوره‌ها
+                </Link>
+            </div>
         </div>
     );
 }
