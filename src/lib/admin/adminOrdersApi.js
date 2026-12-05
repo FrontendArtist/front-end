@@ -230,49 +230,80 @@ export async function getStrapiOrdersStats(jwt) {
     };
 }
 
-export async function findStrapiUserIdsForByeMoney(jwt, search) {
+function buildPhoneVariants(cleanDigits) {
+    const variants = [];
+    const push = (v) => {
+        if (v && v.length >= 3 && !variants.includes(v)) variants.push(v);
+    };
+    push(cleanDigits);
+    push(cleanDigits.replace(/^0+/, ''));
+    if (cleanDigits.startsWith('98') && cleanDigits.length >= 5) {
+        push(cleanDigits.slice(2));
+    }
+    return variants;
+}
+
+export async function findStrapiUserIdsForByeMoney(jwt, search, options = {}) {
     if (!search || !search.trim()) return null;
     const raw = search.trim();
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) {
         return [raw];
     }
+    const { mode = 'auto', limit = 20 } = options || {};
+    const safeLimit = Math.min(25, Math.max(1, Number(limit) || 20));
     try {
         const normalized = toEnglishDigits(raw);
         const cleanDigits = normalized.replace(/\D/g, '');
-        const strippedZero = cleanDigits.replace(/^0+/, '');
         const userParams = new URLSearchParams();
-        userParams.set('pagination[pageSize]', '5');
-        userParams.set('pagination[limit]', '5');
+        userParams.set('pagination[limit]', String(safeLimit));
+        userParams.set('fields[0]', 'documentId');
+        userParams.set('fields[1]', 'id');
         let idx = 0;
-        if (cleanDigits.length >= 4) {
-            userParams.set(`filters[$or][${idx}][phoneNumber][$containsi]`, cleanDigits);
-            idx++;
-            if (strippedZero && strippedZero !== cleanDigits && strippedZero.length >= 4) {
-                userParams.set(`filters[$or][${idx}][phoneNumber][$containsi]`, strippedZero);
+
+        if (mode === 'phone') {
+            const phoneVariants = buildPhoneVariants(cleanDigits);
+            if (phoneVariants.length === 0) return [];
+            for (const variant of phoneVariants) {
+                userParams.set(`filters[$or][${idx}][phoneNumber][$containsi]`, variant);
                 idx++;
             }
-        }
-        userParams.set(`filters[$or][${idx}][username][$containsi]`, raw);
-        idx++;
-        if (normalized !== raw) {
-            userParams.set(`filters[$or][${idx}][username][$containsi]`, normalized);
+        } else {
+            if (mode === 'auto' && cleanDigits.length >= 4) {
+                for (const variant of buildPhoneVariants(cleanDigits)) {
+                    if (variant.length >= 4) {
+                        userParams.set(`filters[$or][${idx}][phoneNumber][$containsi]`, variant);
+                        idx++;
+                    }
+                }
+            }
+            userParams.set(`filters[$or][${idx}][username][$containsi]`, raw);
             idx++;
-        }
-        userParams.set(`filters[$or][${idx}][firstName][$containsi]`, raw);
-        idx++;
-        userParams.set(`filters[$or][${idx}][lastName][$containsi]`, raw);
-        idx++;
+            if (normalized !== raw) {
+                userParams.set(`filters[$or][${idx}][username][$containsi]`, normalized);
+                idx++;
+            }
+            userParams.set(`filters[$or][${idx}][firstName][$containsi]`, raw);
+            idx++;
+            userParams.set(`filters[$or][${idx}][lastName][$containsi]`, raw);
+            idx++;
 
-        const parts = raw.split(/\s+/).filter(Boolean);
-        if (parts.length >= 2) {
-            userParams.set(`filters[$or][${idx}][$and][0][firstName][$containsi]`, parts[0]);
-            userParams.set(`filters[$or][${idx}][$and][1][lastName][$containsi]`, parts.slice(1).join(' '));
-            idx++;
+            const parts = raw.split(/\s+/).filter(Boolean);
+            if (parts.length >= 2) {
+                userParams.set(`filters[$or][${idx}][$and][0][firstName][$containsi]`, parts[0]);
+                userParams.set(`filters[$or][${idx}][$and][1][lastName][$containsi]`, parts.slice(1).join(' '));
+                idx++;
+                if (parts.length > 2) {
+                    userParams.set(`filters[$or][${idx}][$and][0][firstName][$containsi]`, parts.slice(0, -1).join(' '));
+                    userParams.set(`filters[$or][${idx}][$and][1][lastName][$containsi]`, parts[parts.length - 1]);
+                    idx++;
+                }
+            }
         }
 
         const res = await adminFetch(`/api/users?${userParams.toString()}`, jwt);
+        if (res === null || res === undefined) return null;
         const list = Array.isArray(res) ? res : (res?.data || []);
-        const ids = [...new Set(list.map((u) => u?.documentId || (u?.id != null ? String(u.id) : null)).filter(Boolean))].slice(0, 5);
+        const ids = [...new Set(list.map((u) => u?.documentId || (u?.id != null ? String(u.id) : null)).filter(Boolean))].slice(0, safeLimit);
         return ids;
     } catch (e) {
         console.error('[AdminOrdersApi] search user in strapi error:', e);

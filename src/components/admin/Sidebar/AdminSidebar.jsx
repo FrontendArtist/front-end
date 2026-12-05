@@ -16,6 +16,7 @@
  *   - Responsive: collapses to icon-only on tablet/mobile
  */
 
+import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -23,6 +24,7 @@ import {
     ShoppingCart,     // Orders icon
     Scale,            // Settlements & archive icon
     History,          // Legacy (Strapi) orders icon
+    ChevronDown,      // Submenu toggle indicator
     Users,            // Users management icon
     Package,          // Products icon
     FileText,         // Articles icon
@@ -63,12 +65,12 @@ const NAV_LINKS = [
         icon: ShoppingCart,
         children: [
             { href: '/admin/orders/settlements', label: 'تسویه و آرشیو', icon: Scale },
+            { href: '/admin/gateway-reviews', label: 'رسیدگی پرداخت‌ها', icon: ShieldAlert },
             { href: '/admin/orders/legacy', label: 'سفارش‌های قدیمی', icon: History },
         ],
     },
-    { href: '/admin/gateway-reviews', label: 'رسیدگی پرداخت‌ها', icon: ShieldAlert },
-    { href: '/admin/noor-withdrawals', label: 'خروج نور', icon: Banknote },
     { href: '/admin/users', label: 'کاربران', icon: Users },
+    { href: '/admin/noor-withdrawals', label: 'خروج نور', icon: Banknote },
     { href: '/admin/products', label: 'محصولات', icon: Package },
     { href: '/admin/articles', label: 'مقالات', icon: FileText },
     { href: '/admin/courses', label: 'دوره‌ها', icon: BookOpen },
@@ -95,6 +97,36 @@ export default function AdminSidebar({ user, financialOnly = false }) {
      */
     const pathname = usePathname();
     const { hasAllPermissions, roles } = usePermissions();
+    const isMenuRouteActive = (link) =>
+        pathname.startsWith(link.href) ||
+        Boolean(link.children?.some((child) => pathname.startsWith(child.href)));
+
+    const [openMenus, setOpenMenus] = useState(() => {
+        const initial = {};
+        NAV_LINKS.forEach((link) => {
+            if (link.children?.length && isMenuRouteActive(link)) {
+                initial[link.href] = true;
+            }
+        });
+        return initial;
+    });
+
+    useEffect(() => {
+        setOpenMenus((prev) => {
+            const next = {};
+            NAV_LINKS.forEach((link) => {
+                if (link.children?.length && isMenuRouteActive(link)) {
+                    next[link.href] = true;
+                }
+            });
+            const prevKeys = Object.keys(prev).filter((k) => prev[k]);
+            const nextKeys = Object.keys(next);
+            if (prevKeys.length === nextKeys.length && nextKeys.every((k) => prev[k])) {
+                return prev;
+            }
+            return next;
+        });
+    }, [pathname]);
 
     /**
      * Determines whether a given href matches the current pathname.
@@ -113,8 +145,15 @@ export default function AdminSidebar({ user, financialOnly = false }) {
         return hasAllPermissions(required);
     };
     const visibleNavLinks = NAV_LINKS
-        .filter(({ href }) => (financialOnly ? href === '/admin/gateway-reviews' : isAllowed(href)))
-        .map((link) => ({ ...link, children: (link.children || []).filter(({ href }) => isAllowed(href)) }));
+        .map((link) => ({
+            ...link,
+            children: (link.children || []).filter(({ href }) =>
+                financialOnly ? href === '/admin/gateway-reviews' : isAllowed(href)
+            ),
+        }))
+        .filter(({ href, children }) =>
+            financialOnly ? href === '/admin/gateway-reviews' || children.length > 0 : isAllowed(href)
+        );
 
     const displayRole = roles && roles.length > 0
         ? roles.join(', ')
@@ -151,36 +190,57 @@ export default function AdminSidebar({ user, financialOnly = false }) {
             {/* ── Navigation Links ───────────────────────────────────────────── */}
             <nav className={styles.sidebar__nav} aria-label="Admin Navigation">
                 <ul className={styles.sidebar__nav_list}>
-                    {visibleNavLinks.map(({ href, label, icon: Icon, children }) => (
-                        <li key={href} className={styles.sidebar__nav_item}>
-                            <Link
-                                href={href}
-                                className={`${styles.sidebar__nav_link} ${isActive(href) ? styles['sidebar__nav_link--active'] : ''
-                                    }`}
-                                aria-current={isActive(href) ? 'page' : undefined}
-                            >
-                                <Icon className={styles.sidebar__nav_icon} size={20} />
-                                <span className={styles.sidebar__nav_label}>{label}</span>
-                            </Link>
-                            {children.length > 0 && (
-                                <ul className={styles.sidebar__subnav} aria-label={`زیرمنوی ${label}`}>
-                                    {children.map(({ href: childHref, label: childLabel, icon: ChildIcon }) => (
-                                        <li key={childHref}>
-                                            <Link
-                                                href={childHref}
-                                                className={`${styles.sidebar__subnav_link} ${isActive(childHref) ? styles['sidebar__subnav_link--active'] : ''}`}
-                                                aria-current={isActive(childHref) ? 'page' : undefined}
-                                                title={childLabel}
-                                            >
-                                                <ChildIcon className={styles.sidebar__nav_icon} size={16} />
-                                                <span className={styles.sidebar__nav_label}>{childLabel}</span>
-                                            </Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </li>
-                    ))}
+                    {visibleNavLinks.map(({ href, label, icon: Icon, children }) => {
+                        const hasChildren = children.length > 0;
+                        const isOpen = hasChildren && Boolean(openMenus[href]);
+
+                        return (
+                            <li key={href} className={styles.sidebar__nav_item}>
+                                <Link
+                                    href={href}
+                                    className={`${styles.sidebar__nav_link} ${isActive(href) ? styles['sidebar__nav_link--active'] : ''
+                                        }`}
+                                    aria-current={isActive(href) ? 'page' : undefined}
+                                    aria-expanded={hasChildren ? isOpen : undefined}
+                                    onClick={
+                                        hasChildren
+                                            ? () =>
+                                                setOpenMenus((prev) => ({
+                                                    ...prev,
+                                                    [href]: pathname === href ? !prev[href] : true,
+                                                }))
+                                            : undefined
+                                    }
+                                >
+                                    <Icon className={styles.sidebar__nav_icon} size={20} />
+                                    <span className={styles.sidebar__nav_label}>{label}</span>
+                                    {hasChildren && (
+                                        <ChevronDown
+                                            size={16}
+                                            className={`${styles.sidebar__nav_chevron} ${isOpen ? styles['sidebar__nav_chevron--open'] : ''}`}
+                                        />
+                                    )}
+                                </Link>
+                                {isOpen && (
+                                    <ul className={styles.sidebar__subnav} aria-label={`زیرمنوی ${label}`}>
+                                        {children.map(({ href: childHref, label: childLabel, icon: ChildIcon }) => (
+                                            <li key={childHref}>
+                                                <Link
+                                                    href={childHref}
+                                                    className={`${styles.sidebar__subnav_link} ${isActive(childHref) ? styles['sidebar__subnav_link--active'] : ''}`}
+                                                    aria-current={isActive(childHref) ? 'page' : undefined}
+                                                    title={childLabel}
+                                                >
+                                                    <ChildIcon className={styles.sidebar__nav_icon} size={16} />
+                                                    <span className={styles.sidebar__nav_label}>{childLabel}</span>
+                                                </Link>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </li>
+                        );
+                    })}
                 </ul>
             </nav>
 

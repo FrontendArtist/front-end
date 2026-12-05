@@ -62,7 +62,8 @@ $transition-speed: 0.2s;
         // Hide text labels – only icons remain visible
         .sidebar__brand_title,
         .sidebar__profile_info,
-        .sidebar__nav_label {
+        .sidebar__nav_label,
+        .sidebar__nav_chevron {
             display: none;
         }
 
@@ -224,6 +225,16 @@ $transition-speed: 0.2s;
     &_label {
         white-space: nowrap;
     }
+
+    &_chevron {
+        margin-right: auto;
+        flex-shrink: 0;
+        transition: transform $transition-speed ease;
+
+        &--open {
+            transform: rotate(180deg);
+        }
+    }
 }
 
 /* ─── Sub Navigation (زیرمنو) ─────────────────────────────────────────────── */
@@ -231,7 +242,7 @@ $transition-speed: 0.2s;
 .sidebar__subnav {
     list-style: none;
     margin: 4px 0 0;
-    padding: 0 22px 0 0; // RTL: تورفتگی از راست، هم‌راستای آیکون والد
+    padding: 0 10px 0 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
