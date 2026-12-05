@@ -9,10 +9,11 @@ import styles from './NoorRateBadge.module.scss';
  * نشانگر نرخ تبدیل واحد پول «نور» به تومان همراه با پاپ‌اور توضیحی (هاور و کلیک)
  *
  * @param {object} props
+ * @param {'rate'|'whatIsNoor'} [props.variant='rate'] - حالت نمایش («۱ نور = X تومان» یا «نور چیست؟»)
  * @param {'start'|'end'} [props.align='end'] - تراز افقی پاپ‌اور در چیدمان RTL
  * @param {string} [props.className] - کلاس سفارشی اختیاری
  */
-export default function NoorRateBadge({ align = 'end', className = '' }) {
+export default function NoorRateBadge({ variant = 'rate', align = 'end', className = '' }) {
   const { tomanPerNoor } = useDisplayRate();
   const [isPinned, setIsPinned] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -45,12 +46,20 @@ export default function NoorRateBadge({ align = 'end', className = '' }) {
     };
   }, [isPinned]);
 
-  if (!hasValidRate) {
+  const isWhatIsNoor = variant === 'whatIsNoor';
+
+  if (!hasValidRate && !isWhatIsNoor) {
     return null;
   }
 
-  const formattedRate = formatPrice(numericRate);
+  const formattedRate = hasValidRate ? formatPrice(numericRate) : null;
   const alignClass = align === 'start' ? styles.popoverStart : styles.popoverEnd;
+  const buttonLabel = isWhatIsNoor ? 'نور چیست؟' : `۱ نور = ${formattedRate} تومان`;
+  const tooltipText = isWhatIsNoor
+    ? (hasValidRate
+      ? `«نور» واحد اعتبار و پرداخت در طرح الهی است که برای خرید محصولات، دوره‌ها و شارژ کیف پول استفاده می‌شود. در حال حاضر هر ۱ نور معادل ${formattedRate} تومان است و معادل تومانی آن در صفحه محصول و سبد خرید نمایش داده می‌شود.`
+      : '«نور» واحد اعتبار و پرداخت در طرح الهی است که برای خرید محصولات، دوره‌ها و شارژ کیف پول استفاده می‌شود. معادل تومانی آن بر اساس نرخ روز در صفحه محصول و سبد خرید نمایش داده می‌شود.')
+    : `«نور» واحد پرداخت در طرح الهی است. در حال حاضر هر ۱ نور معادل ${formattedRate} تومان است و معادل تومانی سفارش در صفحه محصول و سبد خرید نمایش داده می‌شود.`;
 
   return (
     <div
@@ -82,7 +91,7 @@ export default function NoorRateBadge({ align = 'end', className = '' }) {
           <line x1="12" y1="16" x2="12" y2="12" />
           <line x1="12" y1="8" x2="12.01" y2="8" />
         </svg>
-        <span>{`۱ نور = ${formattedRate} تومان`}</span>
+        <span>{buttonLabel}</span>
       </button>
 
       {isOpen && (
@@ -90,7 +99,7 @@ export default function NoorRateBadge({ align = 'end', className = '' }) {
           role="tooltip"
           className={`${styles.popover} ${alignClass}`.trim()}
         >
-          {`«نور» واحد پرداخت در طرح الهی است. در حال حاضر هر ۱ نور معادل ${formattedRate} تومان است و معادل تومانی سفارش در صفحه محصول و سبد خرید نمایش داده می‌شود.`}
+          {tooltipText}
         </div>
       )}
     </div>

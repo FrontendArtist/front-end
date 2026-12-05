@@ -8,6 +8,7 @@ import { syncByeMoneyUser } from '@/lib/byeMoneySync';
 import { useDisplayRate } from '@/context/DisplayRateContext';
 import { formatTomanHint } from '@/lib/formatters';
 import LightTopUpModal from '@/components/ui/LightTopUpModal/LightTopUpModal';
+import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
 import styles from './WalletHistory.module.scss';
 
 const PAGE_SIZE = 20;
@@ -111,29 +112,34 @@ export default function WalletHistory() {
 
     return (
         <div className={styles.wallet}>
-            <h2 className={styles.wallet__title}>کیف پول</h2>
+            <div className={styles.wallet__header}>
+                <h2 className={styles.wallet__title}>کیف پول</h2>
+                <NoorRateBadge variant="whatIsNoor" align="end" />
+            </div>
 
             <section className={styles.wallet__balance} aria-label="موجودی کیف پول">
-                <span className={styles.wallet__balanceLabel}>موجودی فعلی</span>
-                {balance ? (
-                    <>
-                        <strong className={styles.wallet__balanceValue} data-testid="wallet-total">
-                            {formatNoor(balance.total)}
-                            <span className={styles.wallet__unit}> نور</span>
-                        </strong>
-                        {balanceTomanHint && (
-                            <span className={styles.wallet__hint} data-testid="wallet-toman-hint">
-                                ({balanceTomanHint})
-                            </span>
-                        )}
-                    </>
-                ) : balanceFailed ? (
-                    <span className={styles.wallet__balanceError} role="status">
-                        موجودی در دسترس نیست؛ صفحه را دوباره بارگذاری کنید.
-                    </span>
-                ) : (
-                    <strong className={styles.wallet__balanceValue} data-testid="wallet-total">—</strong>
-                )}
+                <div className={styles.wallet__balanceInfo}>
+                    <span className={styles.wallet__balanceLabel}>موجودی فعلی</span>
+                    {balance ? (
+                        <>
+                            <strong className={styles.wallet__balanceValue} data-testid="wallet-total">
+                                {formatNoor(balance.total)}
+                                <span className={styles.wallet__unit}> نور</span>
+                            </strong>
+                            {balanceTomanHint && (
+                                <span className={styles.wallet__hint} data-testid="wallet-toman-hint">
+                                    ({balanceTomanHint})
+                                </span>
+                            )}
+                        </>
+                    ) : balanceFailed ? (
+                        <span className={styles.wallet__balanceError} role="status">
+                            موجودی در دسترس نیست؛ صفحه را دوباره بارگذاری کنید.
+                        </span>
+                    ) : (
+                        <strong className={styles.wallet__balanceValue} data-testid="wallet-total">—</strong>
+                    )}
+                </div>
                 <button
                     type="button"
                     className={styles.wallet__topUpBtn}
@@ -157,67 +163,72 @@ export default function WalletHistory() {
                 </button>
             </section>
 
-            <h3 className={styles.wallet__sectionTitle}>گردش حساب</h3>
+            <section className={styles.wallet__historyCard}>
+                <h3 className={styles.wallet__sectionTitle}>گردش حساب</h3>
 
-            {isFirstLoad ? (
-                <div className={styles.wallet__loading}>در حال بارگذاری…</div>
-            ) : error && items.length === 0 ? (
-                <div className={styles.wallet__error} role="alert">{error}</div>
-            ) : items.length === 0 ? (
-                <div className={styles.wallet__empty}>هنوز تراکنشی در کیف پول شما ثبت نشده است.</div>
-            ) : (
-                <>
-                    <ul className={styles.wallet__list}>
-                        {items.map(item => {
-                            const amount = Number(item.amountNoor || 0);
-                            const gift = Number(item.giftAmountNoor || 0);
-                            const isCredit = amount > 0;
-                            return (
-                                <li key={item.transactionId} className={styles.wallet__row}>
-                                    <span
-                                        className={`${styles.wallet__icon} ${isCredit ? styles.wallet__iconCredit : styles.wallet__iconDebit}`}
-                                        aria-hidden="true"
-                                    >
-                                        {isCredit ? '↓' : '↑'}
-                                    </span>
-                                    <div className={styles.wallet__rowInfo}>
-                                        <span className={styles.wallet__type}>{resolveTypeLabel(item)}</span>
-                                        <span className={styles.wallet__meta}>
-                                            {formatDate(item.createdAtUtc)}
-                                            {gift !== 0 && gift !== amount && ` · شامل ${formatNoor(gift)} نور هدیه`}
-                                            {item.orderId && (
-                                                <>
-                                                    {' · '}
-                                                    <Link
-                                                        href={`/profile/orders/${encodeURIComponent(item.orderId)}`}
-                                                        className={styles.wallet__link}
-                                                    >
-                                                        مشاهدهٔ سفارش
-                                                    </Link>
-                                                </>
-                                            )}
+                {isFirstLoad ? (
+                    <div className={styles.wallet__loading}>
+                        <div className={styles.wallet__spinner} aria-hidden="true" />
+                        <span>در حال بارگذاری…</span>
+                    </div>
+                ) : error && items.length === 0 ? (
+                    <div className={styles.wallet__error} role="alert">{error}</div>
+                ) : items.length === 0 ? (
+                    <div className={styles.wallet__empty}>هنوز تراکنشی در کیف پول شما ثبت نشده است.</div>
+                ) : (
+                    <>
+                        <ul className={styles.wallet__list}>
+                            {items.map(item => {
+                                const amount = Number(item.amountNoor || 0);
+                                const gift = Number(item.giftAmountNoor || 0);
+                                const isCredit = amount > 0;
+                                return (
+                                    <li key={item.transactionId} className={styles.wallet__row}>
+                                        <span
+                                            className={`${styles.wallet__icon} ${isCredit ? styles.wallet__iconCredit : styles.wallet__iconDebit}`}
+                                            aria-hidden="true"
+                                        >
+                                            {isCredit ? '↓' : '↑'}
                                         </span>
-                                    </div>
-                                    <span className={`${styles.wallet__amount} ${isCredit ? styles.wallet__credit : styles.wallet__debit}`}>
-                                        <span dir="ltr">{`${isCredit ? '+' : '−'}${formatNoor(amount)}`}</span>
-                                        <span className={styles.wallet__unit}>نور</span>
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                                        <div className={styles.wallet__rowInfo}>
+                                            <span className={styles.wallet__type}>{resolveTypeLabel(item)}</span>
+                                            <span className={styles.wallet__meta}>
+                                                {formatDate(item.createdAtUtc)}
+                                                {gift !== 0 && gift !== amount && ` · شامل ${formatNoor(gift)} نور هدیه`}
+                                                {item.orderId && (
+                                                    <>
+                                                        {' · '}
+                                                        <Link
+                                                            href={`/profile/orders/${encodeURIComponent(item.orderId)}`}
+                                                            className={styles.wallet__link}
+                                                        >
+                                                            مشاهدهٔ سفارش
+                                                        </Link>
+                                                    </>
+                                                )}
+                                            </span>
+                                        </div>
+                                        <span className={`${styles.wallet__amount} ${isCredit ? styles.wallet__credit : styles.wallet__debit}`}>
+                                            <span dir="ltr">{`${isCredit ? '+' : '−'}${formatNoor(amount)}`}</span>
+                                            <span className={styles.wallet__unit}>نور</span>
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
 
-                    {error && <div className={styles.wallet__error} role="alert">{error}</div>}
+                        {error && <div className={styles.wallet__error} role="alert">{error}</div>}
 
-                    {hasMore && (
-                        <div className={styles.wallet__more}>
-                            <button type="button" onClick={() => setPage(p => p + 1)} disabled={isLoading}>
-                                {isLoading ? 'در حال بارگذاری…' : 'نمایش بیشتر'}
-                            </button>
-                        </div>
-                    )}
-                </>
-            )}
+                        {hasMore && (
+                            <div className={styles.wallet__more}>
+                                <button type="button" onClick={() => setPage(p => p + 1)} disabled={isLoading}>
+                                    {isLoading ? 'در حال بارگذاری…' : 'نمایش بیشتر'}
+                                </button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </section>
 
             <LightTopUpModal
                 isOpen={isTopUpOpen}

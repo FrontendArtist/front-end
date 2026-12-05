@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useDisplayRate } from '@/context/DisplayRateContext';
 import { useLightStore } from '@/store/useLightStore';
 import useAuthStore from '@/store/authStore';
+import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
 import styles from './LightTopUpModal.module.scss';
 
 /**
@@ -193,13 +194,14 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
                             {formatNumber(effectiveLight)} نور
                         </span>
                     </div>
-                    {tomanPerNoor > 0 && (
-                        <div className={styles.rateRow}>
+                    <div className={styles.rateRow}>
+                        {tomanPerNoor > 0 && (
                             <span className={styles.ratePill}>
                                 {`نرخ فعلی: ۱ نور = ${formatNumber(tomanPerNoor)} تومان`}
                             </span>
-                        </div>
-                    )}
+                        )}
+                        <NoorRateBadge variant="whatIsNoor" align="end" />
+                    </div>
                 </div>
 
                 {/* ── ورودی مقدار ─────────────────────────────────────────── */}

@@ -55,4 +55,17 @@ describe('NoorRateBadge', () => {
     fireEvent.mouseLeave(button.parentElement);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
+
+  test('renders whatIsNoor variant even without rate and includes rate when available', () => {
+    useDisplayRate.mockReturnValue({ tomanPerNoor: null });
+    const { rerender } = render(<NoorRateBadge variant="whatIsNoor" />);
+
+    const button = screen.getByRole('button', { name: /نور چیست؟/ });
+    fireEvent.click(button);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('واحد اعتبار و پرداخت در طرح الهی');
+
+    useDisplayRate.mockReturnValue({ tomanPerNoor: 100 });
+    rerender(<NoorRateBadge variant="whatIsNoor" />);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('هر ۱ نور معادل ۱۰۰ تومان است');
+  });
 });

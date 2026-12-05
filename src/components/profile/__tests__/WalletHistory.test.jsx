@@ -90,6 +90,10 @@ describe('WalletHistory', () => {
         expect(await screen.findByTestId('wallet-toman-hint')).toHaveTextContent('(معادل ۸٬۰۰۰ تومان)');
         expect(screen.queryByTestId('wallet-gift')).not.toBeInTheDocument();
 
+        const whatIsNoorBtn = screen.getByRole('button', { name: /نور چیست؟/ });
+        fireEvent.click(whatIsNoorBtn);
+        expect(screen.getByRole('tooltip')).toHaveTextContent('واحد اعتبار و پرداخت در طرح الهی');
+
         fireEvent.click(screen.getByRole('button', { name: /شارژ کیف پول/ }));
         expect(screen.getByTestId('light-topup-modal')).toHaveAttribute('data-current-light', '80');
     });
