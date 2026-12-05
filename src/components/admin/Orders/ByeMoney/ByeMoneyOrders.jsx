@@ -7,7 +7,7 @@
  * - تب‌ها: نیاز به اقدام / همه / پرداخت‌شده / در انتظار / ناموفق، با شمارنده
  * - تب، جستجو، فیلتر «موجودی برنگشته» و سفارش باز در query string (?tab&q&view&order) تا رفرش،
  *   دکمهٔ بازگشت و اشتراک لینک کار کنند. آدرس با history.pushState عوض می‌شود (بدون رندر دوبارهٔ سرور).
- * - جدول شش‌ستونه و جزئیات در کشوی کناری (OrderDrawer)
+ * - جدول هفت‌ستونه و جزئیات در کشوی کناری (OrderDrawer)
  * - هشدار قطعی بای‌مانی و موجودی برنگشته در یک خط کوتاه بالای جدول؛ پیام‌های موفقیت با toast
  */
 
@@ -21,7 +21,6 @@ import { usePermissions } from '@/context/PermissionsContext';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
 import { getFinancialStatusConfig } from '@/lib/admin/orderTracking';
 import { getRowShippingBadge, getCarrierReturnBadge, getCarrierAlertBadge, getClosedParcelRefundRowBadge, RESTOCK_BADGE_TOOLTIP, shortOrderNumber, faNumber, splitDateTime } from '@/lib/admin/orderDisplay';
-import AdminBadge from '../../Shared/AdminBadge';
 import { useAdminToast, AdminToastViewport } from '../../Shared/AdminToast';
 import OrderDrawer from '../OrderDrawer/OrderDrawer';
 import { addListedRefund } from '@/lib/closedParcelRefund';
@@ -112,7 +111,7 @@ function DateCell({ value }) {
 function SkeletonRows() {
     return Array.from({ length: 6 }, (_, i) => (
         <tr key={i} className={styles.skeletonRow} aria-hidden="true">
-            {Array.from({ length: 6 }, (__, j) => <td key={j}><span /></td>)}
+            {Array.from({ length: 7 }, (__, j) => <td key={j}><span /></td>)}
         </tr>
     ));
 }
@@ -448,7 +447,8 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                             <tr>
                                 <th>شماره</th>
                                 <th>خریدار</th>
-                                <th>وضعیت</th>
+                                <th>پرداخت</th>
+                                <th>ارسال / اقدام</th>
                                 <th>مبلغ</th>
                                 <th>تاریخ</th>
                                 <th aria-label="جزئیات" />
@@ -462,6 +462,13 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                                 const carrierAlert = getCarrierAlertBadge(o.carrierAlertStatus);
                                 const closedRefund = getClosedParcelRefundRowBadge(o.closedParcelRefundStatus);
                                 const restock = isRestock(o.orderId) || Boolean(o.restockPending);
+                                const fulfillmentItems = [
+                                    ship && { key: 'ship', ...ship },
+                                    carrier && { key: 'carrier', testId: 'carrier-return-row-badge', ...carrier },
+                                    carrierAlert && { key: 'carrierAlert', testId: 'carrier-alert-row-badge', ...carrierAlert },
+                                    closedRefund && { key: 'closedRefund', testId: 'closed-parcel-refund-row-badge', ...closedRefund },
+                                    restock && { key: 'restock', testId: 'restock-row-badge', label: 'موجودی برنگشته', variant: 'warning', tooltip: RESTOCK_BADGE_TOOLTIP },
+                                ].filter(Boolean);
                                 const selected = openOrderId === o.orderId;
                                 return (
                                     <tr
@@ -487,42 +494,33 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                                             </span>
                                         </td>
                                         <td>
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                                <div className={styles.badges}>
-                                                    <span title={fin.tooltip || undefined}>
-                                                        <AdminBadge text={fin.label} variant={fin.variant} />
-                                                    </span>
-                                                    {ship && (
-                                                        <span title={ship.tooltip || undefined}>
-                                                            <AdminBadge text={ship.label} variant={ship.variant} />
+                                            <span
+                                                className={`${styles.statusItem} ${styles[`statusItem--${fin.variant}`] || ''}`}
+                                                title={fin.tooltip || fin.label}
+                                                data-testid="payment-status-cell"
+                                            >
+                                                <span className={styles.statusItem__dot} aria-hidden="true" />
+                                                <span>{fin.shortLabel || fin.label}</span>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {fulfillmentItems.length > 0 ? (
+                                                <div className={styles.statusList}>
+                                                    {fulfillmentItems.map((item) => (
+                                                        <span
+                                                            key={item.key}
+                                                            className={`${styles.statusItem} ${styles[`statusItem--${item.variant}`] || ''}`}
+                                                            data-testid={item.testId || undefined}
+                                                            title={item.tooltip || item.label}
+                                                        >
+                                                            <span className={styles.statusItem__dot} aria-hidden="true" />
+                                                            <span>{item.label}</span>
                                                         </span>
-                                                    )}
+                                                    ))}
                                                 </div>
-                                                {(carrier || carrierAlert || closedRefund || restock) && (
-                                                    <div className={styles.badges}>
-                                                        {carrier && (
-                                                            <span data-testid="carrier-return-row-badge" title={carrier.tooltip || undefined}>
-                                                                <AdminBadge text={carrier.label} variant={carrier.variant} />
-                                                            </span>
-                                                        )}
-                                                        {carrierAlert && (
-                                                            <span data-testid="carrier-alert-row-badge" title={carrierAlert.tooltip || undefined}>
-                                                                <AdminBadge text={carrierAlert.label} variant={carrierAlert.variant} />
-                                                            </span>
-                                                        )}
-                                                        {closedRefund && (
-                                                            <span data-testid="closed-parcel-refund-row-badge" title={closedRefund.tooltip || undefined}>
-                                                                <AdminBadge text={closedRefund.label} variant={closedRefund.variant} />
-                                                            </span>
-                                                        )}
-                                                        {restock && (
-                                                            <span title={RESTOCK_BADGE_TOOLTIP}>
-                                                                <AdminBadge text="موجودی برنگشته" variant="warning" />
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
+                                            ) : (
+                                                <span className={styles.muted}>—</span>
+                                            )}
                                         </td>
                                         <td><Amount order={o} /></td>
                                         <td><DateCell value={o.createdAt} /></td>

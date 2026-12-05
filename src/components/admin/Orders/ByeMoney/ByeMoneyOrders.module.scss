@@ -2,7 +2,7 @@
 
 /**
  * @file ByeMoneyOrders.module.scss
- * @description صفحهٔ «سفارش‌ها» (فقط بای‌مانی): سرصفحه، خط هشدار، تب‌های قرصی، جستجو و جدول شش‌ستونه.
+ * @description صفحهٔ «سفارش‌ها» (فقط بای‌مانی): سرصفحه، خط هشدار، تب‌های قرصی، جستجو و جدول هفت‌ستونه.
  * زبان بصری همان صفحهٔ «تسویه و آرشیو» است و فقط از متغیرهای پوسته استفاده می‌کند.
  */
 
@@ -392,7 +392,7 @@ $gold: var(--color-gold);
 
 .table {
     width: 100%;
-    min-width: 760px;
+    min-width: 840px;
     border-collapse: separate;
     border-spacing: 0 8px;
 
@@ -487,10 +487,39 @@ $gold: var(--color-gold);
     }
 }
 
-.badges {
+.statusList {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    align-items: center;
+    gap: 6px 14px;
+}
+
+.statusItem {
+    --tone: var(--color-card-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-card-text);
+    white-space: nowrap;
+
+    &__dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: var(--tone);
+        box-shadow: 0 0 0 3px fade(var(--tone), 18%);
+    }
+
+    &--success { --tone: var(--color-success); }
+    &--warning { --tone: var(--color-warning-amber); }
+    &--error { --tone: var(--color-error); }
+    &--info { --tone: var(--color-blue-light); }
+    &--default {
+        --tone: var(--color-card-text);
+    }
 }
 
 .amount {

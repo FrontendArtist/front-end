@@ -174,6 +174,130 @@ export function getRowShippingBadge(row) {
     return ROW_DELIVERY[row.deliveryStatus] || null;
 }
 
+/**
+ * خروجی یک‌تایی ستون «ارسال / اقدام» در جدول سفارش‌ها (گزینه A):
+ * حداکثر یک برچسب اصلی + آرایهٔ اقدامات باز اضافی برای نشانگر +N.
+ *
+ * @param {object} row
+ * @param {{ restockPending?: boolean }} [options]
+ * @returns {{ primary: object|null, extra: object[] }}
+ */
+export function getRowFulfillmentDisplay(row, { restockPending = false } = {}) {
+    if (!row) return { primary: null, extra: [] };
+
+    const active = [];
+    if (row.closedParcelRefundStatus === 'NotRefunded') {
+        active.push({
+            key: 'closedRefund',
+            testId: 'closed-parcel-refund-row-badge',
+            label: 'نیاز به برگشت نور',
+            variant: 'warning',
+            tooltip: CLOSED_PARCEL_REFUND_ROW_BADGES.NotRefunded.tooltip,
+        });
+    }
+    if (row.carrierAlertStatus === 'PendingReview') {
+        active.push({
+            key: 'carrierAlert',
+            testId: 'carrier-alert-row-badge',
+            label: 'هشدار پست',
+            variant: 'warning',
+            tooltip: CARRIER_ALERT_ROW_BADGES.PendingReview.tooltip,
+        });
+    }
+    if (row.carrierReturnStatus === 'PendingReview') {
+        active.push({
+            key: 'carrierReturn',
+            testId: 'carrier-return-row-badge',
+            label: 'برگشتی',
+            variant: 'warning',
+            tooltip: CARRIER_RETURN_ROW_BADGES.PendingReview.tooltip,
+        });
+    }
+    if (Boolean(restockPending || row.restockPending)) {
+        active.push({
+            key: 'restock',
+            testId: 'restock-row-badge',
+            label: 'موجودی برنگشته',
+            variant: 'warning',
+            tooltip: RESTOCK_BADGE_TOOLTIP,
+        });
+    }
+    if (row.closedParcelRefundStatus === 'ManualReview') {
+        active.push({
+            key: 'closedRefund',
+            testId: 'closed-parcel-refund-row-badge',
+            label: 'پیگیری برگشت نور',
+            variant: 'default',
+            tooltip: CLOSED_PARCEL_REFUND_ROW_BADGES.ManualReview.tooltip,
+        });
+    }
+
+    const ship = getRowShippingBadge(row);
+    if (row.financialStatus === 'Paid' && !row.physicalCancelled && row.needsShipment === true && ship) {
+        active.push({
+            key: 'shipping',
+            label: ship.label,
+            variant: ship.variant,
+            tooltip: ship.tooltip,
+        });
+    }
+
+    if (active.length > 0) {
+        return { primary: active[0], extra: active.slice(1) };
+    }
+
+    let closedCandidate = null;
+    if (row.carrierAlertStatus === 'ClosedWithoutSettlement') {
+        closedCandidate = {
+            key: 'carrierAlert',
+            testId: 'carrier-alert-row-badge',
+            label: 'هشدار پست (بسته‌شده)',
+            variant: 'default',
+            tooltip: CARRIER_ALERT_ROW_BADGES.ClosedWithoutSettlement.tooltip,
+        };
+    } else if (row.carrierReturnStatus === 'ClosedWithoutSettlement') {
+        closedCandidate = {
+            key: 'carrierReturn',
+            testId: 'carrier-return-row-badge',
+            label: 'برگشتی (بدون تسویه)',
+            variant: 'default',
+            tooltip: CARRIER_RETURN_ROW_BADGES.ClosedWithoutSettlement.tooltip,
+        };
+    }
+
+    let confirmedCandidate = null;
+    if (row.carrierAlertStatus === 'DeliveryConfirmed') {
+        confirmedCandidate = {
+            key: 'carrierAlert',
+            testId: 'carrier-alert-row-badge',
+            label: 'تحویل تأیید شد',
+            variant: 'default',
+            tooltip: CARRIER_ALERT_ROW_BADGES.DeliveryConfirmed.tooltip,
+        };
+    } else if (row.carrierReturnStatus === 'DeliveryConfirmed') {
+        confirmedCandidate = {
+            key: 'carrierReturn',
+            testId: 'carrier-return-row-badge',
+            label: 'تحویل تأیید شد',
+            variant: 'default',
+            tooltip: CARRIER_RETURN_ROW_BADGES.DeliveryConfirmed.tooltip,
+        };
+    }
+
+    if (ship) {
+        if (ship.label === ROW_DELIVERY.Pending.label && closedCandidate) {
+            return { primary: closedCandidate, extra: [] };
+        }
+        return { primary: { key: 'shipping', ...ship }, extra: [] };
+    }
+
+    if (closedCandidate || confirmedCandidate) {
+        return { primary: closedCandidate || confirmedCandidate, extra: [] };
+    }
+
+    return { primary: null, extra: [] };
+}
+
 /** وضعیت ارسال سفارش از روی اقلام کالا (فقط برای نمایش؛ مالک وضعیت بای‌مانی است) */
 export function getItemsShippingState(items) {
     const products = (items || []).filter((i) => String(i?.itemType || '').toLowerCase() === 'product');

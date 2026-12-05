@@ -1,7 +1,7 @@
 import { hasUnshippedItems, readOrderFilters, normalizeTab, getByeMoneyAdminOrders, getByeMoneyOrderCounts } from '../byeMoneyAdminOrders';
 import { getAdminCourseOrders, getAdminCourseOrderDetails, getPendingPhysicalRestocks } from '../../byeMoneyApi';
 import { lookupPeople } from '../../courseOrderSettlementRoute';
-import { getRowShippingBadge, getItemsShippingState, shortOrderNumber } from '../orderDisplay';
+import { getRowShippingBadge, getRowFulfillmentDisplay, getItemsShippingState, shortOrderNumber } from '../orderDisplay';
 import { findStrapiUserIdsForByeMoney } from '../adminOrdersApi';
 
 jest.mock('../../byeMoneyApi', () => ({
@@ -58,6 +58,36 @@ describe('نمایش سفارش', () => {
     });
     test('شمارهٔ کوتاه', () => {
         expect(shortOrderNumber('cart:abcdef12-0000-0000-0000-000000000000')).toBe('ABCDEF12');
+    });
+    test('نمایش یک‌تایی ستون ارسال / اقدام (getRowFulfillmentDisplay)', () => {
+        expect(getRowFulfillmentDisplay({
+            financialStatus: 'RequiresReview',
+            closedParcelRefundStatus: 'NotRefunded',
+            carrierReturnStatus: 'ClosedWithoutSettlement',
+        })).toMatchObject({
+            primary: { key: 'closedRefund', label: 'نیاز به برگشت نور' },
+            extra: [],
+        });
+
+        const multi = getRowFulfillmentDisplay({
+            financialStatus: 'Paid',
+            needsShipment: true,
+            carrierAlertStatus: 'PendingReview',
+            carrierReturnStatus: 'PendingReview',
+        }, { restockPending: true });
+        expect(multi.primary.label).toBe('هشدار پست');
+        expect(multi.extra.map((i) => i.label)).toEqual(['برگشتی', 'موجودی برنگشته', 'منتظر ارسال']);
+
+        expect(getRowFulfillmentDisplay({
+            financialStatus: 'Paid',
+            deliveryStatus: 'Pending',
+            carrierReturnStatus: 'ClosedWithoutSettlement',
+        }).primary.label).toBe('برگشتی (بدون تسویه)');
+
+        expect(getRowFulfillmentDisplay({
+            financialStatus: 'AwaitingPayment',
+            deliveryStatus: 'Pending',
+        })).toEqual({ primary: null, extra: [] });
     });
 });
 

@@ -12,6 +12,7 @@
 export const FINANCIAL_STATUS_CONFIG = {
     Preparing: {
         label: 'در حال صدور فاکتور',
+        shortLabel: 'صدور فاکتور',
         tooltip: 'سبد ساخته شده ولی هنوز به مرحلهٔ پرداخت نرسیده است',
         variant: 'info',
         paymentStatus: 'pending_payment',
@@ -19,12 +20,14 @@ export const FINANCIAL_STATUS_CONFIG = {
     },
     AwaitingPayment: {
         label: 'در انتظار پرداخت',
+        shortLabel: 'در انتظار',
         variant: 'warning',
         paymentStatus: 'pending_payment',
         orderStatus: 'pending',
     },
     Processing: {
         label: 'در حال ثبت نهایی',
+        shortLabel: 'در حال ثبت',
         tooltip: 'شارژ کیف‌پول تأیید شده و سیستم در حال نهایی‌کردن خرید است',
         variant: 'warning',
         paymentStatus: 'pending_payment',
@@ -32,24 +35,28 @@ export const FINANCIAL_STATUS_CONFIG = {
     },
     Paid: {
         label: 'پرداخت‌شده',
+        shortLabel: 'پرداخت‌شده',
         variant: 'success',
         paymentStatus: 'paid',
         orderStatus: 'paid',
     },
     Failed: {
         label: 'پرداخت ناموفق',
+        shortLabel: 'ناموفق',
         variant: 'error',
         paymentStatus: 'failed',
         orderStatus: 'canceled',
     },
     Expired: {
         label: 'منقضی‌شده',
+        shortLabel: 'منقضی',
         variant: 'default',
         paymentStatus: 'expired',
         orderStatus: 'expired',
     },
     RequiresReview: {
         label: 'نیازمند بررسی مالی',
+        shortLabel: 'بررسی مالی',
         tooltip: 'ناهماهنگی مالی رخ داده؛ جزئیات را در کشوی سفارش بررسی کنید',
         variant: 'warning',
         paymentStatus: 'review',
@@ -57,7 +64,7 @@ export const FINANCIAL_STATUS_CONFIG = {
     },
 };
 
-const UNKNOWN_FINANCIAL = { label: 'نامشخص', variant: 'default', paymentStatus: 'unknown', orderStatus: 'unknown' };
+const UNKNOWN_FINANCIAL = { label: 'نامشخص', shortLabel: 'نامشخص', variant: 'default', paymentStatus: 'unknown', orderStatus: 'unknown' };
 
 export function getFinancialStatusConfig(status) {
     return FINANCIAL_STATUS_CONFIG[status] || UNKNOWN_FINANCIAL;
