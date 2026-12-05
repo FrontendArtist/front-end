@@ -127,6 +127,69 @@ $muted: fade(var(--color-card-text), 65%);
     }
 }
 
+.shortCodeBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    margin: -2px -8px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s;
+
+    svg {
+        opacity: 0.6;
+        transition: opacity 0.2s;
+    }
+
+    &:hover {
+        border-color: fade(var(--color-gold), 45%);
+        background: fade(var(--color-gold), 10%);
+
+        svg {
+            opacity: 1;
+        }
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-title-hover);
+        outline-offset: 2px;
+    }
+}
+
+.copyFullBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid $line;
+    background: fade(var(--color-primary), 5%);
+    color: var(--color-card-text);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+
+    &:hover {
+        border-color: fade(var(--color-gold), 50%);
+        background: fade(var(--color-gold), 12%);
+        color: var(--color-text-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-title-hover);
+        outline-offset: 2px;
+    }
+}
+
 .spin {
     animation: spin 0.9s linear infinite;
 }

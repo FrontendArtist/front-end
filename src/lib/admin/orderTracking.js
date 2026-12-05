@@ -110,6 +110,7 @@ export function mapByeMoneyOrderRow(row) {
         refundedAmountInNoor: row.refundedAmountInNoor ?? null,
         financialStatus: row.financialStatus,
         deliveryStatus: row.deliveryStatus,
+        needsShipment: typeof row.needsShipment === 'boolean' ? row.needsShipment : Boolean(row.needsShipment),
         carrierReturnStatus: row.carrierReturnStatus || 'None',
         carrierAlertStatus: row.carrierAlertStatus || 'None',
         closedParcelRefundStatus: row.closedParcelRefundStatus || 'None',

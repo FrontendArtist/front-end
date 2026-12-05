@@ -276,13 +276,23 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
                         <div className={styles.header__titles}>
                             <span className={styles.header__eyebrow}>جزئیات سفارش</span>
                             <h2 id="order-drawer-title" className={styles.header__title} dir="ltr">
-                                #{shortOrderNumber(order.orderId)}
+                                <button
+                                    type="button"
+                                    className={styles.shortCodeBtn}
+                                    title="کپی کد کوتاه سفارش"
+                                    aria-label="کپی کد کوتاه سفارش"
+                                    onClick={async () => notify((await copyText(`#${shortOrderNumber(order.orderId)}`)) ? 'کد کوتاه سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}
+                                >
+                                    <span>#{shortOrderNumber(order.orderId)}</span>
+                                    <Copy size={13} aria-hidden="true" />
+                                </button>
                             </h2>
                         </div>
                         <div className={styles.header__actions}>
-                            <button type="button" className={styles.iconBtn} title="کپی شناسهٔ کامل" aria-label="کپی شناسهٔ کامل"
-                                onClick={async () => notify((await copyText(order.orderId)) ? 'شناسهٔ سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}>
-                                <Copy size={16} />
+                            <button type="button" className={styles.copyFullBtn} title="کپی شناسه کامل" aria-label="کپی شناسه کامل"
+                                onClick={async () => notify((await copyText(order.orderId)) ? 'شناسه کامل سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}>
+                                <Copy size={14} aria-hidden="true" />
+                                <span>کپی شناسه کامل</span>
                             </button>
                             {shareUrl && (
                                 <button type="button" className={styles.iconBtn} title="کپی لینک این سفارش" aria-label="کپی لینک این سفارش"

@@ -25,6 +25,7 @@ export async function GET(request) {
         const status = searchParams.get('status');
         const statusPriority = searchParams.get('statusPriority') === 'true';
         const search = searchParams.get('search') || searchParams.get('q') || '';
+        const orderSearch = searchParams.get('orderSearch') || '';
         const period = searchParams.get('period') || 'current';
         const settlementId = searchParams.get('settlementId') || null;
         const source = searchParams.get('source') || 'all';
@@ -36,6 +37,7 @@ export async function GET(request) {
             status,
             statusPriority,
             search,
+            orderSearch,
             period,
             settlementId,
             source,

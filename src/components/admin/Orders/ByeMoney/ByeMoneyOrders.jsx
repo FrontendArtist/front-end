@@ -32,6 +32,7 @@ const DEFAULT_TAB = 'action';
 
 const TABS = [
     { key: 'action', label: 'نیاز به اقدام' },
+    { key: 'in_transit', label: 'در حال ارسال' },
     { key: 'all', label: 'همه' },
     { key: 'paid', label: 'پرداخت‌شده' },
     { key: 'pending', label: 'در انتظار' },
@@ -40,6 +41,7 @@ const TABS = [
 
 const TAB_HINTS = {
     action: 'سفارش‌های منتظر ارسال، موجودی برنگشتهٔ لغو، مرسوله‌های برگشتی/هشدار پستیِ نیازمند بررسی، و اقلام بسته‌شده بدون تسویه با برگشت نور ثبت‌نشده.',
+    in_transit: 'سفارش‌های پرداخت‌شده‌ای که کالای فیزیکی آن‌ها ارسال شده (پستکس یا دستی) و هنوز تحویل مشتری نشده است.',
     pending: 'در انتظار پرداخت، در حال پردازش و نیازمند بررسی.',
     canceled: 'پرداخت ناموفق یا منقضی.',
 };
@@ -389,8 +391,8 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                         type="search"
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="جستجوی خریدار: نام، نام کاربری یا موبایل"
-                        aria-label="جستجوی خریدار"
+                        placeholder="جستجو: نام، موبایل یا کد سفارش"
+                        aria-label="جستجو: نام، موبایل یا کد سفارش"
                         className={styles.search__input}
                     />
                     {(searchInput || q) && (

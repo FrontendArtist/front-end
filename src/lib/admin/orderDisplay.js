@@ -3,8 +3,8 @@
  * @description منطق خالص نمایش سفارش بای‌مانی در صفحهٔ «سفارش‌ها» و کشوی جزئیات (ADMIN-ORDERS-REDESIGN)
  *
  * وضعیت تحویل سطح سفارش (deliveryStatus) کالای «ارسال‌شده» را هم Pending می‌گیرد؛ برای همین برچسب
- * ردیف خنثی است («در جریان ارسال») و برچسب دقیق فقط از روی اقلام (در کشو) یا پرچم needsShipment
- * (تب «نیاز به اقدام») ساخته می‌شود.
+ * ردیف بر اساس پرچم سروری needsShipment («منتظر ارسال» وقتی true باشد) و در غیر این صورت
+ * بر اساس deliveryStatus («در جریان ارسال» برای Pending) ساخته می‌شود و برچسب دقیق اقلام در کشو است.
  */
 
 /** شمارهٔ کوتاه سفارش: ۸ نویسهٔ اول شناسه (همان شمارهٔ صفحهٔ تسویه و هشدار برگشت موجودی) */
@@ -164,7 +164,7 @@ export function closedParcelRefundStatusOf(items) {
 export function getRowShippingBadge(row) {
     if (!row || row.financialStatus !== 'Paid') return null;
     if (row.physicalCancelled) return ROW_DELIVERY.Cancelled;
-    if (row.needsShipment) {
+    if (row.needsShipment === true) {
         return {
             label: 'منتظر ارسال',
             tooltip: 'حداقل یک کالای این سفارش هنوز ارسال نشده است',

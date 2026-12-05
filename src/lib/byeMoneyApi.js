@@ -1461,7 +1461,7 @@ export async function getAdminCourseOrderReceipt({ jwt, orderId, signal } = {}) 
  * GET /api/admin/orders — هر ردیف یک سفارش (سبد/شارژ/خرید) با هر وضعیت مالی.
  * financialStatus فقط یک مقدار می‌پذیرد؛ بدون مجوز 403.
  * @param {{ jwt: string, page?: number, pageSize?: number, financialStatus?: string, deliveryStatus?: string,
- *   sourceType?: string, buyerExternalUserId?: string, fromUtc?: string, toUtc?: string, signal?: AbortSignal }} params
+ *   sourceType?: string, buyerExternalUserId?: string, orderSearch?: string, fromUtc?: string, toUtc?: string, signal?: AbortSignal }} params
  * @returns {Promise<{ success: boolean, data?: { items: Array<{
  *   orderId: string, sourceType: string, cartId: string|null, createdAtUtc: string, updatedAtUtc: string,
  *   financialStatus: string, deliveryStatus: string, finalAmountInNoor: number|null, itemCount: number,
@@ -1477,10 +1477,12 @@ export async function getAdminCourseOrders({
   deliveryStatus,
   sourceType,
   buyerExternalUserId,
+  orderSearch,
   fromUtc,
   toUtc,
   awaitingShipment,
   needsCarrierAction,
+  inTransit,
   signal,
 } = {}) {
   if (!jwt) {
@@ -1493,10 +1495,12 @@ export async function getAdminCourseOrders({
   if (deliveryStatus) params.set('deliveryStatus', String(deliveryStatus));
   if (sourceType) params.set('sourceType', String(sourceType));
   if (buyerExternalUserId) params.set('buyerExternalUserId', String(buyerExternalUserId));
+  if (orderSearch) params.set('orderSearch', String(orderSearch));
   if (fromUtc) params.set('fromUtc', String(fromUtc));
   if (toUtc) params.set('toUtc', String(toUtc));
   if (awaitingShipment) params.set('awaitingShipment', 'true');
   if (needsCarrierAction) params.set('needsCarrierAction', 'true');
+  if (inTransit) params.set('inTransit', 'true');
   return fetchAdminCourseOrdersEndpoint(
     `${BYEMONEY_API_URL}/api/admin/orders?${params.toString()}`,
     jwt,

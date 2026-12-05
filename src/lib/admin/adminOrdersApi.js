@@ -280,6 +280,16 @@ export async function findStrapiUserIdsForByeMoney(jwt, search) {
     }
 }
 
+function isExplicitOrderQuery(q) {
+    const s = String(q || '').trim();
+    if (!s) return false;
+    if (/^(cart|topup|purchase):/i.test(s)) return true;
+    if (/^#[0-9a-f-]{4,36}$/i.test(s)) return true;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return true;
+    if (/^(?=.*[a-f])[0-9a-f]{8}$/i.test(s)) return true;
+    return false;
+}
+
 export async function findStrapiUserIdForByeMoney(jwt, search) {
     const ids = await findStrapiUserIdsForByeMoney(jwt, search);
     if (ids === null) return null;
@@ -290,13 +300,14 @@ export async function findStrapiUserIdForByeMoney(jwt, search) {
  * یک صفحه از فهرست پیگیری بای‌مانی (هر ردیف یک سفارش با هر وضعیت مالی).
  * @returns {Promise<{ items: object[], totalCount: number, error?: string }>}
  */
-async function fetchByeMoneyPage(jwt, { page, pageSize, buyerExternalUserId, financialStatus }) {
+async function fetchByeMoneyPage(jwt, { page, pageSize, buyerExternalUserId, orderSearch, financialStatus }) {
     try {
         const res = await getAdminCourseOrders({
             jwt,
             page,
             pageSize,
             buyerExternalUserId: buyerExternalUserId || undefined,
+            orderSearch: orderSearch || undefined,
             financialStatus,
         });
         if (res.success && res.data) {
@@ -313,10 +324,10 @@ async function fetchByeMoneyPage(jwt, { page, pageSize, buyerExternalUserId, fin
 }
 
 /** بازهٔ [localStart, localStart+take) از یک وضعیت مالی؛ با pageSize ثابت حداکثر دو صفحه می‌خواند */
-async function fetchByeMoneySlice(jwt, { financialStatus, buyerExternalUserId, localStart, take, pageSize }) {
+async function fetchByeMoneySlice(jwt, { financialStatus, buyerExternalUserId, orderSearch, localStart, take, pageSize }) {
     const firstPage = Math.floor(localStart / pageSize) + 1;
     const lastPage = Math.floor((localStart + take - 1) / pageSize) + 1;
-    const base = { buyerExternalUserId, financialStatus, pageSize };
+    const base = { buyerExternalUserId, orderSearch, financialStatus, pageSize };
     const first = await fetchByeMoneyPage(jwt, { ...base, page: firstPage });
     let items = first.items;
     let error = first.error;
@@ -335,7 +346,7 @@ async function fetchByeMoneySlice(jwt, { financialStatus, buyerExternalUserId, l
  * صفحه‌بندی می‌شود (Processing پیش از AwaitingPayment؛ نگاه کنید به TAB_FINANCIAL_STATUSES).
  * @returns {Promise<{ items: object[], totalCount: number, byemoneyWarning: boolean, error?: string }>}
  */
-async function fetchByeMoneyOrdersRaw(jwt, { start = 0, limit = 20, buyerExternalUserId, status }) {
+async function fetchByeMoneyOrdersRaw(jwt, { start = 0, limit = 20, buyerExternalUserId, orderSearch, status }) {
     const empty = { items: [], totalCount: 0, byemoneyWarning: false };
     if (buyerExternalUserId === '__USER_NOT_FOUND__') return empty;
 
@@ -346,6 +357,7 @@ async function fetchByeMoneyOrdersRaw(jwt, { start = 0, limit = 20, buyerExterna
         const r = await fetchByeMoneySlice(jwt, {
             financialStatus: statuses[0],
             buyerExternalUserId,
+            orderSearch,
             localStart: start,
             take: limit,
             pageSize: limit,
@@ -355,7 +367,7 @@ async function fetchByeMoneyOrdersRaw(jwt, { start = 0, limit = 20, buyerExterna
 
     const probes = await Promise.all(
         statuses.map((financialStatus) =>
-            fetchByeMoneyPage(jwt, { page: 1, pageSize: 1, buyerExternalUserId, financialStatus })
+            fetchByeMoneyPage(jwt, { page: 1, pageSize: 1, buyerExternalUserId, orderSearch, financialStatus })
         )
     );
     let warning = probes.some((p) => p.error);
@@ -373,6 +385,7 @@ async function fetchByeMoneyOrdersRaw(jwt, { start = 0, limit = 20, buyerExterna
             const r = await fetchByeMoneySlice(jwt, {
                 financialStatus: statuses[i],
                 buyerExternalUserId,
+                orderSearch,
                 localStart,
                 take,
                 pageSize: limit,
@@ -606,6 +619,7 @@ export async function getOrders(jwt, options = {}) {
         limit,
         status,
         search,
+        orderSearch,
         statusPriority,
         period = 'current',
         settlementId,
@@ -635,10 +649,20 @@ export async function getOrders(jwt, options = {}) {
         };
     }
 
-    // شناسایی کاربر از استراپی برای ارسال به فیلتر بای‌مانی در صورت جستجو
+    // شناسایی کاربر از استراپی یا تشخیص کد سفارش برای ارسال به فیلتر بای‌مانی در صورت جستجو
     let buyerExternalUserId = null;
-    if (search && search.trim()) {
-        buyerExternalUserId = await findStrapiUserIdForByeMoney(jwt, search);
+    let bmOrderSearch = orderSearch ? String(orderSearch).trim() : null;
+    if (!bmOrderSearch && search && search.trim()) {
+        const trimmedSearch = search.trim();
+        if (isExplicitOrderQuery(trimmedSearch)) {
+            bmOrderSearch = trimmedSearch;
+        } else {
+            buyerExternalUserId = await findStrapiUserIdForByeMoney(jwt, trimmedSearch);
+            if (buyerExternalUserId === '__USER_NOT_FOUND__' && /^\d{4,8}$/.test(trimmedSearch)) {
+                buyerExternalUserId = null;
+                bmOrderSearch = trimmedSearch;
+            }
+        }
     }
 
     const bmData = skipByeMoney
@@ -647,6 +671,7 @@ export async function getOrders(jwt, options = {}) {
             start: reqStart,
             limit: reqLimit,
             buyerExternalUserId,
+            orderSearch: bmOrderSearch,
             status,
         });
 

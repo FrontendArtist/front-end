@@ -54,6 +54,32 @@ describe('OrderTrackingControl', () => {
         );
         expect(onApplied).toHaveBeenCalled();
     });
+
+    it('هنگام انتخاب واسط پستی برای فیلد شناسهٔ ارجاع مرسوله برچسب واضح نشان می‌دهد', () => {
+        const shippedDetail = {
+            cartId: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+            items: [
+                {
+                    title: 'کتاب',
+                    itemType: 'Product',
+                    quantity: 1,
+                    purchaseId: 'p1',
+                    physicalDeliveryStatus: 'Shipped',
+                    trackingCode: '9820920722222',
+                    trackingProvider: 'PostEx',
+                    providerParcelId: '9820920722222',
+                    finalAmountInNoor: 10,
+                },
+            ],
+        };
+        render(<OrderTrackingControl detail={shippedDetail} isPaid />);
+
+        expect(screen.getByLabelText('کد رهگیری سفارش')).toHaveValue('9820920722222');
+        const referenceInput = screen.getByLabelText('شناسهٔ ارجاع مرسوله نزد واسط پستی');
+        expect(referenceInput).toBeInTheDocument();
+        expect(referenceInput).toHaveValue('9820920722222');
+        expect(screen.getByTestId('save-tracking-code')).toHaveTextContent('ذخیرهٔ اطلاعات رهگیری');
+    });
 });
 
 describe('OrderItemsList', () => {

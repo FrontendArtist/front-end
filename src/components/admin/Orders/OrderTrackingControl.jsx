@@ -189,17 +189,22 @@ export default function OrderTrackingControl({ detail, isPaid, onApplied = null 
                         </select>
                     </div>
                     {requiresProviderReference && (
-                        <input
-                            data-testid="provider-parcel-reference-input"
-                            aria-label="شناسهٔ ارجاع مرسوله نزد واسط پستی"
-                            className={styles.trackingInput}
-                            value={providerParcelId}
-                            onChange={(event) => setProviderParcelId(event.target.value)}
-                            placeholder="شناسهٔ ارجاع مرسوله نزد واسط پستی"
-                            maxLength={50}
-                            dir="ltr"
-                            disabled={busy}
-                        />
+                        <>
+                            <label className={styles.trackingLabel} htmlFor="provider-parcel-reference">
+                                شناسهٔ ارجاع مرسوله نزد واسط پستی
+                            </label>
+                            <input
+                                id="provider-parcel-reference"
+                                data-testid="provider-parcel-reference-input"
+                                className={styles.trackingInput}
+                                value={providerParcelId}
+                                onChange={(event) => setProviderParcelId(event.target.value)}
+                                placeholder="شناسهٔ ارجاع مرسوله نزد واسط پستی"
+                                maxLength={50}
+                                dir="ltr"
+                                disabled={busy}
+                            />
+                        </>
                     )}
                     <button
                         type="button"
@@ -208,7 +213,7 @@ export default function OrderTrackingControl({ detail, isPaid, onApplied = null 
                         onClick={submit}
                         disabled={busy}
                     >
-                        ذخیرهٔ کد رهگیری
+                        ذخیرهٔ اطلاعات رهگیری
                     </button>
                 </div>
             )}
