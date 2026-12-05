@@ -404,16 +404,26 @@ export async function getByeMoneyAdminOrders(jwt, { tab, q, orderSearch: explici
         if (orderSearch) {
             rows = rows.filter((x) => matchesOrderSearch(x.orderId, orderSearch));
         }
-        return { ...empty, ...base, orders: await withPeople(jwt, rows), total: rows.length, warning: r.warning };
+        const sliced = rows.slice(start, start + limit);
+        return {
+            ...empty,
+            ...base,
+            orders: await withPeople(jwt, sliced),
+            total: rows.length,
+            hasMore: start + sliced.length < rows.length && sliced.length > 0,
+            warning: r.warning,
+        };
     }
 
     if (normalizeTab(tab) === 'action') {
         const r = await getActionRowsForBuyers(jwt, buyerIds, restock.ids, orderSearch);
+        const sliced = r.rows.slice(start, start + limit);
         return {
             ...empty,
             ...base,
-            orders: await withPeople(jwt, r.rows),
+            orders: await withPeople(jwt, sliced),
             total: r.rows.length,
+            hasMore: start + sliced.length < r.rows.length && sliced.length > 0,
             warning: r.warning,
             truncated: r.truncated,
             forbidden: r.forbidden,

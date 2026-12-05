@@ -22,6 +22,7 @@ import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
 import { getFinancialStatusConfig } from '@/lib/admin/orderTracking';
 import { getRowShippingBadge, getCarrierReturnBadge, getCarrierAlertBadge, getClosedParcelRefundRowBadge, RESTOCK_BADGE_TOOLTIP, shortOrderNumber, faNumber, splitDateTime } from '@/lib/admin/orderDisplay';
 import { useAdminToast, AdminToastViewport } from '../../Shared/AdminToast';
+import AdminLazyLoad from '../../Shared/AdminLazyLoad';
 import OrderDrawer from '../OrderDrawer/OrderDrawer';
 import { addListedRefund } from '@/lib/closedParcelRefund';
 import styles from './ByeMoneyOrders.module.scss';
@@ -170,6 +171,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
     const [counts, setCounts] = useState(initialData.counts || null);
     const [loading, setLoading] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
+    const [loadMoreError, setLoadMoreError] = useState(null);
     const [error, setError] = useState(null);
     const [searchInput, setSearchInput] = useState(q);
     const [clearedRestock, setClearedRestock] = useState(() => new Set());
@@ -180,7 +182,6 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
     const debounceTimer = useRef(null);
     const drawerDirty = useRef(false);
     const openedByPush = useRef(false);
-    const sentinelRef = useRef(null);
     const selectedRowRef = useRef(null);
 
     // جستجوی آدرس (مثلاً با دکمهٔ بازگشت) با ورودی هماهنگ می‌ماند
@@ -206,6 +207,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
     const reload = useCallback(async ({ silent = false, withCounts = true } = {}) => {
         if (!silent) setLoading(true);
         setError(null);
+        setLoadMoreError(null);
         try {
             const json = await fetchOrders({ tab, q, view, counts: withCounts });
             setData(json);
@@ -229,6 +231,7 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
     const loadMore = useCallback(async () => {
         if (loadingMore || loading || !data.hasMore) return;
         setLoadingMore(true);
+        setLoadMoreError(null);
         try {
             const json = await fetchOrders({ tab, q, view, start: data.orders.length });
             setData((prev) => {
@@ -236,21 +239,12 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                 return { ...json, orders: [...prev.orders, ...json.orders.filter((o) => !ids.has(o.orderId))] };
             });
         } catch (err) {
+            setLoadMoreError(err.message);
             toast(err.message, 'error');
         } finally {
             setLoadingMore(false);
         }
     }, [loadingMore, loading, data, tab, q, view, toast]);
-
-    useEffect(() => {
-        const el = sentinelRef.current;
-        if (!el || !data.hasMore) return undefined;
-        const observer = new IntersectionObserver((entries) => {
-            if (entries[0].isIntersecting) loadMore();
-        }, { rootMargin: '240px' });
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [data.hasMore, loadMore]);
 
     // ── موجودی برنگشته ────────────────────────────────────────────────────
     const restockSet = useMemo(
@@ -533,13 +527,17 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
                 </div>
             )}
 
-            {/* ── بارگذاری بیشتر ───────────────────────────────────────── */}
-            {data.hasMore && !error && (
-                <div className={styles.more} ref={sentinelRef}>
-                    <button type="button" className={styles.ghostBtn} onClick={loadMore} disabled={loadingMore}>
-                        {loadingMore ? 'در حال بارگذاری…' : 'نمایش سفارش‌های بیشتر'}
-                    </button>
-                </div>
+            {/* ── بارگذاری بیشتر (دستی با دکمه) ───────────────────────── */}
+            {!error && !isEmpty && rows.length > 0 && (
+                <AdminLazyLoad
+                    hasMore={Boolean(data.hasMore)}
+                    isLoading={loadingMore}
+                    loadError={loadMoreError}
+                    onLoadMore={loadMore}
+                    total={data.total}
+                    currentCount={rows.length}
+                    itemLabel="سفارش"
+                />
             )}
 
             {openRow && (
