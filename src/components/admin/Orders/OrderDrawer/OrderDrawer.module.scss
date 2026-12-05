@@ -85,9 +85,36 @@ $muted: fade(var(--color-card-text), 65%);
     &__badges {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
+        align-items: center;
+        gap: 8px 16px;
         margin-top: 12px;
     }
+}
+
+.statusItem {
+    --tone: var(--color-card-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-card-text);
+    white-space: nowrap;
+
+    &__dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: var(--tone);
+        box-shadow: 0 0 0 3px fade(var(--tone), 18%);
+    }
+
+    &--success { --tone: var(--color-success); }
+    &--warning { --tone: var(--color-warning-amber); }
+    &--error { --tone: var(--color-error); }
+    &--info { --tone: var(--color-blue-light); }
+    &--default { --tone: var(--color-card-text); }
 }
 
 .iconBtn {

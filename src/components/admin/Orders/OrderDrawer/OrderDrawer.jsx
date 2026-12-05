@@ -21,7 +21,6 @@ import {
 } from '../ByeMoneyOrderPanel';
 import { shippingOriginText } from '@/lib/shippingOrigin';
 import PendingRestockNotice from '../PendingRestockNotice';
-import AdminBadge from '../../Shared/AdminBadge';
 import { canShowReceipt, getFinancialStatusConfig } from '@/lib/admin/orderTracking';
 import { shortOrderNumber, getItemsShippingState, getCarrierReturnBadge, getCarrierAlertBadge, carrierAlertStatusOf, CARRIER_ALERT_STATUS_LABELS, RESTOCK_BADGE_TOOLTIP } from '@/lib/admin/orderDisplay';
 import styles from './OrderDrawer.module.scss';
@@ -311,29 +310,22 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
                         </div>
                     </div>
                     <div className={styles.header__badges}>
-                        <span title={fin.tooltip || undefined}>
-                            <AdminBadge text={fin.label} variant={fin.variant} />
-                        </span>
-                        {shipping && (
-                            <span title={shipping.tooltip || undefined}>
-                                <AdminBadge text={shipping.label} variant={shipping.variant} />
+                        {[
+                            { key: 'fin', label: fin.label, variant: fin.variant, tooltip: fin.tooltip },
+                            shipping && { key: 'shipping', ...shipping },
+                            carrierBadge && { key: 'carrier', ...carrierBadge },
+                            carrierAlertBadge && { key: 'carrierAlert', ...carrierAlertBadge },
+                            restockPending && { key: 'restock', label: 'موجودی برنگشته', variant: 'warning', tooltip: RESTOCK_BADGE_TOOLTIP },
+                        ].filter(Boolean).map((item) => (
+                            <span
+                                key={item.key}
+                                className={`${styles.statusItem} ${styles[`statusItem--${item.variant}`] || ''}`}
+                                title={item.tooltip || item.label}
+                            >
+                                <span className={styles.statusItem__dot} aria-hidden="true" />
+                                <span>{item.label}</span>
                             </span>
-                        )}
-                        {carrierBadge && (
-                            <span title={carrierBadge.tooltip || undefined}>
-                                <AdminBadge text={carrierBadge.label} variant={carrierBadge.variant} />
-                            </span>
-                        )}
-                        {carrierAlertBadge && (
-                            <span title={carrierAlertBadge.tooltip || undefined}>
-                                <AdminBadge text={carrierAlertBadge.label} variant={carrierAlertBadge.variant} />
-                            </span>
-                        )}
-                        {restockPending && (
-                            <span title={RESTOCK_BADGE_TOOLTIP}>
-                                <AdminBadge text="موجودی برنگشته" variant="warning" />
-                            </span>
-                        )}
+                        ))}
                     </div>
 
                     <nav className={styles.tabs} role="tablist" aria-label="بخش‌های جزئیات سفارش">
