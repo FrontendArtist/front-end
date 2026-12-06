@@ -1,4 +1,4 @@
-export async function fetchAdminUsers({ start, limit = 20, page, pageSize } = {}) {
+export async function fetchAdminUsers({ start, limit = 20, page, pageSize, search, role, signal } = {}) {
     let url = '/api/admin/users';
     const params = new URLSearchParams();
     if (start !== undefined && start !== null) {
@@ -11,9 +11,17 @@ export async function fetchAdminUsers({ start, limit = 20, page, pageSize } = {}
         params.set('start', '0');
         params.set('limit', String(limit));
     }
+
+    if (search && String(search).trim()) {
+        params.set('search', String(search).trim());
+    }
+    if (role && role !== 'all') {
+        params.set('role', role);
+    }
+
     url += `?${params.toString()}`;
 
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || 'خطا در دریافت لیست کاربران');

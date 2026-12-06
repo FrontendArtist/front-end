@@ -27,6 +27,8 @@ export async function GET(request) {
     const limitParam = searchParams.get('limit');
     const page = searchParams.get('page');
     const pageSize = searchParams.get('pageSize');
+    const search = searchParams.get('search') || '';
+    const role = searchParams.get('role') || '';
 
     try {
         const options = {};
@@ -39,6 +41,13 @@ export async function GET(request) {
         } else {
             options.start = 0;
             options.limit = 20;
+        }
+
+        if (search.trim()) {
+            options.search = search.trim();
+        }
+        if (role && role !== 'all') {
+            options.role = role;
         }
 
         const { users, meta, error } = await getUsers(auth.jwt, options);

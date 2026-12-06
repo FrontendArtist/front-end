@@ -1,15 +1,73 @@
 import { adminFetch } from './adminFetch';
 import { getBatchBalancesWithByeMoney } from '@/lib/byeMoneyApi';
 
-export async function getTotalUsersCount(jwt) {
+function normalizeSearchText(input) {
+    if (!input) return '';
+    return String(input)
+        .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/ي/g, 'ی')
+        .replace(/ك/g, 'ک')
+        .replace(/[\u200c\s]+/g, ' ')
+        .trim();
+}
+
+function buildUserFilterQuery({ search, role } = {}) {
+    const params = new URLSearchParams();
+
+    const normalized = normalizeSearchText(search);
+    if (normalized) {
+        let orIndex = 0;
+
+        // تطابق چندکلمه‌ای روی نام، نام خانوادگی و نام کاربری
+        const tokens = normalized.split(' ').filter(Boolean);
+        if (tokens.length > 0) {
+            tokens.forEach((token, tokenIdx) => {
+                params.set(`filters[$or][${orIndex}][$and][${tokenIdx}][$or][0][firstName][$containsi]`, token);
+                params.set(`filters[$or][${orIndex}][$and][${tokenIdx}][$or][1][lastName][$containsi]`, token);
+                params.set(`filters[$or][${orIndex}][$and][${tokenIdx}][$or][2][username][$containsi]`, token);
+            });
+            orIndex += 1;
+        }
+
+        // جستجوی شماره موبایل پس از حذف فاصله/خط تیره و تبدیل پیش‌شماره ۹۸
+        const phoneCandidate = normalized
+            .replace(/[\s-]+/g, '')
+            .replace(/^(\+98|0098)/, '0');
+        const phoneDigits = phoneCandidate.replace(/\D/g, '');
+        if (phoneDigits.length > 0) {
+            params.set(`filters[$or][${orIndex}][phoneNumber][$containsi]`, phoneDigits);
+            orIndex += 1;
+        }
+
+        // جستجو روی ایمیل
+        params.set(`filters[$or][${orIndex}][email][$containsi]`, normalized);
+    }
+
+    if (role === 'user') {
+        params.set('filters[role][type][$in][0]', 'authenticated');
+        params.set('filters[role][type][$in][1]', 'user');
+    } else if (role === 'admin') {
+        params.set('filters[role][type][$in][0]', 'administrator');
+        params.set('filters[role][type][$in][1]', 'admin');
+    }
+
+    return params.toString();
+}
+
+export async function getTotalUsersCount(jwt, filterQuery = '') {
+    const suffix = filterQuery ? `?${filterQuery}` : '';
     try {
-        const countData = await adminFetch('/api/users/count', jwt);
+        const countData = await adminFetch(`/api/users/count${suffix}`, jwt);
         if (typeof countData === 'number') return countData;
         if (countData?.count !== undefined) return countData.count;
     } catch (_) {}
 
     try {
-        const data = await adminFetch('/api/users?pagination[limit]=1&pagination[withCount]=true', jwt);
+        const fallbackQuery = filterQuery
+            ? `pagination[limit]=1&pagination[withCount]=true&${filterQuery}`
+            : 'pagination[limit]=1&pagination[withCount]=true';
+        const data = await adminFetch(`/api/users?${fallbackQuery}`, jwt);
         if (data?.meta?.pagination?.total !== undefined) {
             return data.meta.pagination.total;
         }
@@ -20,7 +78,7 @@ export async function getTotalUsersCount(jwt) {
     return null;
 }
 
-export async function getUsers(jwt, { page, pageSize, start, limit = 20 } = {}) {
+export async function getUsers(jwt, { page, pageSize, start, limit = 20, search, role } = {}) {
     const currentLimit = (pageSize || limit || 50);
     let currentStart = 0;
     if (start !== undefined && start !== null) {
@@ -31,13 +89,14 @@ export async function getUsers(jwt, { page, pageSize, start, limit = 20 } = {}) 
         currentStart = (p - 1) * ps;
     }
 
+    const filterQuery = buildUserFilterQuery({ search, role });
     const paginationQuery = `_start=${currentStart}&_limit=${currentLimit}&start=${currentStart}&limit=${currentLimit}&pagination[start]=${currentStart}&pagination[limit]=${currentLimit}`;
-    const endpoint = `/api/users?populate=role&sort=createdAt:desc&${paginationQuery}`;
+    const endpoint = `/api/users?populate=role&sort=createdAt:desc&${paginationQuery}${filterQuery ? `&${filterQuery}` : ''}`;
 
     try {
         const [res, totalCount] = await Promise.all([
             adminFetch(endpoint, jwt),
-            getTotalUsersCount(jwt).catch(() => null),
+            getTotalUsersCount(jwt, filterQuery).catch(() => null),
         ]);
         if (!res) return { users: [], meta: null, error: true };
 

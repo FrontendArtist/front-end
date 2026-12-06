@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import UserDetailsDrawer from './UserDetailsDrawer';
 import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
@@ -67,12 +67,32 @@ function LightCell({ user }) {
 }
 
 export default function UsersTable({ initialUsers = [], initialMeta = null }) {
+    const [searchQuery, setSearchQuery] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [roleFilter, setRoleFilter] = useState('all');
+    const [isSearching, setIsSearching] = useState(false);
+    const [searchError, setSearchError] = useState(null);
+    const hasActiveFilterRef = useRef(false);
+
+    const fetchMoreUsers = useCallback(
+        ({ start, limit }) =>
+            fetchAdminUsers({
+                start,
+                limit,
+                search: debouncedSearch,
+                role: roleFilter,
+            }),
+        [debouncedSearch, roleFilter]
+    );
+
     // ── Lazy Loading State ───────────────────────────────────────────────────
     const {
         items: usersList,
         setItems: setUsersList,
         total: totalUsers,
+        setTotal,
         hasMore,
+        setHasMore,
         isLoading: isLoadingMore,
         loadError,
         loadMore: loadMoreUsers,
@@ -80,13 +100,11 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
     } = useAdminLazyLoad({
         initialItems: initialUsers,
         initialMeta,
-        fetchFn: fetchAdminUsers,
+        fetchFn: fetchMoreUsers,
         chunkSize: 20,
         idKey: 'id',
     });
 
-    const [searchQuery, setSearchQuery] = useState('');
-    const [roleFilter, setRoleFilter] = useState('all');
     const [selectedUserId, setSelectedUserId] = useState(null);
     const [assistedTopUpUser, setAssistedTopUpUser] = useState(null);
     const [conversionRate, setConversionRate] = useState(null);
@@ -125,32 +143,69 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
         };
     }, []);
 
-    const filteredUsers = usersList.filter((u) => {
-        const query = searchQuery.trim().toLowerCase();
-        const matchesSearch =
-            !query ||
-            (u.username && u.username.toLowerCase().includes(query)) ||
-            (u.phoneNumber && u.phoneNumber.includes(query)) ||
-            (u.firstName && u.firstName.toLowerCase().includes(query)) ||
-            (u.lastName && u.lastName.toLowerCase().includes(query));
+    // تأخیر ۳۵۰ میلی‌ثانیه‌ای برای جستجوی متنی
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchQuery.trim());
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [searchQuery]);
 
-        if (!matchesSearch) return false;
+    // واکشی سروری هنگام تغییر عبارت جستجو یا فیلتر نقش
+    useEffect(() => {
+        const isDefault = !debouncedSearch && roleFilter === 'all';
 
-        if (roleFilter === 'user') {
-            const r = String(u.role || '').toLowerCase();
-            return r.includes('auth') || r.includes('user') || r.includes('عادی');
+        if (isDefault) {
+            if (hasActiveFilterRef.current) {
+                hasActiveFilterRef.current = false;
+                setSearchError(null);
+                setIsSearching(false);
+                setUsersList(initialUsers);
+                const initTotal = initialMeta?.pagination?.total ?? initialUsers.length;
+                setTotal(initTotal);
+                const initLimit = initialMeta?.pagination?.limit ?? 50;
+                setHasMore(initTotal > initialUsers.length || (!initialMeta?.pagination && initialUsers.length >= initLimit));
+            }
+            return;
         }
-        if (roleFilter === 'admin') {
-            const r = String(u.role || '').toLowerCase();
-            return r.includes('admin') || r.includes('مدیر');
-        }
-        return true;
-    });
+
+        hasActiveFilterRef.current = true;
+        const controller = new AbortController();
+        setIsSearching(true);
+        setSearchError(null);
+
+        fetchAdminUsers({
+            start: 0,
+            limit: 50,
+            search: debouncedSearch,
+            role: roleFilter,
+            signal: controller.signal,
+        })
+            .then((res) => {
+                if (controller.signal.aborted) return;
+                const nextItems = res?.data || [];
+                const nextTotal = res?.meta?.pagination?.total ?? nextItems.length;
+                setUsersList(nextItems);
+                setTotal(nextTotal);
+                setHasMore(nextItems.length < nextTotal);
+            })
+            .catch((err) => {
+                if (err?.name === 'AbortError' || controller.signal.aborted) return;
+                setSearchError(err?.message || 'خطا در جستجوی کاربران');
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) {
+                    setIsSearching(false);
+                }
+            });
+
+        return () => controller.abort();
+    }, [debouncedSearch, roleFilter, initialUsers, initialMeta, setUsersList, setTotal, setHasMore]);
 
     // کاربرانی که در دید فعلی دارای documentId معتبر هستند
     const eligibleUsersInPage = useMemo(
-        () => filteredUsers.filter((u) => Boolean(u.documentId)),
-        [filteredUsers]
+        () => usersList.filter((u) => Boolean(u.documentId)),
+        [usersList]
     );
 
     const isAllCurrentPageSelected =
@@ -269,12 +324,33 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                 </div>
             )}
 
+            {searchError && (
+                <div className={styles.refreshNotice}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                        <span>{searchError}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setSearchError(null)}
+                        style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                        aria-label="بستن خطا"
+                    >
+                        <X size={14} />
+                    </button>
+                </div>
+            )}
+
             <AdminToolbar>
                 <AdminSearch
                     placeholder="جستجو (نام، موبایل)..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    onClear={() => setSearchQuery('')}
+                    onClear={() => {
+                        setSearchQuery('');
+                        setDebouncedSearch('');
+                    }}
+                    onSubmit={(val) => setDebouncedSearch(String(val ?? searchQuery).trim())}
                 />
                 <AdminSelect
                     value={roleFilter}
@@ -284,7 +360,9 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                     ariaLabel="فیلتر بر اساس نقش"
                 />
                 <span style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-secondary)', marginRight: 'auto' }}>
-                    نمایش {new Intl.NumberFormat('fa-IR').format(filteredUsers.length)} از {new Intl.NumberFormat('fa-IR').format(totalUsers || filteredUsers.length)} کاربر
+                    {isSearching
+                        ? 'در حال جستجو...'
+                        : `نمایش ${new Intl.NumberFormat('fa-IR').format(usersList.length)} از ${new Intl.NumberFormat('fa-IR').format(totalUsers ?? usersList.length)} کاربر`}
                 </span>
 
                 {selectedDocIds.size > 0 && (
@@ -322,8 +400,8 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
             </AdminToolbar>
 
             <AdminTable headers={headers}>
-                {filteredUsers.length > 0 ? (
-                    filteredUsers.map((user, index) => (
+                {usersList.length > 0 ? (
+                    usersList.map((user, index) => (
                         <tr key={user.documentId || user.id}>
                             <td className={styles.checkboxCol}>
                                 <input
