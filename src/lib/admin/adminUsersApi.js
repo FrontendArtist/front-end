@@ -1,5 +1,22 @@
 import { adminFetch } from './adminFetch';
-import { getBatchBalancesWithByeMoney } from '@/lib/byeMoneyApi';
+import {
+    getBatchBalancesWithByeMoney,
+    getAdminCourseOrders,
+    getAdminCourseOrderDetails,
+} from '@/lib/byeMoneyApi';
+
+async function mapWithConcurrency(list, limit, fn) {
+    const results = new Array(list.length);
+    let next = 0;
+    async function worker() {
+        while (next < list.length) {
+            const idx = next++;
+            results[idx] = await fn(list[idx], idx);
+        }
+    }
+    await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
+    return results;
+}
 
 function normalizeSearchText(input) {
     if (!input) return '';
@@ -181,12 +198,29 @@ export async function getUsers(jwt, { page, pageSize, start, limit = 20, search,
 }
 
 export async function getUserDetails(userId, jwt) {
-    const userEndpoint = `/api/users/${userId}?populate[orders][fields][0]=id&populate[orders][fields][1]=totalPrice&populate[orders][fields][2]=orderStatus&populate[orders][fields][3]=paymentStatus&populate[orders][fields][4]=createdAt&populate[courses][fields][0]=id&populate[courses][fields][1]=title&populate[courses][fields][2]=price`;
-    const commentsEndpoint = `/api/comments?filters[user][id][$eq]=${userId}&populate[article][fields][0]=title&populate[article][fields][1]=slug&populate[course][fields][0]=title&populate[course][fields][1]=slug&populate[product][fields][0]=title&populate[product][fields][1]=slug&populate[user][fields][0]=username&sort=createdAt:desc&pagination[limit]=100`;
+    const userEndpoint = [
+        `/api/users/${userId}?`,
+        'populate[role][fields][0]=name&populate[role][fields][1]=type',
+        '&populate[courses][fields][0]=id&populate[courses][fields][1]=title&populate[courses][fields][2]=slug',
+    ].join('');
+
+    const ordersEndpoint = `/api/orders?filters[user][id][$eq]=${userId}&sort=createdAt:desc&pagination[limit]=50&populate[items][populate]=*`;
+
+    const commentsEndpoint = [
+        `/api/comments?filters[user][id][$eq]=${userId}`,
+        '&populate[article][fields][0]=title&populate[article][fields][1]=slug',
+        '&populate[course][fields][0]=title&populate[course][fields][1]=slug',
+        '&populate[product][fields][0]=title&populate[product][fields][1]=slug',
+        '&populate[user][fields][0]=username',
+        '&populate[comment_replies][fields][0]=id&populate[comment_replies][fields][1]=documentId&populate[comment_replies][fields][2]=content&populate[comment_replies][fields][3]=isApproved&populate[comment_replies][fields][4]=createdAt&populate[comment_replies][fields][5]=name',
+        '&populate[comment_replies][populate][user][fields][0]=username',
+        '&sort=createdAt:desc&pagination[limit]=100',
+    ].join('');
 
     try {
-        const [userRes, commentsRes] = await Promise.all([
+        const [userRes, ordersRes, commentsRes] = await Promise.all([
             adminFetch(userEndpoint, jwt),
+            adminFetch(ordersEndpoint, jwt),
             adminFetch(commentsEndpoint, jwt),
         ]);
 
@@ -196,6 +230,7 @@ export async function getUserDetails(userId, jwt) {
         const dataWrap = userRes.data || userRes;
 
         const rawComments = commentsRes?.data || [];
+        const commentsTotal = commentsRes?.meta?.pagination?.total ?? rawComments.length;
 
         const comments = rawComments.map(c => {
             const cAttrs = c.attributes || c;
@@ -223,68 +258,205 @@ export async function getUserDetails(userId, jwt) {
             if (course) relatedTo = { type: 'دوره', title: course.title };
             if (product) relatedTo = { type: 'محصول', title: product.title };
 
+            const rawReplies = cAttrs.comment_replies?.data || cAttrs.comment_replies || [];
+            const replies = (Array.isArray(rawReplies) ? rawReplies : []).map(r => {
+                const rAttrs = r.attributes || r;
+                const rawReplyUser = rAttrs.user?.data || rAttrs.user;
+                const replyUserAttrs = rawReplyUser?.attributes || rawReplyUser;
+                return {
+                    id: r.id,
+                    documentId: r.documentId || String(r.id),
+                    content: rAttrs.content || '',
+                    isApproved: Boolean(rAttrs.isApproved),
+                    createdAt: rAttrs.createdAt || null,
+                    authorName: replyUserAttrs?.username || rAttrs.name || 'ادمین',
+                };
+            });
+
             return {
                 id: c.id,
                 documentId: c.documentId || String(c.id),
                 content: cAttrs.content,
                 isApproved: cAttrs.isApproved || false,
-                createdAt: cAttrs.createdAt,
+                createdAt: cAttrs.createdAt || null,
                 relatedTo,
                 article,
                 course,
-                product
+                product,
+                replies,
             };
         });
 
         const targetExternalId = dataWrap.documentId || String(dataWrap.id);
-        let liveNoorBalance = null;
-        let liveGiftBalance = null;
-        let balanceUnavailable = true;
-        try {
-            const batchRes = await getBatchBalancesWithByeMoney({ userIds: [targetExternalId], jwt });
-            if (batchRes.success) {
-                balanceUnavailable = false;
-                if (batchRes.balances) {
-                    const b = batchRes.balances[targetExternalId] ?? batchRes.balances[String(dataWrap.id)];
-                    if (b !== undefined && b !== null) {
-                        liveNoorBalance = Number(b);
+
+        // ── استعلام موازی سفارش‌های بای‌مانی و نگاشت فصل‌های ثبت‌نام‌شده ────────
+        const rawChapterIds = Array.isArray(attrs.enrolledChapters)
+            ? attrs.enrolledChapters.map(String).filter(Boolean)
+            : [];
+        const rawChapterIntegrationIds = Array.isArray(attrs.enrolledChapterIntegrationIds)
+            ? attrs.enrolledChapterIntegrationIds.map(String).filter(Boolean)
+            : [];
+        const hasChapterEnrollments = rawChapterIds.length > 0 || rawChapterIntegrationIds.length > 0;
+
+        const [byeMoneyOutcome, coursesCatalogOutcome] = await Promise.all([
+            getAdminCourseOrders({ jwt, buyerExternalUserId: targetExternalId, page: 1, pageSize: 50 }).catch((err) => ({
+                success: false,
+                error: err?.message || 'خطا در ارتباط با سامانه مالی',
+            })),
+            hasChapterEnrollments
+                ? adminFetch('/api/courses?fields[0]=id&fields[1]=title&fields[2]=slug&populate[chapters][fields][0]=id&populate[chapters][fields][1]=title&populate[chapters][fields][2]=integrationId&pagination[limit]=100', jwt).catch(() => null)
+                : Promise.resolve(null),
+        ]);
+
+        // ── پردازش سفارش‌های سامانه مالی (ByeMoney) ──────────────────────────
+        let byeMoneyOrders = [];
+        let byeMoneyOrdersError = null;
+        if (byeMoneyOutcome?.success && byeMoneyOutcome.data) {
+            const rawByeMoneyOrders = Array.isArray(byeMoneyOutcome.data.items)
+                ? byeMoneyOutcome.data.items
+                : [];
+            // برای نمایش اقلام هر سفارش (حداکثر ۲۰ سفارش اخیر با همزمانی کنترل‌شده)
+            const ordersToEnrich = rawByeMoneyOrders.slice(0, 20);
+            const detailsList = await mapWithConcurrency(ordersToEnrich, 6, async (row) => {
+                try {
+                    const res = await getAdminCourseOrderDetails({ jwt, orderId: row.orderId });
+                    if (res?.success && res.data?.order) {
+                        return res.data.order;
                     }
-                }
-                if (batchRes.giftBalances) {
-                    const gb = batchRes.giftBalances[targetExternalId] ?? batchRes.giftBalances[String(dataWrap.id)];
-                    if (gb !== undefined && gb !== null) {
-                        liveGiftBalance = Number(gb);
+                } catch (_) {}
+                return null;
+            });
+
+            byeMoneyOrders = rawByeMoneyOrders.map((row, idx) => {
+                const detailOrder = detailsList[idx] || null;
+                const rawItems = Array.isArray(detailOrder?.items) ? detailOrder.items : [];
+                return {
+                    orderId: row.orderId,
+                    shortOrderNumber: String(row.orderId || '').split(':').pop().slice(0, 8).toUpperCase(),
+                    financialStatus: row.financialStatus || null,
+                    deliveryStatus: row.deliveryStatus || null,
+                    totalPrice: row.finalAmountInNoor ?? 0,
+                    refundedAmountInNoor: row.refundedAmountInNoor ?? null,
+                    currency: 'نور',
+                    createdAt: row.createdAtUtc || null,
+                    itemCount: row.itemCount ?? rawItems.length,
+                    items: rawItems.map((it, iIdx) => ({
+                        id: it.purchaseId || it.itemId || `${row.orderId}-${iIdx}`,
+                        title: it.title || it.itemTitle || it.courseTitle || it.productTitle || 'آیتم',
+                        quantity: Number(it.quantity) || 1,
+                        itemType: it.itemType || null,
+                        amountInNoor: it.totalAmountInNoor ?? it.unitPriceInNoor ?? it.amountInNoor ?? null,
+                    })),
+                };
+            });
+        } else if (byeMoneyOutcome && !byeMoneyOutcome.success) {
+            byeMoneyOrdersError = byeMoneyOutcome.error || 'خطا در دریافت سفارش‌های سامانه مالی';
+        }
+
+        // ── نگاشت فصل‌های ثبت‌نام‌شده ────────────────────────────────────────
+        const enrolledChapters = [];
+        if (hasChapterEnrollments) {
+            const chapterById = new Map();
+            const chapterByIntegrationId = new Map();
+            const catalogCourses = coursesCatalogOutcome?.data || [];
+            for (const c of catalogCourses) {
+                const cAttrs = c.attributes || c;
+                const chaps = cAttrs.chapters || [];
+                for (const ch of chaps) {
+                    const info = {
+                        id: ch.id,
+                        title: ch.title || `فصل #${ch.id}`,
+                        integrationId: ch.integrationId || null,
+                        courseTitle: cAttrs.title || 'دوره',
+                        courseSlug: cAttrs.slug || null,
+                    };
+                    if (ch.id !== undefined && ch.id !== null) {
+                        chapterById.set(String(ch.id), info);
+                    }
+                    if (ch.integrationId) {
+                        chapterByIntegrationId.set(String(ch.integrationId), info);
                     }
                 }
             }
-        } catch (_) {}
+
+            const seenChapterKeys = new Set();
+            for (const chId of rawChapterIds) {
+                const matched = chapterById.get(chId);
+                const key = matched ? `id:${matched.id}` : `raw:${chId}`;
+                if (seenChapterKeys.has(key)) continue;
+                seenChapterKeys.add(key);
+                enrolledChapters.push(
+                    matched || {
+                        id: chId,
+                        title: `فصل #${chId}`,
+                        integrationId: null,
+                        courseTitle: null,
+                        courseSlug: null,
+                    }
+                );
+            }
+            for (const intId of rawChapterIntegrationIds) {
+                const matched = chapterByIntegrationId.get(intId);
+                const key = matched ? `id:${matched.id}` : `int:${intId}`;
+                if (seenChapterKeys.has(key)) continue;
+                seenChapterKeys.add(key);
+                enrolledChapters.push(
+                    matched || {
+                        id: intId,
+                        title: `فصل (${intId})`,
+                        integrationId: intId,
+                        courseTitle: null,
+                        courseSlug: null,
+                    }
+                );
+            }
+        }
+
+        const rawRole = attrs.role?.data || attrs.role;
+        const roleAttrs = rawRole?.attributes || rawRole;
 
         const user = {
             id: dataWrap.id,
             documentId: targetExternalId,
             username: attrs.username || '—',
+            firstName: attrs.firstName || '',
+            lastName: attrs.lastName || '',
             email: attrs.email || '—',
             phoneNumber: attrs.phoneNumber || '—',
-            noorBalance: liveNoorBalance,
-            giftBalance: liveGiftBalance,
-            balanceUnavailable,
-            createdAt: attrs.createdAt,
-            orders: (attrs.orders?.data || attrs.orders || []).map(o => ({
-                id: o.id,
-                documentId: o.documentId,
-                totalPrice: o.totalPrice ?? o.attributes?.totalPrice ?? 0,
-                orderStatus: o.orderStatus || o.attributes?.orderStatus || 'pending',
-                paymentStatus: o.paymentStatus || o.attributes?.paymentStatus || 'pending_payment',
-                createdAt: o.createdAt || o.attributes?.createdAt,
-                items: o.items || o.attributes?.items || []
-            })),
+            role: roleAttrs?.name || roleAttrs?.type || 'نامشخص',
+            isMobileVerified: Boolean(attrs.isMobileVerified),
+            blocked: Boolean(attrs.blocked),
+            createdAt: attrs.createdAt || null,
+            byeMoneyOrders,
+            byeMoneyOrdersError,
+            orders: (Array.isArray(ordersRes?.data) ? ordersRes.data : (Array.isArray(ordersRes) ? ordersRes : [])).map(o => {
+                const oAttrs = o.attributes || o;
+                const rawItems = o.items || oAttrs.items || [];
+                return {
+                    id: o.id,
+                    documentId: o.documentId,
+                    totalPrice: oAttrs.totalPrice ?? 0,
+                    currency: oAttrs.currency || 'تومان',
+                    orderStatus: oAttrs.orderStatus || 'نامشخص',
+                    paymentStatus: oAttrs.paymentStatus || 'در انتظار پرداخت',
+                    createdAt: oAttrs.createdAt || null,
+                    items: (Array.isArray(rawItems) ? rawItems : []).map((it, idx) => ({
+                        id: it.id || idx,
+                        title: it.title || 'آیتم',
+                        quantity: Number(it.quantity) || 1,
+                        price: it.price ?? null,
+                    })),
+                };
+            }),
             courses: (attrs.courses?.data || attrs.courses || []).map(c => ({
                 id: c.id,
                 documentId: c.documentId,
                 title: c.title || c.attributes?.title || '—',
-                price: c.price || c.attributes?.price || 0,
+                slug: c.slug || c.attributes?.slug || null,
             })),
+            enrolledChapters,
             comments,
+            commentsTotal,
         };
 
         return { user, error: false };

@@ -549,9 +549,134 @@
     justify-content: space-between;
     padding: 0.5rem 1rem;
     margin-bottom: 1rem;
-    border-radius: 8px;
-    background: rgba(245, 158, 11, 0.12);
-    border: 1px solid rgba(245, 158, 11, 0.3);
-    color: #fbbf24;
+    border-radius: var(--border-radius);
+    background: fade(var(--color-warning-amber), 12%);
+    border: 1px solid fade(var(--color-warning-amber), 30%);
+    color: var(--color-warning);
     font-size: var(--font-xs);
+}
+
+.drawerError {
+    color: var(--color-error);
+    text-align: center;
+    padding: 1rem;
+    font-size: var(--font-sm);
+}
+
+.inlineGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.verifiedIcon {
+    color: var(--color-success);
+    flex-shrink: 0;
+}
+
+.unverifiedIcon {
+    color: var(--color-text-secondary);
+    flex-shrink: 0;
+}
+
+.statusActive {
+    color: var(--color-success);
+    font-weight: var(--font-weight-bold);
+}
+
+.statusBlocked {
+    color: var(--color-error);
+    font-weight: var(--font-weight-bold);
+}
+
+.mutedText {
+    color: var(--color-text-secondary);
+}
+
+.cardHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+
+    h4 {
+        margin: 0;
+    }
+}
+
+.cardDate {
+    font-size: var(--font-xs);
+    color: var(--color-text-secondary);
+}
+
+.cardSubtext {
+    font-size: var(--font-xs);
+    color: var(--color-text-secondary);
+    margin-top: 0.25rem;
+}
+
+.cardItemsList {
+    margin: 0.6rem 0 0 0;
+    padding-right: 1.1rem;
+    font-size: var(--font-xs);
+    color: var(--color-card-text);
+
+    li {
+        margin-bottom: 0.2rem;
+    }
+}
+
+.cardTitleReset {
+    margin: 0 !important;
+}
+
+.commentMetaRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.commentMetaLabel {
+    color: var(--color-text-secondary);
+}
+
+.repliesList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding-right: 0.75rem;
+    border-right: 2px solid fade(var(--color-blue-alt), 45%);
+}
+
+.replyItem {
+    font-size: var(--font-xs);
+    background-color: fade(var(--color-black), 12%);
+    border: 1px solid fade(var(--color-primary), 10%);
+    padding: 0.5rem 0.65rem;
+    border-radius: 6px;
+    color: var(--color-card-text);
+}
+
+.replyItemHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--color-text-secondary);
+    font-size: var(--font-xs);
+    margin-bottom: 0.25rem;
+}
+
+.spinIcon {
+    animation: adminUserSpin 1s linear infinite;
+}
+
+@keyframes adminUserSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }

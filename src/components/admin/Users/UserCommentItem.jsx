@@ -10,23 +10,30 @@
  *  - لینک مستقیم به صفحه زنده (مقاله، محصول یا دوره)
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Check, X, MessageSquare, ExternalLink, Send, Loader2 } from 'lucide-react';
+import { Check, X, MessageSquare, ExternalLink, Send, Loader2, Trash2 } from 'lucide-react';
 import styles from './Users.module.scss';
-import { updateCommentStatus, replyToComment } from '@/lib/client/admin/commentsClient';
+import AdminBadge from '../Shared/AdminBadge';
+import { updateCommentStatus, replyToComment, deleteComment } from '@/lib/client/admin/commentsClient';
+import { formatPersianDateSafe } from '@/lib/admin/formatPersianDate';
 
-export default function UserCommentItem({ comment, onUpdate }) {
+export default function UserCommentItem({ comment, onUpdate, onDelete }) {
     const [approving, setApproving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [replying, setReplying] = useState(false);
     const [replyText, setReplyText] = useState('');
     const [replyLoading, setReplyLoading] = useState(false);
-    const [localApproved, setLocalApproved] = useState(comment.isApproved);
+    const [localApproved, setLocalApproved] = useState(Boolean(comment.isApproved));
+
+    useEffect(() => {
+        setLocalApproved(Boolean(comment.isApproved));
+    }, [comment.isApproved]);
 
     /* ── ساخت لینک صفحه زنده ──────────────────────────────────────────────── */
     const getLiveLink = () => {
         if (comment.product?.slug)
-            return `/products/${comment.product.slug}#comment-${comment.id}`;
+            return `/product/${comment.product.slug}#comment-${comment.id}`;
         if (comment.article?.slug)
             return `/articles/${comment.article.slug}#comment-${comment.id}`;
         if (comment.course?.slug)
@@ -42,11 +49,26 @@ export default function UserCommentItem({ comment, onUpdate }) {
         try {
             await updateCommentStatus(comment.id, comment.documentId, newVal);
             setLocalApproved(newVal);
-            onUpdate?.({ ...comment, isApproved: newVal });
+            onUpdate?.({ isApproved: newVal });
         } catch (err) {
             alert(err.message);
         } finally {
             setApproving(false);
+        }
+    };
+
+    /* ── حذف کامنت ─────────────────────────────────────────────────────────── */
+    const handleDelete = async () => {
+        if (!comment.documentId) return;
+        if (!window.confirm('آیا از حذف این نظر مطمئن هستید؟')) return;
+        setDeleting(true);
+        try {
+            await deleteComment(comment.documentId);
+            onDelete?.(comment.id);
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -65,7 +87,18 @@ export default function UserCommentItem({ comment, onUpdate }) {
                 ...(comment.course?.documentId && { course: comment.course.documentId }),
             };
 
-            await replyToComment(payload);
+            const res = await replyToComment(payload);
+            const created = res?.data || res;
+            const createdAttrs = created?.attributes || created;
+            const newReply = {
+                id: created?.id || Date.now(),
+                documentId: created?.documentId || String(created?.id || Date.now()),
+                content: createdAttrs?.content || payload.content,
+                isApproved: true,
+                createdAt: createdAttrs?.createdAt || new Date().toISOString(),
+                authorName: 'ادمین',
+            };
+            onUpdate?.({ replies: [...(comment.replies || []), newReply] });
 
             setReplyText('');
             setReplying(false);
@@ -89,23 +122,19 @@ export default function UserCommentItem({ comment, onUpdate }) {
         <div className={styles.commentItem}>
             {/* ─── هدر: وضعیت + تاریخ ──────────────────────────────────── */}
             <div className={styles.commentHeader}>
-                <span
-                    className={`${styles.badge} ${localApproved ? styles['badge--green'] : styles['badge--yellow']
-                        }`}
-                >
-                    {localApproved ? 'تأیید شده' : 'در انتظار تأیید'}
-                </span>
+                <AdminBadge
+                    text={localApproved ? 'تأیید شده' : 'در انتظار تأیید'}
+                    variant={localApproved ? 'success' : 'warning'}
+                />
                 <span className={styles.date}>
-                    {new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(
-                        new Date(comment.createdAt)
-                    )}
+                    {formatPersianDateSafe(comment.createdAt, { dateStyle: 'medium' })}
                 </span>
             </div>
 
             {/* ─── نام کاربر ──────────────────────────────────────────── */}
             {comment.user?.username && (
-                <div className={styles.commentRelated} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ opacity: 0.7 }}>کاربر:</span>
+                <div className={`${styles.commentRelated} ${styles.commentMetaRow}`}>
+                    <span className={styles.commentMetaLabel}>کاربر:</span>
                     <strong>{comment.user.username}</strong>
                 </div>
             )}
@@ -118,18 +147,33 @@ export default function UserCommentItem({ comment, onUpdate }) {
             {/* ─── متن کامنت ──────────────────────────────────────────── */}
             <div className={styles.commentContent}>{comment.content}</div>
 
+            {/* ─── پاسخ‌های ثبت‌شده ──────────────────────────────────── */}
+            {comment.replies?.length > 0 && (
+                <div className={styles.repliesList}>
+                    {comment.replies.map((reply) => (
+                        <div key={reply.id || reply.documentId} className={styles.replyItem}>
+                            <div className={styles.replyItemHeader}>
+                                <strong>{reply.authorName || 'ادمین'}</strong>
+                                <span>{formatPersianDateSafe(reply.createdAt, { dateStyle: 'medium' })}</span>
+                            </div>
+                            <div>{reply.content}</div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
             {/* ─── دکمه‌های عملیات ─────────────────────────────────────── */}
             <div className={styles.commentActions}>
                 {/* تأیید */}
                 {!localApproved && (
                     <button
                         className={styles.btnApprove}
-                        disabled={approving}
+                        disabled={approving || deleting}
                         onClick={() => handleToggleApprove(true)}
                         title="تأیید کامنت"
                     >
                         {approving
-                            ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+                            ? <Loader2 size={14} className={styles.spinIcon} />
                             : <Check size={14} />
                         }
                         تأیید
@@ -140,12 +184,12 @@ export default function UserCommentItem({ comment, onUpdate }) {
                 {localApproved && (
                     <button
                         className={styles.btnReject}
-                        disabled={approving}
+                        disabled={approving || deleting}
                         onClick={() => handleToggleApprove(false)}
                         title="پنهان کردن کامنت"
                     >
                         {approving
-                            ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+                            ? <Loader2 size={14} className={styles.spinIcon} />
                             : <X size={14} />
                         }
                         رد
@@ -156,11 +200,28 @@ export default function UserCommentItem({ comment, onUpdate }) {
                 <button
                     className={`${styles.btnAction} ${styles.btnReply}`}
                     onClick={() => setReplying((v) => !v)}
+                    disabled={deleting}
                     title="پاسخ دادن"
                 >
                     <MessageSquare size={14} />
                     پاسخ
                 </button>
+
+                {/* حذف */}
+                {onDelete && (
+                    <button
+                        className={styles.btnDelete}
+                        onClick={handleDelete}
+                        disabled={deleting || approving}
+                        title="حذف کامنت"
+                    >
+                        {deleting
+                            ? <Loader2 size={14} className={styles.spinIcon} />
+                            : <Trash2 size={14} />
+                        }
+                        حذف
+                    </button>
+                )}
 
                 {/* مشاهده در سایت */}
                 {liveLink && (
@@ -195,7 +256,7 @@ export default function UserCommentItem({ comment, onUpdate }) {
                             disabled={replyLoading || !replyText.trim()}
                         >
                             {replyLoading
-                                ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+                                ? <Loader2 size={14} className={styles.spinIcon} />
                                 : <Send size={14} />
                             }
                             ارسال پاسخ
