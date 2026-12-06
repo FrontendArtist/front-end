@@ -1,17 +1,16 @@
-import { hasUnshippedItems, readOrderFilters, normalizeTab, getByeMoneyAdminOrders, getByeMoneyOrderCounts } from '../byeMoneyAdminOrders';
-import { getAdminCourseOrders, getAdminCourseOrderDetails, getPendingPhysicalRestocks } from '../../byeMoneyApi';
+import { hasUnshippedItems, readOrderFilters, normalizeTab, isExplicitOrderSearch, getByeMoneyAdminOrders, getByeMoneyOrderCounts } from '../byeMoneyAdminOrders';
+import { getAdminCourseOrders, getAdminCourseOrderCounts, getAdminCourseOrderDetails, getPendingPhysicalRestocks } from '../../byeMoneyApi';
 import { lookupPeople } from '../../courseOrderSettlementRoute';
 import { getRowShippingBadge, getRowFulfillmentDisplay, getItemsShippingState, shortOrderNumber } from '../orderDisplay';
-import { findStrapiUserIdsForByeMoney } from '../adminOrdersApi';
 
 jest.mock('../../byeMoneyApi', () => ({
     getAdminCourseOrders: jest.fn(),
+    getAdminCourseOrderCounts: jest.fn(),
     getAdminCourseOrderDetails: jest.fn(),
     getPendingPhysicalRestocks: jest.fn(),
     CourseOrderId: { for: (s, id) => `cart:${id}` },
 }));
 jest.mock('../../courseOrderSettlementRoute', () => ({ lookupPeople: jest.fn() }));
-jest.mock('../adminOrdersApi', () => ({ findStrapiUserIdForByeMoney: jest.fn(), findStrapiUserIdsForByeMoney: jest.fn() }));
 
 const product = (extra = {}) => ({ itemType: 'Product', quantity: 1, ...extra });
 
@@ -231,6 +230,10 @@ describe('تب «نیاز به اقدام» با فیلتر سروری (SHIP-TRA
             return { success: true, data: { items: [], totalCount: 0 } };
         });
 
+        getAdminCourseOrderCounts.mockResolvedValue({
+            success: true,
+            data: { action: 2, awaitingShipment: 1, needsCarrierAction: 2, inTransit: 0, all: 2, paid: 2, pending: 0, canceled: 0 },
+        });
         const result = await getByeMoneyAdminOrders('jwt', { tab: 'action' });
         const counts = await getByeMoneyOrderCounts('jwt', {});
 
@@ -251,22 +254,31 @@ describe('تب «نیاز به اقدام» با فیلتر سروری (SHIP-TRA
         expect(counts.action).toBe(2);
     });
 
-    test('جستجوی نام مشترک سفارش‌های همه کاربران منطبق را برمی‌گرداند', async () => {
-        findStrapiUserIdsForByeMoney.mockResolvedValue(['u1', 'u2']);
-        getAdminCourseOrders.mockImplementation(async ({ buyerExternalUserId }) => {
-            if (buyerExternalUserId === 'u1') return { success: true, data: { items: [], totalCount: 0 } };
-            return {
-                success: true,
-                data: {
-                    items: [{ orderId, sourceType: 'Cart', financialStatus: 'Paid', createdAtUtc: '2026-11-10T10:00:00Z', buyerExternalUserId: 'u2' }],
-                    totalCount: 1,
-                },
-            };
+    test('جستجوی یکپارچه نام، موبایل و پیشوند ۲ کاراکتری مستقیم به بای‌مانی ارسال می‌شود', async () => {
+        getAdminCourseOrders.mockResolvedValue({
+            success: true,
+            data: {
+                items: [{ orderId, sourceType: 'Cart', financialStatus: 'Paid', createdAtUtc: '2026-11-10T10:00:00Z', buyerExternalUserId: 'u2' }],
+                totalCount: 1,
+            },
+        });
+        getAdminCourseOrderCounts.mockResolvedValue({
+            success: true,
+            data: { action: 0, awaitingShipment: 0, needsCarrierAction: 0, inTransit: 0, all: 1, paid: 1, pending: 0, canceled: 0 },
         });
 
         const result = await getByeMoneyAdminOrders('jwt', { tab: 'all', q: 'علی' });
+        expect(getAdminCourseOrders).toHaveBeenCalledWith(expect.objectContaining({ search: 'علی', page: 1 }));
         expect(result.orders).toHaveLength(1);
         expect(result.orders[0].buyerExternalUserId).toBe('u2');
         expect(result.total).toBe(1);
+
+        const counts = await getByeMoneyOrderCounts('jwt', { q: '۰۹۱۲' });
+        expect(getAdminCourseOrderCounts).toHaveBeenCalledWith(expect.objectContaining({ search: '۰۹۱۲' }));
+        expect(counts).toEqual({ action: 0, in_transit: 0, all: 1, paid: 1, pending: 0, canceled: 0 });
+
+        expect(isExplicitOrderSearch('#۳F')).toBe(true);
+        expect(isExplicitOrderSearch('#3f')).toBe(true);
+        expect(isExplicitOrderSearch('#3')).toBe(false);
     });
 });

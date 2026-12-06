@@ -12,9 +12,14 @@
  * سقف ACTION_PAGE_SIZE فقط برای حجم پاسخ است؛ بیشتر از آن با truncated اعلام می‌شود.
  */
 
-import { getAdminCourseOrders, getAdminCourseOrderDetails, getPendingPhysicalRestocks, CourseOrderId } from '../byeMoneyApi';
+import {
+    getAdminCourseOrders,
+    getAdminCourseOrderCounts,
+    getAdminCourseOrderDetails,
+    getPendingPhysicalRestocks,
+    CourseOrderId,
+} from '../byeMoneyApi';
 import { lookupPeople } from '../courseOrderSettlementRoute';
-import { findStrapiUserIdForByeMoney, findStrapiUserIdsForByeMoney } from './adminOrdersApi';
 import { mapByeMoneyOrderRow } from './orderTracking';
 import { carrierReturnStatusOf, carrierAlertStatusOf, closedParcelRefundStatusOf, shortOrderNumber } from './orderDisplay';
 
@@ -53,14 +58,17 @@ export function readOrderFilters(source) {
     };
 }
 
-/** تشخیص جستجوی صریح شناسه/کد سفارش (بدون نیاز به جستجوی کاربر در استرپی) */
+/** تشخیص جستجوی صریح شناسه/کد سفارش (با پشتیبانی از ارقام فارسی و پیشوند ۲+ کاراکتری #) */
 export function isExplicitOrderSearch(q) {
-    const s = String(q || '').trim();
+    const s = String(q || '')
+        .trim()
+        .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+        .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
     if (!s) return false;
     if (/^(cart|topup|purchase):/i.test(s)) return true;
-    if (/^#[0-9a-f-]{4,36}$/i.test(s)) return true;
+    if (/^#[0-9a-f-]{2,36}$/i.test(s)) return true;
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return true;
-    if (/^(?=.*[a-f])[0-9a-f]{8}$/i.test(s)) return true;
+    if (/^(?=.*[a-f])(?=.*\d)[0-9a-f]{6,8}$/i.test(s)) return true;
     return false;
 }
 
@@ -88,12 +96,12 @@ async function mapLimit(list, limit, fn) {
     return out;
 }
 
-async function fetchPage(jwt, filter, page, pageSize, buyer, orderSearch) {
+async function fetchPage(jwt, filter, page, pageSize, search, orderSearch) {
     const res = await getAdminCourseOrders({
         jwt,
         page,
         pageSize,
-        buyerExternalUserId: buyer || undefined,
+        search: search || undefined,
         orderSearch: orderSearch || undefined,
         ...filter,
     });
@@ -104,14 +112,14 @@ async function fetchPage(jwt, filter, page, pageSize, buyer, orderSearch) {
 }
 
 /** بازهٔ [localStart, localStart+take) از یک فیلتر؛ با pageSize ثابت حداکثر دو صفحه */
-async function fetchSlice(jwt, filter, localStart, take, pageSize, buyer, orderSearch) {
+async function fetchSlice(jwt, filter, localStart, take, pageSize, search, orderSearch) {
     const firstPage = Math.floor(localStart / pageSize) + 1;
     const lastPage = Math.floor((localStart + take - 1) / pageSize) + 1;
-    const first = await fetchPage(jwt, filter, firstPage, pageSize, buyer, orderSearch);
+    const first = await fetchPage(jwt, filter, firstPage, pageSize, search, orderSearch);
     let items = first.items;
     let error = first.error;
     if (!error && lastPage > firstPage) {
-        const second = await fetchPage(jwt, filter, lastPage, pageSize, buyer, orderSearch);
+        const second = await fetchPage(jwt, filter, lastPage, pageSize, search, orderSearch);
         items = [...items, ...second.items];
         error = second.error;
     }
@@ -120,8 +128,8 @@ async function fetchSlice(jwt, filter, localStart, take, pageSize, buyer, orderS
 }
 
 /** صفحه‌بندی متوالی روی چند فیلتر (ترتیب فیلترها حفظ می‌شود) */
-async function fetchFiltered(jwt, filters, { start, limit, buyer, orderSearch }) {
-    const probes = await Promise.all(filters.map((f) => fetchPage(jwt, f, 1, 1, buyer, orderSearch)));
+async function fetchFiltered(jwt, filters, { start, limit, search, orderSearch }) {
+    const probes = await Promise.all(filters.map((f) => fetchPage(jwt, f, 1, 1, search, orderSearch)));
     const forbidden = probes.some((p) => p.forbidden);
     let warning = probes.some((p) => p.error);
     const totals = probes.map((p) => p.totalCount);
@@ -135,7 +143,7 @@ async function fetchFiltered(jwt, filters, { start, limit, buyer, orderSearch })
         if (remaining > 0 && cursor < base + totals[i]) {
             const localStart = cursor - base;
             const take = Math.min(remaining, totals[i] - localStart);
-            const r = await fetchSlice(jwt, filters[i], localStart, take, limit, buyer, orderSearch);
+            const r = await fetchSlice(jwt, filters[i], localStart, take, limit, search, orderSearch);
             if (r.error) warning = true;
             items.push(...r.items);
             cursor += r.items.length;
@@ -144,12 +152,6 @@ async function fetchFiltered(jwt, filters, { start, limit, buyer, orderSearch })
         base += totals[i];
     }
     return { items, totalCount, warning, forbidden };
-}
-
-async function countFiltered(jwt, filters, buyer, orderSearch) {
-    const probes = await Promise.all(filters.map((f) => fetchPage(jwt, f, 1, 1, buyer, orderSearch)));
-    if (probes.some((p) => p.error)) return null;
-    return probes.reduce((s, p) => s + p.totalCount, 0);
 }
 
 /** آیا سفارش هنوز کالای ارسال‌نشده (و لغونشده) دارد؟ */
@@ -207,9 +209,9 @@ async function getRestockRows(jwt, ids) {
 }
 
 /** سفارش‌های Paid با قلم کالای ارسال‌نشده؛ فیلتر در سرور اعمال می‌شود و شمارنده واقعی است */
-async function getAwaitingShipmentRows(jwt, buyer, orderSearch) {
+async function getAwaitingShipmentRows(jwt, search, orderSearch) {
     const { items, totalCount, error, forbidden } = await fetchPage(
-        jwt, ACTION_CANDIDATE_FILTERS[0], 1, ACTION_PAGE_SIZE, buyer, orderSearch);
+        jwt, ACTION_CANDIDATE_FILTERS[0], 1, ACTION_PAGE_SIZE, search, orderSearch);
     return {
         rows: items.map((row) => ({ ...row, needsShipment: row.needsShipment ?? true })),
         warning: Boolean(error),
@@ -219,9 +221,9 @@ async function getAwaitingShipmentRows(jwt, buyer, orderSearch) {
 }
 
 /** سفارش‌های دارای برگشتی/هشدار پستیِ تعیین‌تکلیف‌نشده یا قلم بسته‌شده بدون تسویه با برگشت نور ثبت‌نشده */
-async function getCarrierActionRows(jwt, buyer, orderSearch) {
+async function getCarrierActionRows(jwt, search, orderSearch) {
     const { items, totalCount, error, forbidden } = await fetchPage(
-        jwt, { needsCarrierAction: true }, 1, ACTION_PAGE_SIZE, buyer, orderSearch);
+        jwt, { needsCarrierAction: true }, 1, ACTION_PAGE_SIZE, search, orderSearch);
     return {
         rows: items.map((row) => ({ ...row, needsCarrierAction: true })),
         warning: Boolean(error),
@@ -270,54 +272,49 @@ function mergeActionRows(...lists) {
     return [...byId.values()].sort((a, b) => new Date(b.createdAtUtc || 0) - new Date(a.createdAtUtc || 0));
 }
 
-async function resolveBuyerIds(jwt, q) {
-    if (!q) return null;
-    if (typeof findStrapiUserIdsForByeMoney === 'function') {
-        return findStrapiUserIdsForByeMoney(jwt, q);
+function filterLocalRestockRows(rows, { search, orderSearch, people }) {
+    if (orderSearch) {
+        return rows.filter((r) => matchesOrderSearch(r.orderId, orderSearch));
     }
-    const id = await findStrapiUserIdForByeMoney(jwt, q);
-    if (id === null) return null;
-    return id === '__USER_NOT_FOUND__' ? [] : [id];
+    if (!search) return rows;
+    if (isExplicitOrderSearch(search)) {
+        return rows.filter((r) => matchesOrderSearch(r.orderId, search));
+    }
+    const norm = (v) =>
+        String(v || '')
+            .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+            .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+            .replace(/ي/g, 'ی')
+            .replace(/ك/g, 'ک')
+            .trim()
+            .toLowerCase();
+    const needle = norm(search);
+    const digits = needle.replace(/[\s-]/g, '');
+    return rows.filter((r) => {
+        const person = people?.get(r.buyerExternalUserId);
+        const name = norm(person?.name || r.buyerDisplayName);
+        const phone = norm(person?.phone).replace(/[\s-]/g, '');
+        return name.includes(needle) || (digits && phone.includes(digits)) || matchesOrderSearch(r.orderId, search);
+    });
 }
 
-async function resolveSearchTarget(jwt, q, explicitOrderSearch) {
-    if (explicitOrderSearch) {
-        return { buyerIds: null, orderSearch: explicitOrderSearch };
-    }
-    const trimmed = String(q || '').trim();
-    if (!trimmed) {
-        return { buyerIds: null, orderSearch: null };
-    }
-    if (isExplicitOrderSearch(trimmed)) {
-        return { buyerIds: null, orderSearch: trimmed };
-    }
-    const buyerIds = await resolveBuyerIds(jwt, trimmed);
-    if (Array.isArray(buyerIds) && buyerIds.length === 0 && /^\d{4,8}$/.test(trimmed)) {
-        return { buyerIds: null, orderSearch: trimmed };
-    }
-    return { buyerIds, orderSearch: null };
-}
-
-function dedupeAndSortByDate(rows) {
-    const seen = new Set();
-    const unique = [];
-    for (const r of rows) {
-        if (!r?.orderId || seen.has(r.orderId)) continue;
-        seen.add(r.orderId);
-        unique.push(r);
-    }
-    return unique.sort((a, b) => new Date(b.createdAtUtc || 0) - new Date(a.createdAtUtc || 0));
-}
-
-async function getActionRows(jwt, buyer, restockIds, orderSearch) {
+async function getActionRows(jwt, restockIds, { search, orderSearch }) {
     const [restock, awaiting, carrierAction] = await Promise.all([
         getRestockRows(jwt, restockIds),
-        getAwaitingShipmentRows(jwt, buyer, orderSearch),
-        getCarrierActionRows(jwt, buyer, orderSearch),
+        getAwaitingShipmentRows(jwt, search, orderSearch),
+        getCarrierActionRows(jwt, search, orderSearch),
     ]);
-    let restockRows = buyer ? restock.rows.filter((r) => r.buyerExternalUserId === buyer) : restock.rows;
-    if (orderSearch) {
-        restockRows = restockRows.filter((r) => matchesOrderSearch(r.orderId, orderSearch));
+    let restockRows = restock.rows;
+    if (search || orderSearch) {
+        let people = new Map();
+        if (search && !orderSearch && !isExplicitOrderSearch(search) && restockRows.length > 0) {
+            try {
+                people = await lookupPeople(jwt, restockRows.map((r) => r.buyerExternalUserId));
+            } catch {
+                // نبود نام استرپی مانع ادامه نیست
+            }
+        }
+        restockRows = filterLocalRestockRows(restockRows, { search, orderSearch, people });
     }
     const rows = mergeActionRows(restockRows, awaiting.rows, carrierAction.rows);
     return {
@@ -326,39 +323,6 @@ async function getActionRows(jwt, buyer, restockIds, orderSearch) {
         truncated: awaiting.truncated || carrierAction.truncated,
         forbidden: awaiting.forbidden || carrierAction.forbidden,
     };
-}
-
-async function getActionRowsForBuyers(jwt, buyerIds, restockIds, orderSearch) {
-    if (!buyerIds || buyerIds.length === 1) {
-        return getActionRows(jwt, buyerIds?.[0] || null, restockIds, orderSearch);
-    }
-    const [restock, awaitingList, carrierList] = await Promise.all([
-        getRestockRows(jwt, restockIds),
-        Promise.all(buyerIds.map((b) => getAwaitingShipmentRows(jwt, b))),
-        Promise.all(buyerIds.map((b) => getCarrierActionRows(jwt, b))),
-    ]);
-    const buyerSet = new Set(buyerIds);
-    const restockRows = restock.rows.filter((r) => buyerSet.has(r.buyerExternalUserId));
-    const rows = mergeActionRows(
-        restockRows,
-        awaitingList.flatMap((a) => a.rows),
-        carrierList.flatMap((c) => c.rows)
-    );
-    return {
-        rows,
-        warning: restock.warning || awaitingList.some((a) => a.warning) || carrierList.some((c) => c.warning),
-        truncated: awaitingList.some((a) => a.truncated) || carrierList.some((c) => c.truncated),
-        forbidden: awaitingList.some((a) => a.forbidden) || carrierList.some((c) => c.forbidden),
-    };
-}
-
-async function countFilteredForBuyers(jwt, filters, buyerIds, orderSearch) {
-    if (!buyerIds || buyerIds.length === 1) {
-        return countFiltered(jwt, filters, buyerIds?.[0] || null, orderSearch);
-    }
-    const counts = await Promise.all(buyerIds.map((b) => countFiltered(jwt, filters, b)));
-    if (counts.some((c) => c === null)) return null;
-    return counts.reduce((sum, c) => sum + c, 0);
 }
 
 async function withPeople(jwt, rows) {
@@ -392,17 +356,18 @@ async function withPeople(jwt, rows) {
  */
 export async function getByeMoneyAdminOrders(jwt, { tab, q, orderSearch: explicitOrderSearch, view, start = 0, limit = 20 } = {}) {
     const empty = { orders: [], total: 0, hasMore: false, warning: false, truncated: false, forbidden: false };
-    const { buyerIds, orderSearch } = await resolveSearchTarget(jwt, q, explicitOrderSearch);
+    const search = !explicitOrderSearch && String(q || '').trim() ? String(q).trim() : undefined;
+    const orderSearch = explicitOrderSearch || undefined;
     const restock = await getRestockOrderIds(jwt);
     const base = { restockIds: restock.ids, restockError: restock.error };
-    if (Array.isArray(buyerIds) && buyerIds.length === 0) return { ...empty, ...base };
 
     if (view === 'restock') {
         const r = await getRestockRows(jwt, restock.ids);
-        const buyerSet = buyerIds ? new Set(buyerIds) : null;
-        let rows = buyerSet ? r.rows.filter((x) => buyerSet.has(x.buyerExternalUserId)) : r.rows;
-        if (orderSearch) {
-            rows = rows.filter((x) => matchesOrderSearch(x.orderId, orderSearch));
+        let rows = r.rows;
+        if (search || orderSearch) {
+            const enriched = await withPeople(jwt, rows);
+            const people = new Map(enriched.map((o) => [o.buyerExternalUserId, { name: o.buyerName, phone: o.buyerPhone }]));
+            rows = filterLocalRestockRows(rows, { search, orderSearch, people });
         }
         const sliced = rows.slice(start, start + limit);
         return {
@@ -416,7 +381,7 @@ export async function getByeMoneyAdminOrders(jwt, { tab, q, orderSearch: explici
     }
 
     if (normalizeTab(tab) === 'action') {
-        const r = await getActionRowsForBuyers(jwt, buyerIds, restock.ids, orderSearch);
+        const r = await getActionRows(jwt, restock.ids, { search, orderSearch });
         const sliced = r.rows.slice(start, start + limit);
         return {
             ...empty,
@@ -431,51 +396,40 @@ export async function getByeMoneyAdminOrders(jwt, { tab, q, orderSearch: explici
     }
 
     const filters = TAB_FILTERS[normalizeTab(tab)];
-    if (!buyerIds || buyerIds.length === 1) {
-        const r = await fetchFiltered(jwt, filters, { start, limit, buyer: buyerIds?.[0] || null, orderSearch });
-        return {
-            ...empty,
-            ...base,
-            orders: await withPeople(jwt, r.items),
-            total: r.totalCount,
-            hasMore: start + r.items.length < r.totalCount && r.items.length > 0,
-            warning: r.warning,
-            forbidden: r.forbidden,
-        };
-    }
-
-    const results = await Promise.all(
-        buyerIds.map((b) => fetchFiltered(jwt, filters, { start: 0, limit: start + limit, buyer: b }))
-    );
-    const merged = dedupeAndSortByDate(results.flatMap((res) => res.items));
-    const sliced = merged.slice(start, start + limit);
-    const totalCount = results.reduce((sum, res) => sum + res.totalCount, 0);
+    const r = await fetchFiltered(jwt, filters, { start, limit, search, orderSearch });
     return {
         ...empty,
         ...base,
-        orders: await withPeople(jwt, sliced),
-        total: totalCount,
-        hasMore: start + sliced.length < totalCount && sliced.length > 0,
-        warning: results.some((res) => res.warning),
-        forbidden: results.some((res) => res.forbidden),
+        orders: await withPeople(jwt, r.items),
+        total: r.totalCount,
+        hasMore: start + r.items.length < r.totalCount && r.items.length > 0,
+        warning: r.warning,
+        forbidden: r.forbidden,
     };
 }
 
-/** شمارندهٔ تب‌ها (با همان جستجوی خریدار یا کد سفارش). action در صورت داشتن فهرست همان تب از طول آن گرفته می‌شود. */
+/** شمارندهٔ تب‌ها از اندپوینت تجمیعی بای‌مانی (GET /api/admin/orders/counts). */
 export async function getByeMoneyOrderCounts(jwt, { q, orderSearch: explicitOrderSearch, actionCount } = {}) {
-    const { buyerIds, orderSearch } = await resolveSearchTarget(jwt, q, explicitOrderSearch);
-    if (Array.isArray(buyerIds) && buyerIds.length === 0) {
-        return { action: 0, in_transit: 0, all: 0, paid: 0, pending: 0, canceled: 0 };
+    const search = !explicitOrderSearch && String(q || '').trim() ? String(q).trim() : undefined;
+    const orderSearch = explicitOrderSearch || undefined;
+    const res = await getAdminCourseOrderCounts({ jwt, search, orderSearch });
+    if (!res.success || !res.data) {
+        return {
+            action: actionCount !== undefined ? actionCount : null,
+            in_transit: null,
+            all: null,
+            paid: null,
+            pending: null,
+            canceled: null,
+        };
     }
-    const [in_transit, all, paid, pending, canceled, action] = await Promise.all([
-        countFilteredForBuyers(jwt, TAB_FILTERS.in_transit, buyerIds, orderSearch),
-        countFilteredForBuyers(jwt, TAB_FILTERS.all, buyerIds, orderSearch),
-        countFilteredForBuyers(jwt, TAB_FILTERS.paid, buyerIds, orderSearch),
-        countFilteredForBuyers(jwt, TAB_FILTERS.pending, buyerIds, orderSearch),
-        countFilteredForBuyers(jwt, TAB_FILTERS.canceled, buyerIds, orderSearch),
-        actionCount !== undefined
-            ? actionCount
-            : getRestockOrderIds(jwt).then((r) => getActionRowsForBuyers(jwt, buyerIds, r.ids, orderSearch)).then((r) => r.rows.length).catch(() => null),
-    ]);
-    return { action, in_transit, all, paid, pending, canceled };
+    const d = res.data;
+    return {
+        action: actionCount !== undefined ? actionCount : (d.action ?? null),
+        in_transit: d.inTransit ?? null,
+        all: d.all ?? null,
+        paid: d.paid ?? null,
+        pending: d.pending ?? null,
+        canceled: d.canceled ?? null,
+    };
 }

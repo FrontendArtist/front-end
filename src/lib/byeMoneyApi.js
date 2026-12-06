@@ -1478,6 +1478,7 @@ export async function getAdminCourseOrders({
   sourceType,
   buyerExternalUserId,
   orderSearch,
+  search,
   fromUtc,
   toUtc,
   awaitingShipment,
@@ -1496,6 +1497,7 @@ export async function getAdminCourseOrders({
   if (sourceType) params.set('sourceType', String(sourceType));
   if (buyerExternalUserId) params.set('buyerExternalUserId', String(buyerExternalUserId));
   if (orderSearch) params.set('orderSearch', String(orderSearch));
+  if (search) params.set('search', String(search));
   if (fromUtc) params.set('fromUtc', String(fromUtc));
   if (toUtc) params.set('toUtc', String(toUtc));
   if (awaitingShipment) params.set('awaitingShipment', 'true');
@@ -1506,6 +1508,38 @@ export async function getAdminCourseOrders({
     jwt,
     signal,
     'خطای دریافت فهرست سفارش‌های ادمین',
+  );
+}
+
+/**
+ * شمارندهٔ تب‌های فهرست سفارش‌های ادمین: GET /api/admin/orders/counts
+ */
+export async function getAdminCourseOrderCounts({
+  jwt,
+  sourceType,
+  buyerExternalUserId,
+  orderSearch,
+  search,
+  fromUtc,
+  toUtc,
+  signal,
+} = {}) {
+  if (!jwt) {
+    return { success: false, unauthorized: true, error: 'توکن نامعتبر است.' };
+  }
+  const params = new URLSearchParams();
+  if (sourceType) params.set('sourceType', String(sourceType));
+  if (buyerExternalUserId) params.set('buyerExternalUserId', String(buyerExternalUserId));
+  if (orderSearch) params.set('orderSearch', String(orderSearch));
+  if (search) params.set('search', String(search));
+  if (fromUtc) params.set('fromUtc', String(fromUtc));
+  if (toUtc) params.set('toUtc', String(toUtc));
+  const qs = params.toString();
+  return fetchAdminCourseOrdersEndpoint(
+    `${BYEMONEY_API_URL}/api/admin/orders/counts${qs ? `?${qs}` : ''}`,
+    jwt,
+    signal,
+    'خطای دریافت شمارندهٔ سفارش‌های ادمین',
   );
 }
 
