@@ -21,6 +21,7 @@ import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
 import AdminBadge from '../Shared/AdminBadge';
 import AdminButton from '../Shared/AdminButton';
+import { AdminTabs } from '../Shared/AdminTabs';
 import AdminLazyLoad from '../Shared/AdminLazyLoad';
 import { useAdminLazyLoad } from '../Shared/useAdminLazyLoad';
 import { fetchAdminCoupons, toggleCouponStatus, deleteCoupon } from '@/lib/client/admin/couponsClient';
@@ -267,82 +268,27 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
 
             {/* ── Toolbar & Quick Filters ────────────────────────────────────── */}
             <AdminToolbar>
-                <div style={{ flex: 1, maxWidth: '400px' }}>
-                    <AdminSearch
-                        value={searchQuery}
-                        onChange={setSearchQuery}
-                        placeholder="جستجو بر اساس کد تخفیف یا عنوان..."
-                    />
-                </div>
+                <AdminTabs
+                    tabs={[
+                        { id: 'all', label: 'همه', count: formatPrice(coupons.length) },
+                        { id: 'active', label: 'فعال و معتبر', count: formatPrice(metrics.active) },
+                        { id: 'percentage', label: 'درصدی (%)' },
+                        { id: 'fixed', label: 'مبلغ ثابت (تومان)' },
+                        { id: 'expired', label: 'منقضی شده' },
+                        { id: 'limit_reached', label: 'ظرفیت پر شده' },
+                    ]}
+                    activeTab={activeTab}
+                    onChange={setActiveTab}
+                    ariaLabel="فیلتر کدهای تخفیف"
+                />
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Link
-                        href="/admin/coupons/new"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '0.65rem 1.25rem',
-                            background: 'linear-gradient(135deg, #ffd166, #f59e0b)',
-                            color: '#0f172a',
-                            fontWeight: 700,
-                            fontSize: '0.875rem',
-                            borderRadius: '8px',
-                            textDecoration: 'none',
-                            boxShadow: '0 4px 12px rgba(245, 158, 11, 0.25)',
-                        }}
-                    >
-                        <Plus size={16} />
-                        کد تخفیف جدید
-                    </Link>
-                </div>
+                <AdminSearch
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onClear={() => setSearchQuery('')}
+                    placeholder="جستجو بر اساس کد تخفیف یا عنوان..."
+                />
             </AdminToolbar>
-
-            {/* ── Filter Tabs ────────────────────────────────────────────────── */}
-            <div className={styles.filterTabs}>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('all')}
-                    className={`${styles.filterTab} ${activeTab === 'all' ? styles.active : ''}`}
-                >
-                    همه ({formatPrice(coupons.length)})
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('active')}
-                    className={`${styles.filterTab} ${activeTab === 'active' ? styles.active : ''}`}
-                >
-                    فعال و معتبر ({formatPrice(metrics.active)})
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('percentage')}
-                    className={`${styles.filterTab} ${activeTab === 'percentage' ? styles.active : ''}`}
-                >
-                    درصدی (%)
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('fixed')}
-                    className={`${styles.filterTab} ${activeTab === 'fixed' ? styles.active : ''}`}
-                >
-                    مبلغ ثابت (تومان)
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('expired')}
-                    className={`${styles.filterTab} ${activeTab === 'expired' ? styles.active : ''}`}
-                >
-                    منقضی شده
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setActiveTab('limit_reached')}
-                    className={`${styles.filterTab} ${activeTab === 'limit_reached' ? styles.active : ''}`}
-                >
-                    ظرفیت پر شده
-                </button>
-            </div>
 
             {/* ── Table Container ────────────────────────────────────────────── */}
             <AdminTableContainer>
@@ -377,7 +323,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         {/* عنوان */}
                                         <td>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                                <span style={{ fontWeight: 600, color: '#fff', fontSize: '0.85rem' }}>
+                                                <span style={{ fontWeight: 'var(--font-weight-bold)', color: 'var(--color-card-text)', fontSize: 'var(--font-sm)' }}>
                                                     {coupon.title || 'بدون عنوان'}
                                                 </span>
                                                 {coupon.minOrderAmount && (
@@ -432,7 +378,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                                             </span>
                                                         )}
                                                         {!coupon.appliesToAllProducts && !coupon.appliesToAllCourses && coupon.products?.length === 0 && coupon.courses?.length === 0 && (
-                                                            <span className={styles.targetTag} style={{ color: '#f87171' }}>نامشخص</span>
+                                                            <span className={styles.targetTag} style={{ color: 'var(--color-error)' }}>نامشخص</span>
                                                         )}
                                                     </>
                                                 )}
@@ -459,11 +405,11 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         {/* تاریخ انقضا */}
                                         <td>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                                <span style={{ fontSize: '0.8rem', color: expired ? '#f87171' : 'rgba(255,255,255,0.8)' }}>
+                                                <span style={{ fontSize: 'var(--font-xs)', color: expired ? 'var(--color-error)' : 'var(--color-card-text)' }}>
                                                     {formatDate(coupon.expiresAt)}
                                                 </span>
                                                 {expired && (
-                                                    <span style={{ fontSize: '0.7rem', color: '#ef4444', fontWeight: 600 }}>
+                                                    <span style={{ fontSize: 'var(--font-xs)', color: 'var(--color-error)', fontWeight: 'var(--font-weight-bold)' }}>
                                                         (منقضی شده)
                                                     </span>
                                                 )}
@@ -547,9 +493,9 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                             boxShadow: '0 20px 40px rgba(0,0,0,0.5)',
                         }}
                     >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ef4444', marginBottom: '1rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--color-error)', marginBottom: '1rem' }}>
                             <AlertCircle size={24} />
-                            <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#fff' }}>حذف کد تخفیف</h3>
+                            <h3 style={{ margin: 0, fontSize: 'var(--font-lg)', color: 'var(--color-card-text)' }}>حذف کد تخفیف</h3>
                         </div>
                         <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.875rem', lineHeight: '1.6', marginBottom: '1.5rem' }}>
                             آیا از حذف کد تخفیف <strong>"{deleteTarget.code}"</strong> مطمئن هستید؟ این عملیات غیرقابل بازگشت است.

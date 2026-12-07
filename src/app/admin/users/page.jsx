@@ -1,7 +1,11 @@
 import { getServerSession } from 'next-auth/next';
+import { Users } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getUsers } from '@/lib/admin/adminUsersApi';
 import UsersTable from '@/components/admin/Users/UsersTable';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import { AdminErrorState } from '@/components/admin/Shared/AdminStates';
 
 export const metadata = {
     title: 'مدیریت کاربران',
@@ -16,18 +20,17 @@ export default async function AdminUsersPage() {
     const { users, meta, error } = await getUsers(jwt, { pageSize: 50 });
 
     return (
-        <div style={{ padding: '2rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>مدیریت کاربران</h1>
-            </div>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={Users}
+                title="مدیریت کاربران"
+            />
 
             {error ? (
-                <div style={{ padding: '2rem', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '8px' }}>
-                    خطا در دریافت لیست کاربران. لطفاً دوباره تلاش کنید.
-                </div>
+                <AdminErrorState message="خطا در دریافت لیست کاربران. لطفاً دوباره تلاش کنید." />
             ) : (
                 <UsersTable initialUsers={users} initialMeta={meta} />
             )}
-        </div>
+        </AdminPage>
     );
 }

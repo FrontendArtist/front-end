@@ -1,3 +1,5 @@
+@use '@/styles/base/mixins' as *;
+
 .container {
     display: flex;
     flex-direction: column;
@@ -6,9 +8,9 @@
     min-height: 50vh;
     padding: 3rem 1.5rem;
     text-align: center;
-    background: var(--color-card-bg, #1e293b);
-    border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
-    border-radius: var(--border-radius, 12px);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius-lg);
     margin: 2rem auto;
     max-width: 600px;
 }
@@ -19,23 +21,23 @@
     justify-content: center;
     width: 72px;
     height: 72px;
-    border-radius: 50%;
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
+    border-radius: var(--admin-radius-pill);
+    background: fade(var(--color-error), 15%);
+    color: var(--color-error);
     margin-bottom: 1.5rem;
 }
 
 .title {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--color-card-text, #ffffff);
+    font-size: var(--font-xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-card-text);
     margin-bottom: 0.75rem;
 }
 
 .description {
-    font-size: 0.95rem;
-    color: var(--color-card-text-muted, #94a3b8);
-    line-height: 1.6;
+    font-size: var(--font-sm);
+    color: var(--admin-muted);
+    line-height: var(--line-height-md);
     max-width: 440px;
     margin-bottom: 2rem;
 }
@@ -49,17 +51,17 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    background: var(--color-primary, #6366f1);
-    color: #ffffff;
+    background: var(--admin-accent);
+    color: var(--color-bg-primary);
     padding: 0.65rem 1.25rem;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    border-radius: var(--admin-radius-sm);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-bold);
     text-decoration: none;
-    transition: background 0.2s ease, transform 0.1s ease;
+    transition: background-color 0.2s ease, transform 0.1s ease;
 
     &:hover {
-        background: var(--color-primary-hover, #4f46e5);
+        background: var(--color-text-primary);
         transform: translateY(-1px);
     }
 }

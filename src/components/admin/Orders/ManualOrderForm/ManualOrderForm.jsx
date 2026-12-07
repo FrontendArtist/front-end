@@ -9,6 +9,9 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+    ShoppingCart,
+    XCircle,
+    Lightbulb,
     UserPlus,
     Users,
     Search,
@@ -30,6 +33,7 @@ import { getAdminBatchBalances } from '@/lib/admin/adminByeMoneyClient';
 import AdminAssistedTopUpModal from '@/components/admin/Users/AdminAssistedTopUpModal/AdminAssistedTopUpModal';
 import Can from '@/components/admin/Permissions/Can';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
+import AdminPageHeader from '../../Shared/AdminPageHeader';
 import styles from './ManualOrderForm.module.scss';
 
 // ── Toast Hook ─────────────────────────────────────────────────────────────
@@ -345,28 +349,20 @@ export default function ManualOrderForm({ initialCourses = [] }) {
             {/* ── Toast Messages ────────────────────────────────────── */}
             <div className={styles.toastContainer}>
                 {toasts.map(t => (
-                    <div key={t.id} className={`${styles.toast} ${styles[`toast--${t.type}`]}`}>
-                        {t.type === 'success' ? '✅' : '❌'} {t.message}
+                    <div key={t.id} className={`${styles.toast} ${styles[`toast--${t.type}`]}`} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        {t.type === 'success' ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
+                        <span>{t.message}</span>
                     </div>
                 ))}
             </div>
 
-            {/* ── سرصفحه ───────────────────────────────────────────── */}
-            <header className={styles.header}>
-                <div className={styles.header__titleWrap}>
-                    <h1 className={styles.header__title}>
-                        <BookOpen size={28} />
-                        ثبت دستی سفارش و فعال‌سازی دوره
-                    </h1>
-                    <p className={styles.header__subtitle}>
-                        انتخاب کاربر خریدار، تخصیص دوره‌های آموزشی و پرداخت مستقیم با موجودی کیف نور
-                    </p>
-                </div>
-                <Link href="/admin/orders" className={styles.header__backBtn}>
-                    <ArrowRight size={18} />
-                    بازگشت به سفارش‌ها
-                </Link>
-            </header>
+            <AdminPageHeader
+                icon={ShoppingCart}
+                title="ثبت دستی سفارش و فعال‌سازی دوره"
+                subtitle="انتخاب کاربر خریدار، تخصیص دوره‌های آموزشی و پرداخت مستقیم با موجودی کیف نور"
+                backHref="/admin/orders"
+                backLabel="بازگشت به سفارش‌ها"
+            />
 
             <form onSubmit={handleSubmit} className={styles.layoutGrid}>
                 {/* ── ستون اصلی ─────────────────────────────────────── */}
@@ -566,8 +562,9 @@ export default function ManualOrderForm({ initialCourses = [] }) {
                                             {/* نمایش سرفصل‌های مجزا */}
                                             {hasChapters && isOpen && (
                                                 <div className={styles.courseItem__chaptersList}>
-                                                    <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '0 0 4px 0' }}>
-                                                        💡 می‌توانید به جای کل دوره، فقط سرفصل‌های مشخص را فعال کنید:
+                                                    <p style={{ fontSize: 'var(--font-xs)', color: 'var(--admin-muted)', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                        <Lightbulb size={14} aria-hidden="true" />
+                                                        <span>می‌توانید به جای کل دوره، فقط سرفصل‌های مشخص را فعال کنید:</span>
                                                     </p>
                                                     {course.chapters.map((chapter) => {
                                                         const isChapterSelected = !!selectedItems[`chapter-${chapter.id}`];

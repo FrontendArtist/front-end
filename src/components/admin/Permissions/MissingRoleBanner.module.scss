@@ -1,15 +1,17 @@
+@use '@/styles/base/mixins' as *;
+
 .banner {
     margin-bottom: 24px;
     padding: 14px 18px;
-    border: 1px solid #e0a800;
-    border-radius: 8px;
-    background-color: #fff6d6;
-    color: #5c4300;
+    border: 1px solid fade(var(--color-warning-amber), 40%);
+    border-radius: var(--admin-radius);
+    background-color: fade(var(--color-warning-amber), 12%);
+    color: var(--color-card-text);
     line-height: 1.9;
 
     code {
         padding: 0 4px;
-        background: rgba(0, 0, 0, 0.06);
+        background: var(--admin-surface);
         border-radius: 4px;
     }
 }

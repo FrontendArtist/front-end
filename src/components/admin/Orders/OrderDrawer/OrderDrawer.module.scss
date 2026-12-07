@@ -97,7 +97,7 @@ $muted: fade(var(--color-card-text), 65%);
     align-items: center;
     gap: 7px;
     font-size: var(--font-xs);
-    font-weight: var(--font-weight-normal);
+    font-weight: var(--font-weight-regular);
     color: var(--color-card-text);
     white-space: nowrap;
 
@@ -489,7 +489,7 @@ $muted: fade(var(--color-card-text), 65%);
         align-items: center;
         gap: 4px;
         font-size: var(--font-xs);
-        font-weight: var(--font-weight-normal);
+        font-weight: var(--font-weight-regular);
         color: $muted;
     }
 

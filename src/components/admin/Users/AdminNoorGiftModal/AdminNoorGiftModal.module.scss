@@ -3,7 +3,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--color-overlay-blured);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -22,7 +22,7 @@
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 20px 45px fade(var(--color-black), 60%);
   overflow: hidden;
   animation: modalFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -59,8 +59,8 @@
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    background: rgba(245, 158, 11, 0.15);
-    color: #f59e0b;
+    background: fade(var(--color-warning-amber), 15%);
+    color: var(--color-warning-amber);
   }
 
   &__title {
@@ -113,7 +113,7 @@
   }
 
   &__count {
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
   }
 
@@ -138,9 +138,9 @@
     color: var(--color-card-text);
 
     &--invalid {
-      background: rgba(239, 68, 68, 0.15);
-      border-color: rgba(239, 68, 68, 0.4);
-      color: #f87171;
+      background: fade(var(--color-error), 15%);
+      border-color: fade(var(--color-error), 40%);
+      color: var(--color-error);
     }
   }
 
@@ -167,7 +167,7 @@
 
   &__label {
     font-size: var(--font-sm);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
   }
 
@@ -185,7 +185,7 @@
 
     &:focus {
       outline: none;
-      border-color: #f59e0b;
+      border-color: var(--color-warning-amber);
     }
   }
 
@@ -209,34 +209,34 @@
   font-size: var(--font-sm);
 
   &--error {
-    background: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-    color: #f87171;
+    background: fade(var(--color-error), 12%);
+    border: 1px solid fade(var(--color-error), 30%);
+    color: var(--color-error);
   }
 
   &--warning {
-    background: rgba(245, 158, 11, 0.12);
-    border: 1px solid rgba(245, 158, 11, 0.3);
-    color: #fbbf24;
+    background: fade(var(--color-warning-amber), 12%);
+    border: 1px solid fade(var(--color-warning-amber), 30%);
+    color: var(--color-warning);
   }
 
   &--success {
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-    color: #34d399;
+    background: fade(var(--color-success), 12%);
+    border: 1px solid fade(var(--color-success), 30%);
+    color: var(--color-success);
   }
 }
 
 .invalidNotice {
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: fade(var(--color-error), 8%);
+  border: 1px solid fade(var(--color-error), 25%);
   border-radius: 8px;
   padding: 0.75rem 1rem;
 
   &__title {
     font-size: var(--font-sm);
-    font-weight: bold;
-    color: #f87171;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-error);
     margin-bottom: 0.5rem;
   }
 
@@ -244,14 +244,14 @@
     margin: 0;
     padding-right: 1.25rem;
     font-size: var(--font-xs);
-    color: #fca5a5;
+    color: var(--color-error);
   }
 
   &__cleanBtn {
     margin-top: 0.75rem;
-    background: rgba(239, 68, 68, 0.2);
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    color: #fee2e2;
+    background: fade(var(--color-error), 20%);
+    border: 1px solid fade(var(--color-error), 40%);
+    color: var(--color-card-text);
     padding: 0.4rem 0.75rem;
     border-radius: 6px;
     font-size: var(--font-xs);
@@ -260,7 +260,7 @@
     transition: background 0.2s;
 
     &:hover {
-      background: rgba(239, 68, 68, 0.3);
+      background: fade(var(--color-error), 30%);
     }
   }
 }
@@ -284,7 +284,7 @@
 
   &__value {
     color: var(--color-card-text);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
 
   &__highlightTotal {
@@ -294,8 +294,8 @@
     padding-top: 0.75rem;
     border-top: 1px solid fade(var(--color-primary), 15%);
     font-size: var(--font-base);
-    font-weight: bold;
-    color: #f59e0b;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-warning-amber);
   }
 }
 
@@ -338,13 +338,13 @@
 }
 
 .btnPrimary {
-  background: #f59e0b;
-  color: #111827;
+  background: var(--color-title-hover);
+  color: var(--color-bg-primary);
   border: none;
   border-radius: 8px;
   padding: 0.65rem 1.25rem;
   font-size: var(--font-sm);
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
   font-family: inherit;
   cursor: pointer;
   display: inline-flex;
@@ -386,14 +386,14 @@
 
 .amountWords {
   font-size: var(--font-xs);
-  color: #f59e0b;
-  font-weight: 500;
+  color: var(--color-warning-amber);
+  font-weight: var(--font-weight-medium);
   margin-top: 0.25rem;
 }
 
 .liveSummaryCard {
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px dashed rgba(245, 158, 11, 0.35);
+  background: fade(var(--color-warning-amber), 8%);
+  border: 1px dashed fade(var(--color-warning-amber), 35%);
   border-radius: 10px;
   padding: 0.85rem 1rem;
   display: flex;
@@ -409,8 +409,8 @@
   }
 
   &__total {
-    font-weight: bold;
-    color: #f59e0b;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-warning-amber);
     font-size: var(--font-base);
   }
 }
@@ -441,7 +441,7 @@
   &__code {
     font-family: monospace;
     direction: ltr;
-    color: #f59e0b;
+    color: var(--color-warning-amber);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -468,12 +468,12 @@
 }
 
 .userCellName {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--color-card-text);
 }
 
 .userCellSub {
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--color-text-secondary);
   opacity: 0.75;
 }

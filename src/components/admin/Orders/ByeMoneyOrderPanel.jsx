@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Ban, BookOpen, MapPin, Package, ReceiptText, ShoppingCart } from 'lucide-react';
 import { fetchOrderTracking } from '@/lib/client/admin/ordersClient';
 import { canShowReceipt, isPhysicalFullyCancelled } from '@/lib/admin/orderTracking';
 import { getPhysicalDeliveryLabel } from '@/lib/physicalDelivery';
@@ -219,8 +220,13 @@ export function OrderWarnings({ warnings }) {
     if (!warnings?.length) return null;
     return (
         <div className={styles.byemoneyWarningAlert} role="status">
-            <ul style={{ margin: 0, paddingInlineStart: '1rem' }}>
-                {warnings.map((w) => (<li key={w}>⚠️ {w}</li>))}
+            <ul style={{ margin: 0, paddingInlineStart: '1rem', listStyle: 'none' }}>
+                {warnings.map((w) => (
+                    <li key={w} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <AlertTriangle size={14} aria-hidden="true" />
+                        <span>{w}</span>
+                    </li>
+                ))}
             </ul>
         </div>
     );
@@ -344,7 +350,9 @@ export function OrderItemsList({
                         data-cancelled={fullyCancelled ? 'full' : partlyCancelled ? 'partial' : undefined}
                     >
                         <div className={styles.item_card__main}>
-                            <span className={styles.item_card__icon}>{isProduct ? '📦' : '📚'}</span>
+                            <span className={styles.item_card__icon}>
+                                {isProduct ? <Package size={18} aria-hidden="true" /> : <BookOpen size={18} aria-hidden="true" />}
+                            </span>
                             <div className={styles.item_card__info}>
                                 <span className={styles.item_card__title}>{item.title || (isProduct ? 'کالا' : 'دوره آموزشی')}</span>
                                 <span className={styles.item_card__type}>{isProduct ? 'کالای فیزیکی' : 'دوره آموزشی'}</span>
@@ -364,12 +372,12 @@ export function OrderItemsList({
                             <div className={styles.item_card__details}>
                                 {fullyCancelled && (
                                     <span className={`${styles.item_card__badge} ${styles['item_card__badge--danger']}`} data-testid="item-cancelled-badge">
-                                        ⛔ این کالا لغو شده است{totalQty > 1 ? ` (${fa(cancelledQty)} از ${fa(totalQty)} عدد)` : ''}
+                                        <Ban size={13} aria-hidden="true" /> این کالا لغو شده است{totalQty > 1 ? ` (${fa(cancelledQty)} از ${fa(totalQty)} عدد)` : ''}
                                     </span>
                                 )}
                                 {partlyCancelled && (
                                     <span className={`${styles.item_card__badge} ${styles['item_card__badge--warning']}`} data-testid="item-cancelled-badge">
-                                        ⚠️ {fa(cancelledQty)} از {fa(totalQty)} عدد لغو شده — {fa(remainingQty)} عدد باقی‌مانده
+                                        <AlertTriangle size={13} aria-hidden="true" /> {fa(cancelledQty)} از {fa(totalQty)} عدد لغو شده — {fa(remainingQty)} عدد باقی‌مانده
                                     </span>
                                 )}
                                 {(fullyCancelled || partlyCancelled) && refundedTotal > 0 && (
@@ -533,7 +541,10 @@ export default function ByeMoneyOrderPanel({ order, onSummary, onPhysicalCancell
     if (state.error || !state.data) {
         return (
             <div className={`${styles.expanded_section}`} role="alert">
-                <p className={styles.expanded_empty}>⚠️ {state.error || 'جزئیات سفارش در دسترس نیست.'}</p>
+                <p className={styles.expanded_empty} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>{state.error || 'جزئیات سفارش در دسترس نیست.'}</span>
+                </p>
                 <AdminButton variant="default" onClick={reload}>
                     تلاش مجدد
                 </AdminButton>
@@ -555,7 +566,9 @@ export default function ByeMoneyOrderPanel({ order, onSummary, onPhysicalCancell
             )}
 
             <div className={`${styles.expanded_section} ${styles.expanded_section_online}`}>
-                <h4 className={styles.expanded_section__title}>🧾 خلاصهٔ سفارش</h4>
+                <h4 className={styles.expanded_section__title} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ReceiptText size={16} aria-hidden="true" /> خلاصهٔ سفارش
+                </h4>
                 <div className={styles.onlinePayDetails}>
                     <div className={styles.expanded_field}>
                         <span className={styles.expanded_field__label}>شناسهٔ سفارش</span>
@@ -632,7 +645,9 @@ export default function ByeMoneyOrderPanel({ order, onSummary, onPhysicalCancell
             </div>
 
             <div className={styles.expanded_section}>
-                <h4 className={styles.expanded_section__title}>🛒 اقلام سفارش</h4>
+                <h4 className={styles.expanded_section__title} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ShoppingCart size={16} aria-hidden="true" /> اقلام سفارش
+                </h4>
                 <OrderItemsList
                     detail={detail}
                     isPaid={isPaid}
@@ -645,7 +660,9 @@ export default function ByeMoneyOrderPanel({ order, onSummary, onPhysicalCancell
 
             {shippingAddress && (
                 <div className={styles.expanded_section} data-testid="shipping-address">
-                    <h4 className={styles.expanded_section__title}>📍 آدرس تحویل</h4>
+                    <h4 className={styles.expanded_section__title} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <MapPin size={16} aria-hidden="true" /> آدرس تحویل
+                    </h4>
                     <p>{shippingAddress.recipientName} — {shippingAddress.recipientPhone}</p>
                     <p>
                         {[shippingAddress.province, shippingAddress.city, shippingAddress.fullAddress].filter(Boolean).join('، ')}

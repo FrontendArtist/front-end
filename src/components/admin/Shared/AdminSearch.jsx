@@ -2,7 +2,14 @@ import React from 'react';
 import { Search, X } from 'lucide-react';
 import styles from './AdminShared.module.scss';
 
-export default function AdminSearch({ value, onChange, onClear, placeholder = 'جستجو...', className = '', onSubmit }) {
+export default function AdminSearch({
+    value,
+    onChange,
+    onClear,
+    placeholder = 'جستجو...',
+    className = '',
+    onSubmit,
+}) {
     const handleSubmit = (e) => {
         e.preventDefault();
         if (onSubmit) onSubmit(value);
@@ -17,7 +24,10 @@ export default function AdminSearch({ value, onChange, onClear, placeholder = '�
     };
 
     return (
-        <form className={`${styles.searchWrapper} ${className}`} onSubmit={handleSubmit}>
+        <form className={`${styles.searchWrapper} ${className}`.trim()} onSubmit={handleSubmit}>
+            <button type="submit" className={styles.searchButton} aria-label="جستجو">
+                <Search size={18} aria-hidden="true" />
+            </button>
             <input
                 type="text"
                 className={styles.searchBar}
@@ -25,19 +35,15 @@ export default function AdminSearch({ value, onChange, onClear, placeholder = '�
                 value={value}
                 onChange={onChange}
             />
-            {value ? (
+            {value && (
                 <button
                     type="button"
-                    className={styles.searchButton}
+                    className={styles.searchClear}
                     onClick={handleClear}
                     aria-label="پاک‌کردن جستجو"
                     title="پاک‌کردن جستجو"
                 >
-                    <X size={18} />
-                </button>
-            ) : (
-                <button type="submit" className={styles.searchButton} aria-label="جستجو">
-                    <Search size={18} />
+                    <X size={16} aria-hidden="true" />
                 </button>
             )}
         </form>

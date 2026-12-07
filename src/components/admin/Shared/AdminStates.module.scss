@@ -1,0 +1,132 @@
+@use '@/styles/base/mixins' as *;
+
+.errorBox {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--admin-gap);
+    padding: 16px var(--admin-card-pad);
+    background: fade(var(--color-error), 12%);
+    border: 1px solid fade(var(--color-error), 30%);
+    border-radius: var(--admin-radius-lg);
+    color: var(--color-error);
+}
+
+.errorContent {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--admin-gap);
+    min-width: 0;
+    flex: 1;
+}
+
+.errorIcon {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.errorText {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.errorTitle {
+    margin: 0;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-error);
+}
+
+.errorMessage {
+    margin: 0;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-regular);
+    color: var(--color-card-text);
+    line-height: var(--line-height-sm);
+}
+
+.emptyBox {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    padding: 48px 24px;
+    background: var(--admin-surface);
+    border: 1px dashed var(--admin-line);
+    border-radius: var(--admin-radius-lg);
+}
+
+.emptyIcon {
+    color: var(--admin-muted);
+    margin-bottom: 4px;
+}
+
+.emptyTitle {
+    margin: 0;
+    font-size: var(--font-md);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-card-text);
+}
+
+.emptyDescription {
+    margin: 0;
+    max-width: 400px;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-regular);
+    color: var(--admin-muted);
+    line-height: var(--line-height-md);
+}
+
+.emptyAction {
+    margin-top: 8px;
+}
+
+.skeletonList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+
+    &--cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: var(--admin-gap);
+    }
+}
+
+.skeletonItem {
+    height: 52px;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line);
+    background: linear-gradient(
+        90deg,
+        var(--admin-surface) 25%,
+        var(--admin-surface-hover) 50%,
+        var(--admin-surface) 75%
+    );
+    background-size: 200% 100%;
+    animation: adminShimmer 1.4s ease-in-out infinite;
+
+    &--card {
+        height: 112px;
+        border-radius: var(--admin-radius-lg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+        background: var(--admin-surface);
+    }
+}
+
+@keyframes adminShimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}

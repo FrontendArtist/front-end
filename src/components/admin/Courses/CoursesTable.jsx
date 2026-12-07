@@ -14,6 +14,7 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, XCircle, Info, BookOpen, Film, Pencil, Trash2 } from 'lucide-react';
 import styles from './Courses.module.scss';
 import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
@@ -36,7 +37,11 @@ function useToast() {
     }, []);
     return { toasts, addToast };
 }
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
+const TOAST_ICONS = {
+    success: <CheckCircle2 size={16} aria-hidden="true" />,
+    error: <XCircle size={16} aria-hidden="true" />,
+    info: <Info size={16} aria-hidden="true" />,
+};
 
 // ──────────────────────────────────────────────────────────────────────────────
 export default function CoursesTable({ initialCourses = [], initialMeta = null }) {
@@ -137,19 +142,19 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
         <>
             <AdminTableContainer>
                 <AdminToolbar>
+                    <span className={styles.toolbar__count}>
+                        نمایش {new Intl.NumberFormat('fa-IR').format(filtered.length)} از {new Intl.NumberFormat('fa-IR').format(totalCourses || filtered.length)} دوره
+                    </span>
                     <AdminSearch
                         placeholder="جستجو (عنوان، اسلاگ)..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                    <span className={styles.toolbar__count}>
-                        نمایش {new Intl.NumberFormat('fa-IR').format(filtered.length)} از {new Intl.NumberFormat('fa-IR').format(totalCourses || filtered.length)} دوره
-                    </span>
                 </AdminToolbar>
 
                 {filtered.length === 0 ? (
                     <div className={styles.emptyState}>
-                        <span className={styles.emptyIcon}>🎓</span>
+                        <BookOpen size={32} className={styles.emptyIcon} aria-hidden="true" />
                         <p>دوره‌ای یافت نشد.</p>
                     </div>
                 ) : (
@@ -171,7 +176,9 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                                 className={styles.thumbnail}
                                             />
                                         ) : (
-                                            <div className={styles.thumbnailPlaceholder}>🎬</div>
+                                            <div className={styles.thumbnailPlaceholder}>
+                                                <Film size={20} aria-hidden="true" />
+                                            </div>
                                         )}
                                     </td>
 
@@ -194,10 +201,10 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                                         {new Intl.NumberFormat('fa-IR').format(course.price)}
                                                     </del>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                        <strong style={{ color: '#ffd166' }}>
+                                                        <strong style={{ color: 'var(--admin-accent)' }}>
                                                             {new Intl.NumberFormat('fa-IR').format(Math.round(course.price * (1 - course.discountPercent / 100)))}
                                                         </strong>
-                                                        <span style={{ fontSize: '0.7rem', background: '#ef4444', color: '#fff', padding: '1px 4px', borderRadius: '4px' }}>
+                                                        <span style={{ fontSize: 'var(--font-xs)', background: 'var(--color-error)', color: 'var(--color-white)', padding: '1px 4px', borderRadius: '4px' }}>
                                                             ٪{course.discountPercent}
                                                         </span>
                                                     </div>
@@ -251,16 +258,18 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                             <AdminButton
                                                 href={`/admin/courses/${course.documentId}`}
                                                 variant="edit"
+                                                icon={Pencil}
                                                 title="ویرایش دوره"
                                             >
-                                                ✏️ ویرایش
+                                                ویرایش
                                             </AdminButton>
                                             <AdminButton
                                                 variant="delete"
+                                                icon={Trash2}
                                                 onClick={() => setDeleteTarget(course)}
                                                 title="حذف دوره"
                                             >
-                                                🗑 حذف
+                                                حذف
                                             </AdminButton>
                                         </div>
                                     </td>

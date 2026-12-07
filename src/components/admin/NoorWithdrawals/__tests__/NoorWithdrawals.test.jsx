@@ -283,13 +283,13 @@ describe('NoorWithdrawalsList', () => {
             body: { success: true, data: [url.includes('Reversed') ? row({ status: 'Reversed', reversalReason: 'علت' }) : row({ status: 'Paid', hasReceipt: true, paymentReference: 'R1' })] },
         });
         render(withPerms(<NoorWithdrawalsList />));
-        fireEvent.change(screen.getByLabelText('وضعیت'), { target: { value: 'Paid' } });
+        fireEvent.click(screen.getByRole('tab', { name: 'پرداخت‌شده' }));
         fireEvent.click(await screen.findByRole('button', { name: 'مشاهدهٔ فیش' }));
         expect(screen.getByAltText('فیش واریز')).toHaveAttribute('src', '/api/admin/noor-withdrawals/w1/receipt');
         fireEvent.click(screen.getAllByRole('button', { name: 'بستن' })[0]);
         expect(screen.queryByAltText('فیش واریز')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /پرداخت (شد|نشد)/ })).not.toBeInTheDocument();
-        fireEvent.change(screen.getByLabelText('وضعیت'), { target: { value: 'Reversed' } });
+        fireEvent.click(screen.getByRole('tab', { name: 'برگشت‌خورده' }));
         await screen.findByText('علت: علت');
         expect(screen.queryByRole('button', { name: 'مشاهدهٔ فیش' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /پرداخت (شد|نشد)/ })).not.toBeInTheDocument();

@@ -2,7 +2,7 @@ import React from 'react';
 import styles from './AdminShared.module.scss';
 import { ROLE_MAP, STATUS_MAP } from '@/utils/enumMappers';
 
-export default function AdminBadge({ status, text, label, children, variant = 'default' }) {
+export default function AdminBadge({ status, text, label, children, variant = 'default', className = '' }) {
     const rawValue = text || label || children || status;
     const rawKey = typeof rawValue === 'string' ? rawValue.trim() : rawValue ? String(rawValue).trim() : '';
 
@@ -61,7 +61,7 @@ export default function AdminBadge({ status, text, label, children, variant = 'd
     else badgeClass = styles[`badge--${finalVariant}`] || styles['badge--info'];
 
     return (
-        <span className={`${styles.badge} ${badgeClass}`}>
+        <span className={`${styles.badge} ${badgeClass} ${className}`.trim()}>
             {displayText}
         </span>
     );

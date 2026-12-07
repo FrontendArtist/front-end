@@ -1,4 +1,4 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 
 .section {
     margin-top: 40px;
@@ -14,7 +14,7 @@
     flex-wrap: wrap;
     gap: 16px;
     padding-bottom: 8px;
-    border-bottom: 1px solid rgba(246, 217, 130, 0.12);
+    border-bottom: 1px solid var(--admin-line);
 
     &__title_group {
         display: flex;
@@ -24,9 +24,9 @@
     }
 
     &__title {
-        font-size: var(--font-xl);
+        font-size: var(--font-lg);
         font-weight: var(--font-weight-bold);
-        color: var(--color-card-text);
+        color: var(--color-text-primary);
         margin: 0;
         display: flex;
         align-items: center;
@@ -38,10 +38,10 @@
         align-items: center;
         gap: 8px;
         padding: 6px 14px;
-        border-radius: 20px;
-        background: rgba(34, 197, 94, 0.12);
-        border: 1px solid rgba(34, 197, 94, 0.35);
-        color: #4ade80;
+        border-radius: var(--admin-radius-pill);
+        background: fade(var(--color-success), 12%);
+        border: 1px solid fade(var(--color-success), 35%);
+        color: var(--color-success);
         font-size: var(--font-xs);
         font-weight: var(--font-weight-bold);
         letter-spacing: -0.2px;
@@ -50,9 +50,9 @@
     &__pulse_dot {
         width: 10px;
         height: 10px;
-        border-radius: 50%;
-        background-color: #22c55e;
-        box-shadow: 0 0 10px #22c55e;
+        border-radius: var(--admin-radius-pill);
+        background-color: var(--color-success);
+        box-shadow: 0 0 10px var(--color-success);
         position: relative;
 
         &::after {
@@ -62,8 +62,8 @@
             left: -3px;
             right: -3px;
             bottom: -3px;
-            border-radius: 50%;
-            border: 2px solid #22c55e;
+            border-radius: var(--admin-radius-pill);
+            border: 2px solid var(--color-success);
             animation: ripple 1.8s infinite ease-out;
         }
     }
@@ -76,7 +76,7 @@
 
     &__auto_info {
         font-size: var(--font-xs);
-        color: rgba(255, 250, 234, 0.5);
+        color: var(--admin-muted);
     }
 
     &__refresh_btn {
@@ -84,9 +84,9 @@
         align-items: center;
         gap: 8px;
         padding: 8px 16px;
-        border-radius: 12px;
-        background: rgba(246, 217, 130, 0.08);
-        border: 1px solid rgba(246, 217, 130, 0.25);
+        border-radius: var(--admin-radius);
+        background: var(--admin-accent-soft);
+        border: 1px solid var(--admin-line-strong);
         color: var(--color-text-primary);
         font-size: var(--font-sm);
         font-weight: var(--font-weight-medium);
@@ -94,7 +94,7 @@
         transition: all 0.25s ease;
 
         &:hover:not(:disabled) {
-            background: rgba(246, 217, 130, 0.18);
+            background: fade(var(--color-gold), 18%);
             border-color: var(--color-text-primary);
             transform: translateY(-1px);
         }
@@ -116,11 +116,11 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 20px;
 
-    @media (max-width: 1024px) {
+    @include respond(lg) {
         grid-template-columns: repeat(2, 1fr);
     }
 
-    @media (max-width: 640px) {
+    @include respond(sm) {
         grid-template-columns: 1fr;
     }
 }
@@ -130,17 +130,17 @@
     align-items: flex-start;
     gap: 16px;
     padding: 22px 20px;
-    background: rgba(0, 43, 32, 0.35);
-    border: 1px solid rgba(246, 217, 130, 0.12);
-    border-right: 4px solid var(--card-accent, #F6D982);
-    border-radius: 18px;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-right: 4px solid var(--card-accent, var(--color-gold));
+    border-radius: var(--admin-radius-lg);
     backdrop-filter: blur(10px);
     transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 
     &:hover {
         transform: translateY(-3px);
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
-        border-color: rgba(246, 217, 130, 0.3);
+        box-shadow: 0 12px 28px fade(var(--color-black), 40%);
+        border-color: var(--admin-line-strong);
     }
 
     &__icon_wrap {
@@ -150,10 +150,10 @@
         width: 48px;
         height: 48px;
         min-width: 48px;
-        border-radius: 14px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        color: var(--card-accent, #F6D982);
+        border-radius: var(--admin-radius);
+        background: var(--admin-accent-soft);
+        border: 1px solid var(--admin-line);
+        color: var(--card-accent, var(--color-gold));
     }
 
     &__content {
@@ -166,7 +166,7 @@
 
     &__label {
         font-size: var(--font-xs);
-        color: rgba(255, 250, 234, 0.65);
+        color: var(--admin-muted);
         margin: 0;
     }
 
@@ -178,35 +178,41 @@
     }
 
     &__value {
-        font-size: 26px;
-        font-weight: 700;
+        font-size: var(--font-2xl);
+        font-weight: var(--font-weight-bold);
         line-height: 1.2;
         margin: 0;
-        color: var(--card-accent, #F6D982);
+        color: var(--card-accent, var(--color-gold));
+        font-variant-numeric: tabular-nums;
     }
 
     &__unit {
         font-size: var(--font-xs);
-        color: rgba(255, 250, 234, 0.5);
+        color: var(--admin-muted);
     }
 
     &__sub {
-        font-size: 11px;
-        color: rgba(255, 250, 234, 0.45);
+        font-size: var(--font-xs);
+        color: var(--admin-muted);
         margin-top: 2px;
     }
 }
 
 /* ── Chart Card ── */
 .chart_card {
-    background: rgba(0, 43, 32, 0.35);
-    border: 1px solid rgba(246, 217, 130, 0.12);
-    border-radius: 20px;
-    padding: 24px;
+    width: 100%;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius-lg);
+    padding: var(--admin-card-pad);
     backdrop-filter: blur(10px);
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
+
+    @include respond(sm) {
+        padding: 16px 12px;
+    }
 
     &__header {
         display: flex;
@@ -229,23 +235,43 @@
     &__body {
         display: flex;
         align-items: flex-end;
-        justify-content: space-between;
-        gap: 12px;
-        height: 200px;
-        padding-top: 30px;
+        justify-content: center;
+        gap: 14px;
+        height: 170px;
+        padding-top: 24px;
         position: relative;
+
+        @include respond(md) {
+            flex-direction: column;
+            align-items: stretch;
+            justify-content: flex-start;
+            gap: 10px;
+            height: auto;
+            padding-top: 8px;
+        }
     }
 }
 
 .chart_bar_item {
-    flex: 1;
+    flex: 0 1 68px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     height: 100%;
     justify-content: flex-end;
     position: relative;
+
+    @include respond(md) {
+        flex: none;
+        width: 100%;
+        height: auto;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 10px;
+    }
 
     &:hover .chart_tooltip {
         opacity: 1;
@@ -255,56 +281,86 @@
 
     &__bar_container {
         width: 100%;
-        max-width: 42px;
-        background: rgba(255, 255, 255, 0.04);
-        border-radius: 8px 8px 0 0;
+        max-width: 34px;
+        background: var(--admin-surface-subtle);
+        border-radius: var(--admin-radius-sm) var(--admin-radius-sm) 0 0;
         height: 100%;
         display: flex;
         align-items: flex-end;
         overflow: hidden;
+
+        @include respond(md) {
+            order: 3;
+            flex: 1;
+            max-width: none;
+            width: auto;
+            height: 14px;
+            align-items: stretch;
+            border-radius: var(--admin-radius-pill);
+        }
     }
 
     &__bar {
         width: 100%;
-        background: linear-gradient(180deg, #F6D982 0%, #D4AF37 100%);
-        border-radius: 8px 8px 0 0;
-        transition: height 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.2s ease;
+        height: var(--bar-pct, 12%);
+        background: var(--color-gold);
+        border-radius: var(--admin-radius-sm) var(--admin-radius-sm) 0 0;
+        transition: height 0.6s cubic-bezier(0.16, 1, 0.3, 1), width 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.2s ease;
+
+        @include respond(md) {
+            height: 100%;
+            width: var(--bar-pct, 12%);
+            border-radius: var(--admin-radius-pill);
+        }
 
         &:hover {
-            filter: brightness(1.25);
+            filter: brightness(1.15);
         }
     }
 
     &__label_day {
-        font-size: 12px;
-        font-weight: 500;
-        color: rgba(255, 250, 234, 0.75);
+        font-size: var(--font-xs);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-card-text);
         text-align: center;
         white-space: nowrap;
+
+        @include respond(md) {
+            order: 1;
+            min-width: 64px;
+            text-align: right;
+        }
     }
 
     &__label_date {
-        font-size: 11px;
-        color: rgba(255, 250, 234, 0.4);
+        font-size: var(--font-xs);
+        color: var(--admin-muted);
+
+        @include respond(md) {
+            order: 2;
+            min-width: 42px;
+            text-align: right;
+            white-space: nowrap;
+        }
     }
 }
 
 .chart_tooltip {
     position: absolute;
     bottom: calc(100% + 4px);
-    background: #061818;
-    border: 1px solid rgba(246, 217, 130, 0.3);
+    background: var(--color-bg-primary);
+    border: 1px solid var(--admin-line-strong);
     padding: 8px 12px;
-    border-radius: 8px;
-    font-size: 11px;
-    color: #FFFAEA;
+    border-radius: var(--admin-radius-sm);
+    font-size: var(--font-xs);
+    color: var(--color-card-text);
     white-space: nowrap;
     pointer-events: none;
     opacity: 0;
     visibility: hidden;
     transition: all 0.2s ease;
     z-index: 10;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 6px 16px fade(var(--color-black), 60%);
     display: flex;
     flex-direction: column;
     gap: 4px;

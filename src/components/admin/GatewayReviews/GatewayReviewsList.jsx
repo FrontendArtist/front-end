@@ -14,6 +14,7 @@ import {
     Info,
     Inbox,
     ChevronLeft,
+    ShieldAlert,
 } from 'lucide-react';
 import {
     fetchGatewayReviews,
@@ -24,6 +25,10 @@ import {
     formatGatewayReviewError,
 } from '@/lib/client/admin/gatewayReviewsClient';
 import { AdminTableContainer } from '../Shared/AdminTable';
+import AdminPage from '../Shared/AdminPage';
+import AdminPageHeader from '../Shared/AdminPageHeader';
+import AdminButton from '../Shared/AdminButton';
+import { AdminTabs } from '../Shared/AdminTabs';
 import styles from './GatewayReviews.module.scss';
 
 function formatDate(isoString) {
@@ -127,36 +132,24 @@ export default function GatewayReviewsList({ initialData = null }) {
     const isEmpty = !loading && cases.length === 0;
 
     return (
-        <div className={styles.page}>
-            {/* سرصفحه هم‌تراز با صفحات سفارش و تسویه */}
-            <header className={styles.header}>
-                <div className={styles.header__titleArea}>
-                    <div className={styles.header__titleRow}>
-                        <h1 className={styles.header__title}>رسیدگی به پرداخت‌های سپ</h1>
-                        <span className={styles.header__badge}>
-                            {new Intl.NumberFormat('fa-IR').format(pagination.total || 0)} پرونده
-                        </span>
-                    </div>
-                    <p className={styles.header__subtitle}>
-                        مدیریت، رهگیری و تعیین تکلیف تراکنش‌های معلق و مغایرت‌های درگاه پرداخت سامان‌کیش
-                    </p>
-                </div>
-                <div className={styles.header__actions}>
-                    <button
-                        type="button"
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={ShieldAlert}
+                title="رسیدگی به پرداخت‌های سپ"
+                subtitle="مدیریت، رهگیری و تعیین تکلیف تراکنش‌های معلق و مغایرت‌های درگاه پرداخت سامان‌کیش"
+                count={`${new Intl.NumberFormat('fa-IR').format(pagination.total || 0)} پرونده`}
+                actions={
+                    <AdminButton
+                        variant="secondary"
                         onClick={loadCases}
                         disabled={loading}
-                        className={`${styles.btn} ${styles['btn--secondary']}`}
+                        loading={loading}
+                        icon={RotateCw}
                     >
-                        <RotateCw
-                            size={15}
-                            className={loading ? styles.spin : undefined}
-                            aria-hidden="true"
-                        />
                         {loading ? 'در حال بارگذاری...' : 'به‌روزرسانی'}
-                    </button>
-                </div>
-            </header>
+                    </AdminButton>
+                }
+            />
 
             {/* نوار فیلترها */}
             <div className={styles.filters}>
@@ -165,24 +158,19 @@ export default function GatewayReviewsList({ initialData = null }) {
                     <span>فیلترها:</span>
                 </div>
 
-                <div className={styles.filters__group}>
-                    <label htmlFor="status-filter" className={styles.filters__label}>
-                        وضعیت پرونده:
-                    </label>
-                    <select
-                        id="status-filter"
-                        value={statusFilter}
-                        onChange={(e) => {
-                            setStatusFilter(e.target.value);
-                            setPage(1);
-                        }}
-                        className={styles.filters__select}
-                    >
-                        <option value="all">همه وضعیت‌ها</option>
-                        <option value="open">باز (در انتظار رسیدگی)</option>
-                        <option value="resolved">رسیدگی‌شده</option>
-                    </select>
-                </div>
+                <AdminTabs
+                    tabs={[
+                        { id: 'all', label: 'همه وضعیت‌ها' },
+                        { id: 'open', label: 'باز (در انتظار رسیدگی)' },
+                        { id: 'resolved', label: 'رسیدگی‌شده' },
+                    ]}
+                    activeTab={statusFilter}
+                    onChange={(val) => {
+                        setStatusFilter(val);
+                        setPage(1);
+                    }}
+                    ariaLabel="فیلتر وضعیت پرونده"
+                />
 
                 <div className={styles.filters__group}>
                     <label htmlFor="reason-filter" className={styles.filters__label}>
@@ -424,6 +412,6 @@ export default function GatewayReviewsList({ initialData = null }) {
                     </div>
                 </div>
             )}
-        </div>
+        </AdminPage>
     );
 }

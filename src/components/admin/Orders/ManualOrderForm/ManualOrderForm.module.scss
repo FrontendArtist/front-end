@@ -108,12 +108,12 @@
     border: 1px solid fade(var(--color-primary), 12%);
     border-radius: var(--border-radius);
     padding: 1.75rem;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 4px 16px fade(var(--color-black), 25%);
     transition: all 0.25s ease;
 
     &:hover {
         border-color: fade(var(--color-title-hover), 25%);
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 6px 20px fade(var(--color-black), 35%);
     }
 
     &__header {
@@ -140,7 +140,7 @@
     }
 
     &__badge {
-        font-size: 0.8rem;
+        font-size: var(--font-xs);
         padding: 0.25rem 0.75rem;
         border-radius: 20px;
         background-color: fade(var(--color-primary), 10%);
@@ -225,7 +225,7 @@
     }
 
     &__hint {
-        font-size: 0.78rem;
+        font-size: var(--font-xs);
         color: var(--color-text-primary);
         opacity: 0.7;
     }
@@ -258,7 +258,7 @@
     }
 
     option {
-        background-color: var(--color-dark-17, #1f1b13);
+        background-color: var(--color-bg-primary);
         color: var(--color-card-text);
     }
 }
@@ -344,7 +344,7 @@
     }
 
     &__phone {
-        font-size: 0.82rem;
+        font-size: var(--font-xs);
         color: var(--color-text-primary);
         opacity: 0.8;
         direction: ltr;
@@ -354,7 +354,7 @@
     &__selectBtn {
         padding: 0.4rem 0.9rem;
         border-radius: 6px;
-        font-size: 0.8rem;
+        font-size: var(--font-xs);
         font-weight: var(--font-weight-bold);
         background-color: var(--color-title-hover);
         color: var(--color-bg-primary);
@@ -381,7 +381,7 @@
     align-items: center;
     gap: 6px;
     margin-top: 0.5rem;
-    font-size: 0.8rem;
+    font-size: var(--font-xs);
     color: var(--color-title-hover);
     text-decoration: none;
     padding: 0.35rem 0.75rem;
@@ -420,7 +420,7 @@
         align-items: center;
         justify-content: center;
         font-weight: var(--font-weight-bold);
-        font-size: 1.15rem;
+        font-size: var(--font-lg);
     }
 
     &__meta {
@@ -430,25 +430,25 @@
     }
 
     &__title {
-        font-size: 0.98rem;
+        font-size: var(--font-md);
         font-weight: var(--font-weight-bold);
         color: var(--color-success);
     }
 
     &__sub {
-        font-size: 0.82rem;
+        font-size: var(--font-xs);
         color: var(--color-text-primary);
     }
 
     &__courses {
-        font-size: 0.82rem;
+        font-size: var(--font-xs);
         color: var(--color-title-hover);
         font-weight: var(--font-weight-medium);
     }
 
     &__clearBtn {
         padding: 0.45rem 0.9rem;
-        font-size: 0.8rem;
+        font-size: var(--font-xs);
         font-weight: var(--font-weight-bold);
         border-radius: 8px;
         border: 1px solid fade(var(--color-error), 35%);
@@ -537,12 +537,12 @@
         white-space: nowrap;
 
         &--free {
-            color: var(--color-success, #10b981);
+            color: var(--color-success);
         }
     }
 
     &__chaptersToggle {
-        font-size: 0.78rem;
+        font-size: var(--font-xs);
         font-weight: var(--font-weight-medium);
         color: var(--color-title-hover);
         background-color: fade(var(--color-title-hover), 10%);
@@ -574,7 +574,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 0.85rem;
+        font-size: var(--font-sm);
         padding: 0.5rem 0.75rem;
         border-radius: 6px;
         background-color: fade(var(--color-black), 20%);
@@ -608,7 +608,7 @@
     border: 1px solid fade(var(--color-primary), 15%);
     border-radius: var(--border-radius);
     padding: 1.5rem;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 20px fade(var(--color-black), 35%);
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
@@ -645,7 +645,7 @@
         background-color: fade(var(--color-primary), 12%);
         border: 1px solid fade(var(--color-primary), 22%);
         color: var(--color-text-primary);
-        font-size: 0.76rem;
+        font-size: var(--font-xs);
         font-weight: var(--font-weight-medium);
     }
 
@@ -705,7 +705,7 @@
 
         .totalPrice {
             color: var(--color-card-text);
-            font-size: 1.05rem;
+            font-size: var(--font-md);
             font-weight: var(--font-weight-bold);
         }
     }
@@ -728,7 +728,7 @@
 
         .totalNoorPrice {
             color: var(--color-title-hover);
-            font-size: 1.15rem;
+            font-size: var(--font-lg);
             font-weight: var(--font-weight-bold);
             display: flex;
             align-items: center;
@@ -786,7 +786,7 @@
 .loadingText {
     color: var(--color-text-primary);
     opacity: 0.7;
-    font-size: 0.8rem;
+    font-size: var(--font-xs);
 }
 
 .refreshBtn {
@@ -820,7 +820,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    font-size: 0.82rem;
+    font-size: var(--font-xs);
 
     &--success {
         background-color: fade(var(--color-success), 12%);
@@ -842,12 +842,12 @@
             font-weight: var(--font-weight-bold);
             color: var(--color-success);
             margin: 0;
-            font-size: 0.85rem;
+            font-size: var(--font-sm);
         }
 
         .statusBanner__desc {
             margin: 0.2rem 0 0;
-            font-size: 0.78rem;
+            font-size: var(--font-xs);
             color: var(--color-card-text);
             opacity: 0.9;
         }
@@ -874,12 +874,12 @@
             font-weight: var(--font-weight-bold);
             color: var(--color-error);
             margin: 0;
-            font-size: 0.85rem;
+            font-size: var(--font-sm);
         }
 
         .statusBanner__desc {
             margin: 0.25rem 0 0;
-            font-size: 0.78rem;
+            font-size: var(--font-xs);
             color: var(--color-card-text);
             line-height: 1.4;
 
@@ -909,12 +909,12 @@
             font-weight: var(--font-weight-bold);
             color: var(--color-title-hover);
             margin: 0;
-            font-size: 0.85rem;
+            font-size: var(--font-sm);
         }
 
         .statusBanner__desc {
             margin: 0.2rem 0 0;
-            font-size: 0.78rem;
+            font-size: var(--font-xs);
             color: var(--color-card-text);
             opacity: 0.9;
         }
@@ -970,7 +970,7 @@
     }
 
     &__subtitle {
-        font-size: 0.78rem;
+        font-size: var(--font-xs);
         color: var(--color-text-primary);
         opacity: 0.8;
         line-height: 1.4;
@@ -1003,7 +1003,7 @@
     justify-content: center;
     gap: 0.5rem;
     padding: 0.65rem 0.9rem;
-    font-size: 0.82rem;
+    font-size: var(--font-xs);
     font-weight: var(--font-weight-bold);
     border-radius: 7px;
     border: 1px solid fade(var(--color-title-hover), 40%);
@@ -1030,7 +1030,7 @@
     gap: 0.35rem;
 
     &__label {
-        font-size: 0.8rem;
+        font-size: var(--font-xs);
         font-weight: var(--font-weight-medium);
         color: var(--color-card-text);
         opacity: 0.85;
@@ -1043,7 +1043,7 @@
         border: 1px solid fade(var(--color-primary), 15%);
         background-color: fade(var(--color-black), 25%);
         color: var(--color-card-text);
-        font-size: 0.82rem;
+        font-size: var(--font-xs);
         font-family: inherit;
         outline: none;
         resize: vertical;
@@ -1057,7 +1057,7 @@
         &::placeholder {
             color: var(--color-text-primary);
             opacity: 0.5;
-            font-size: 0.78rem;
+            font-size: var(--font-xs);
         }
     }
 }

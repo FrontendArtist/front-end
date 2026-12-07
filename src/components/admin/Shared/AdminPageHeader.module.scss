@@ -1,0 +1,84 @@
+@use '@/styles/base/mixins' as *;
+
+.header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.start {
+    display: flex;
+    align-items: center;
+    gap: var(--admin-gap);
+    min-width: 0;
+}
+
+.iconBox {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--admin-radius);
+    background: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line);
+    color: var(--admin-accent);
+}
+
+.titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.titleRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+h1.title,
+.title {
+    margin: 0;
+    font-size: var(--font-xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
+    line-height: var(--line-height-sm);
+
+    @include respond(lg) {
+        font-size: var(--font-lg);
+    }
+}
+
+.count {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: var(--admin-radius-pill);
+    background: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line);
+    color: var(--color-text-primary);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.subtitle {
+    margin: 4px 0 0;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-regular);
+    color: var(--admin-muted);
+    line-height: var(--line-height-sm);
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}

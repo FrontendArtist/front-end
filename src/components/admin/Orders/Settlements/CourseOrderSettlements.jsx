@@ -24,6 +24,7 @@ import {
     Lock,
     PackageCheck,
     RotateCcw,
+    Scale,
     X,
 } from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -31,6 +32,9 @@ import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
 import { AdminPagination, AdminTableContainer } from '../../Shared/AdminTable';
 import { AdminToastViewport, useAdminToast } from '../../Shared/AdminToast';
 import AdminForbidden from '../../Shared/AdminForbidden';
+import AdminPage from '../../Shared/AdminPage';
+import AdminPageHeader from '../../Shared/AdminPageHeader';
+import AdminButton from '../../Shared/AdminButton';
 import OrderDrawer from '../OrderDrawer/OrderDrawer';
 import styles from './CourseOrderSettlements.module.scss';
 
@@ -558,23 +562,17 @@ export default function CourseOrderSettlements() {
     const archiveCount = periods?.totalCount ?? periods?.items?.length ?? 0;
 
     return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <div>
-                    <h1 className={styles.header__title}>تسویه دوره مالی </h1>
-                    <p className={styles.header__subtitle}>
-                        گزارش دوره‌ای سفارش‌های پرداخت‌شده و ارسال‌شدهٔ سامانه مالی
-                    </p>
-                </div>
-                <div className={styles.header__actions}>
-                    <Link href="/admin/orders" className={styles.ghostBtn}>
-                        <ArrowRight size={16} aria-hidden="true" />
-                        بازگشت به سفارش‌ها
-                    </Link>
-                    {canSettle && preview && (
-                        <button
-                            type="button"
-                            className={styles.primaryBtn}
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={Scale}
+                title="تسویه دوره مالی"
+                subtitle="گزارش دوره‌ای سفارش‌های پرداخت‌شده و ارسال‌شدهٔ سامانه مالی"
+                backHref="/admin/orders"
+                backLabel="بازگشت به سفارش‌ها"
+                actions={
+                    canSettle && preview && (
+                        <AdminButton
+                            variant="success"
                             disabled={orderCount === 0}
                             title={orderCount === 0 ? 'سفارش تسویه‌نشده‌ای نیست' : undefined}
                             onClick={() => {
@@ -584,10 +582,10 @@ export default function CourseOrderSettlements() {
                             }}
                         >
                             بستن دوره
-                        </button>
-                    )}
-                </div>
-            </header>
+                        </AdminButton>
+                    )
+                }
+            />
 
             {conflictNotice && (
                 <div className={styles.alertLine} role="status">
@@ -748,6 +746,6 @@ export default function CourseOrderSettlements() {
             )}
 
             <AdminToastViewport toasts={toasts} onDismiss={dismiss} />
-        </div>
+        </AdminPage>
     );
 }

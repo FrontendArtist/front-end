@@ -15,16 +15,20 @@ import Link from 'next/link';
 import { Check, X, MessageSquare, ExternalLink, Send, Loader2, Trash2 } from 'lucide-react';
 import styles from './Users.module.scss';
 import AdminBadge from '../Shared/AdminBadge';
+import AdminConfirmDialog from '../Shared/AdminConfirmDialog';
+import { useAdminToast, AdminToastViewport } from '../Shared/AdminToast';
 import { updateCommentStatus, replyToComment, deleteComment } from '@/lib/client/admin/commentsClient';
 import { formatPersianDateSafe } from '@/lib/admin/formatPersianDate';
 
 export default function UserCommentItem({ comment, onUpdate, onDelete }) {
     const [approving, setApproving] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
     const [replying, setReplying] = useState(false);
     const [replyText, setReplyText] = useState('');
     const [replyLoading, setReplyLoading] = useState(false);
     const [localApproved, setLocalApproved] = useState(Boolean(comment.isApproved));
+    const { toasts, toast, dismiss } = useAdminToast();
 
     useEffect(() => {
         setLocalApproved(Boolean(comment.isApproved));
@@ -51,22 +55,22 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
             setLocalApproved(newVal);
             onUpdate?.({ isApproved: newVal });
         } catch (err) {
-            alert(err.message);
+            toast(err.message || 'خطا در تغییر وضعیت نظر', 'error');
         } finally {
             setApproving(false);
         }
     };
 
     /* ── حذف کامنت ─────────────────────────────────────────────────────────── */
-    const handleDelete = async () => {
+    const handleConfirmDelete = async () => {
         if (!comment.documentId) return;
-        if (!window.confirm('آیا از حذف این نظر مطمئن هستید؟')) return;
         setDeleting(true);
         try {
             await deleteComment(comment.documentId);
+            setConfirmOpen(false);
             onDelete?.(comment.id);
         } catch (err) {
-            alert(err.message);
+            toast(err.message || 'خطا در حذف نظر', 'error');
         } finally {
             setDeleting(false);
         }
@@ -103,7 +107,7 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
             setReplyText('');
             setReplying(false);
         } catch (err) {
-            alert(err.message);
+            toast(err.message || 'خطا در ارسال پاسخ', 'error');
         } finally {
             setReplyLoading(false);
         }
@@ -203,7 +207,7 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
                 {onDelete && comment.documentId && (
                     <button
                         className={styles.btnDelete}
-                        onClick={handleDelete}
+                        onClick={() => setConfirmOpen(true)}
                         disabled={deleting || approving}
                         title="حذف کامنت"
                     >
@@ -263,6 +267,17 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
                     </div>
                 </div>
             )}
+
+            <AdminConfirmDialog
+                isOpen={confirmOpen}
+                onClose={() => !deleting && setConfirmOpen(false)}
+                onConfirm={handleConfirmDelete}
+                title="حذف نظر"
+                message="آیا از حذف این نظر مطمئن هستید؟"
+                confirmLabel="حذف نظر"
+                loading={deleting}
+            />
+            <AdminToastViewport toasts={toasts} onDismiss={dismiss} />
         </div>
     );
 }

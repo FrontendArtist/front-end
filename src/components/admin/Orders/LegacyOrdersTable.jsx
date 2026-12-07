@@ -19,7 +19,7 @@
 import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from 'react';
 import {
     ArrowUpDown, RotateCcw, Folder, CreditCard, CheckCircle2, ArrowLeft, Trash2, ChevronDown,
-    ReceiptText, ShoppingBag, MapPin, StickyNote,
+    ReceiptText, ShoppingBag, MapPin, StickyNote, BookOpen, Package, Tag, Check, Truck,
 } from 'lucide-react';
 import ReceiptModal from './ReceiptModal';
 import SettlementModal from './SettlementModal';
@@ -59,8 +59,8 @@ const PAYMENT_METHOD_LABELS = {
 
 /** برچسب‌های نوع قلم */
 const ITEM_TYPE_LABELS = {
-    'order.course-order-item': { icon: '🎓', label: 'دوره / فصل آموزشی' },
-    'order.product-order-item': { icon: '📦', label: 'محصول فیزیکی' },
+    'order.course-order-item': { icon: <BookOpen size={15} aria-hidden="true" />, label: 'دوره / فصل آموزشی' },
+    'order.product-order-item': { icon: <Package size={15} aria-hidden="true" />, label: 'محصول فیزیکی' },
 };
 
 const formatPrice = (p) =>
@@ -159,7 +159,11 @@ function CopyButton({ text, label = 'کپی' }) {
             onClick={handleCopy}
             title={copied ? 'کپی شد!' : `کپی ${label}`}
         >
-            {copied ? '✓ کپی شد' : 'کپی'}
+            {copied ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <Check size={12} aria-hidden="true" /> کپی شد
+                </span>
+            ) : 'کپی'}
         </button>
     );
 }
@@ -273,7 +277,7 @@ function OrderExpandedRow({ order, colSpan, onOpenReceipt }) {
                                 <>
                                     <ul className={details.items}>
                                         {order.items.map((item, idx) => {
-                                            const typeConfig = ITEM_TYPE_LABELS[item.__component] || { icon: '📌', label: 'قلم' };
+                                            const typeConfig = ITEM_TYPE_LABELS[item.__component] || { icon: <Tag size={15} aria-hidden="true" />, label: 'قلم' };
                                             const qty = Number(item.quantity) > 1 ? Number(item.quantity) : null;
                                             return (
                                                 <li key={idx} className={details.item}>
@@ -655,7 +659,7 @@ export default function LegacyOrdersTable({
             {activeSettlement ? (
                 <div className={styles.settlementBannerArchive}>
                     <div className={styles.settlementBannerArchive__info}>
-                        <span style={{ fontSize: '1.4rem' }}>📁</span>
+                        <Folder size={20} aria-hidden="true" />
                         <div>
                             <strong>در حال مشاهده پوشه آرشیو: {activeSettlement.title}</strong>
                             <p>
@@ -745,7 +749,7 @@ export default function LegacyOrdersTable({
                                     title="مشاهده دوره‌های تسویه‌شده گذشته"
                                 >
                                     <Folder size={16} />
-                                    <span>📁 آرشیو دوره‌ها</span>
+                                    <span>آرشیو دوره‌ها</span>
                                     {settlementsCount > 0 && (
                                         <span className={styles.archiveBtn__badge}>
                                             {new Intl.NumberFormat('fa-IR').format(settlementsCount)}
@@ -770,40 +774,40 @@ export default function LegacyOrdersTable({
 
             {/* ── نوار ابزار: پاکسازی گروهی و جستجو ─────────────────── */}
             <AdminToolbar>
-                <div className={styles.filterTabs}>
-                    {cleanupOptions.length > 0 && (
-                        <AdminSelect
-                            value=""
-                            onChange={(val) => setBulkDeleteTarget(val)}
-                            options={cleanupOptions}
-                            placeholder="پاکسازی گروهی"
-                            icon={<Trash2 size={14} />}
-                            ariaLabel="پاکسازی گروهی سفارش‌ها"
-                        />
-                    )}
-                </div>
-
                 <div className={details.toolbarEnd}>
-                    <AdminSearch
-                        placeholder="جستجو بر اساس شماره سفارش، کاربر یا موبایل..."
-                        value={searchQuery}
-                        onChange={(e) => {
-                            const val = e.target.value;
-                            setSearchQuery(val);
-                            if (!val.trim() && appliedSearch) {
-                                setAppliedSearch('');
-                            }
-                        }}
-                        onSubmit={() => {
-                            setAppliedSearch(searchQuery.trim());
-                        }}
-                    />
+                    <div className={styles.filterTabs}>
+                        {cleanupOptions.length > 0 && (
+                            <AdminSelect
+                                value=""
+                                onChange={(val) => setBulkDeleteTarget(val)}
+                                options={cleanupOptions}
+                                placeholder="پاکسازی گروهی"
+                                icon={<Trash2 size={14} />}
+                                ariaLabel="پاکسازی گروهی سفارش‌ها"
+                            />
+                        )}
+                    </div>
                     <span className={styles.toolbar__count}>
                         {appliedSearch || isStatusSorted
                             ? `${new Intl.NumberFormat('fa-IR').format(totalOrders)} سفارش یافته‌شده`
                             : `نمایش ${new Intl.NumberFormat('fa-IR').format(orders.length)} از ${new Intl.NumberFormat('fa-IR').format(totalOrders)} سفارش`}
                     </span>
                 </div>
+
+                <AdminSearch
+                    placeholder="جستجو بر اساس شماره سفارش، کاربر یا موبایل..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                        const val = e.target.value;
+                        setSearchQuery(val);
+                        if (!val.trim() && appliedSearch) {
+                            setAppliedSearch('');
+                        }
+                    }}
+                    onSubmit={() => {
+                        setAppliedSearch(searchQuery.trim());
+                    }}
+                />
             </AdminToolbar>
 
             {/* ── جدول سفارش‌ها ────────────────────────────────────────── */}
@@ -888,8 +892,8 @@ export default function LegacyOrdersTable({
                                                         </span>
                                                     )}
                                                     {order.cardHolderName && order.cardHolderName !== buyerName && (
-                                                        <span className={styles.user_cell__card}>
-                                                            💳 {order.cardHolderName}
+                                                        <span className={styles.user_cell__card} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                            <CreditCard size={12} aria-hidden="true" /> {order.cardHolderName}
                                                         </span>
                                                     )}
                                                 </div>
@@ -912,8 +916,8 @@ export default function LegacyOrdersTable({
                                                 variant={ordConf.variant}
                                             />
                                             {order.trackingNumber && (
-                                                <span className={styles.tracking_code}>
-                                                    🚚 {order.trackingNumber}
+                                                <span className={styles.tracking_code} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                    <Truck size={12} aria-hidden="true" /> {order.trackingNumber}
                                                 </span>
                                             )}
                                         </div>

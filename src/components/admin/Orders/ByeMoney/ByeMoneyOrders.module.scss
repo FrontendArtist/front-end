@@ -508,7 +508,7 @@ $gold: var(--color-gold);
     align-items: center;
     gap: 7px;
     font-size: var(--font-xs);
-    font-weight: var(--font-weight-normal);
+    font-weight: var(--font-weight-regular);
     color: var(--color-card-text);
     white-space: nowrap;
 
@@ -550,7 +550,7 @@ $gold: var(--color-gold);
 
     small {
         font-size: var(--font-xs);
-        font-weight: normal;
+        font-weight: var(--font-weight-regular);
         color: $muted;
     }
 }

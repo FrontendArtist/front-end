@@ -5,8 +5,10 @@
  * گارد ورود: Noor.Withdraw در ROUTE_PERMISSIONS؛ اقدام‌ها هم با <Can> محافظت می‌شوند.
  */
 
+import { Banknote } from 'lucide-react';
 import NoorWithdrawalsList from '@/components/admin/NoorWithdrawals/NoorWithdrawalsList';
-import styles from '../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
 
 export const metadata = {
     title: 'خروج نور',
@@ -15,11 +17,12 @@ export const metadata = {
 
 export default function AdminNoorWithdrawalsPage() {
     return (
-        <div className={styles.page}>
-            <header className={styles.page__header}>
-                <h1 className={styles.page__title}>خروج نور کاربران</h1>
-            </header>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={Banknote}
+                title="خروج نور کاربران"
+            />
             <NoorWithdrawalsList />
-        </div>
+        </AdminPage>
     );
 }

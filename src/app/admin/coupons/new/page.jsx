@@ -4,13 +4,13 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { Ticket } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminProducts } from '@/lib/admin/adminProductsApi';
 import { getAdminCoursesAll } from '@/lib/admin/adminCoursesApi';
 import CouponForm from '@/components/admin/Coupons/CouponForm';
-import Link from 'next/link';
-import { ArrowRight, TicketPlus } from 'lucide-react';
-import styles from '../../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
 
 export const metadata = {
     title: 'ایجاد کد تخفیف جدید | پنل ادمین',
@@ -31,39 +31,19 @@ export default async function AdminNewCouponPage() {
     const allCourses = coursesRes?.courses || [];
 
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ───────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <Link
-                        href="/admin/coupons"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            color: 'rgba(255,255,255,0.7)',
-                            textDecoration: 'none',
-                            fontSize: '0.85rem',
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            background: 'rgba(255,255,255,0.05)',
-                        }}
-                    >
-                        <ArrowRight size={14} />
-                        بازگشت به لیست
-                    </Link>
-                    <h1 className={styles.page__title} style={{ margin: 0, fontSize: '1.25rem' }}>
-                        ایجاد کد تخفیف جدید
-                    </h1>
-                </div>
-            </header>
+        <AdminPage variant="form">
+            <AdminPageHeader
+                icon={Ticket}
+                title="ایجاد کد تخفیف جدید"
+                backHref="/admin/coupons"
+                backLabel="بازگشت به لیست"
+            />
 
-            {/* ── فرم ──────────────────────────────────────────────────── */}
             <CouponForm
                 allProducts={allProducts}
                 allCourses={allCourses}
                 isEdit={false}
             />
-        </div>
+        </AdminPage>
     );
 }

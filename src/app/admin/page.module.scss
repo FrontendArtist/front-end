@@ -12,6 +12,8 @@
  *   .stats_grid        → گرید کارت‌های آماری
  */
 
+@use '@/styles/base/mixins' as *;
+
 /* ─── Page Wrapper ─────────────────────────────────────────────────────────── */
 
 .page {
@@ -44,7 +46,7 @@
 
 .page__subtitle {
     font-size: var(--font-md); // 16px
-    color: rgba(255, 250, 234, 0.55);
+    color: var(--admin-muted);
     line-height: var(--line-height-md); // 1.6
     margin: 0;
 }
@@ -54,10 +56,10 @@
 .section__title {
     font-size: var(--font-lg); // 20px
     font-weight: var(--font-weight-medium);
-    color: rgba(255, 250, 234, 0.7);
+    color: var(--color-text-primary);
     margin: 0 0 24px;
     padding-bottom: 12px;
-    border-bottom: 1px solid rgba(246, 217, 130, 0.1);
+    border-bottom: 1px solid var(--admin-line);
 }
 
 /* ─── Stats Grid ───────────────────────────────────────────────────────────── */
@@ -73,10 +75,10 @@
    * تنظیم کند – بدون نیاز به media query جداگانه برای تعداد ستون‌ها.
    */
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
     gap: 24px;
 
-    @media (max-width: 480px) {
+    @include respond(sm) {
         grid-template-columns: 1fr;
         gap: 16px;
     }

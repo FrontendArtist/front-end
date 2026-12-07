@@ -6,7 +6,7 @@ import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
 import AdminBadge from '../Shared/AdminBadge';
 import AdminButton from '../Shared/AdminButton';
-import AdminSelect from '../Shared/AdminSelect';
+import { AdminTabs } from '../Shared/AdminTabs';
 import AdminLazyLoad from '../Shared/AdminLazyLoad';
 import { useAdminLazyLoad } from '../Shared/useAdminLazyLoad';
 import { fetchAdminUsers } from '@/lib/client/admin/usersClient';
@@ -341,7 +341,53 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                 </div>
             )}
 
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--admin-gap)', marginBottom: 'var(--admin-gap)' }}>
+                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--admin-muted)' }}>
+                    {isSearching
+                        ? 'در حال جستجو...'
+                        : `نمایش ${new Intl.NumberFormat('fa-IR').format(usersList.length)} از ${new Intl.NumberFormat('fa-IR').format(totalUsers ?? usersList.length)} کاربر`}
+                </span>
+
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--admin-gap)' }}>
+                    {selectedDocIds.size > 0 && (
+                        <AdminButton
+                            variant="default"
+                            onClick={handleClearSelection}
+                            title="لغو انتخاب تمام کاربران"
+                        >
+                            <X size={14} />
+                            لغو انتخاب ({new Intl.NumberFormat('fa-IR').format(selectedDocIds.size)})
+                        </AdminButton>
+                    )}
+
+                    <Can permission={ADMIN_PERMISSIONS.NOOR_GIFT}>
+                        <AdminButton
+                            variant="secondary"
+                            onClick={handleOpenBulkGiftModal}
+                            title="ثبت هدیه نور گروهی"
+                        >
+                            <Gift size={16} />
+                            اهدای نور گروهی {selectedDocIds.size > 0 ? `(${new Intl.NumberFormat('fa-IR').format(selectedDocIds.size)})` : ''}
+                        </AdminButton>
+                    </Can>
+
+                    <AdminButton
+                        variant="primary"
+                        onClick={() => setShowCreateUserModal(true)}
+                    >
+                        <UserPlus size={16} />
+                        افزودن کاربر جدید
+                    </AdminButton>
+                </div>
+            </div>
+
             <AdminToolbar>
+                <AdminTabs
+                    tabs={ROLE_OPTIONS.map((opt) => ({ id: opt.value, label: opt.label }))}
+                    activeTab={roleFilter}
+                    onChange={setRoleFilter}
+                    ariaLabel="فیلتر بر اساس نقش"
+                />
                 <AdminSearch
                     placeholder="جستجو (نام، موبایل)..."
                     value={searchQuery}
@@ -352,51 +398,6 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                     }}
                     onSubmit={(val) => setDebouncedSearch(String(val ?? searchQuery).trim())}
                 />
-                <AdminSelect
-                    value={roleFilter}
-                    onChange={setRoleFilter}
-                    options={ROLE_OPTIONS}
-                    icon={<Filter size={15} />}
-                    ariaLabel="فیلتر بر اساس نقش"
-                />
-                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-secondary)', marginRight: 'auto' }}>
-                    {isSearching
-                        ? 'در حال جستجو...'
-                        : `نمایش ${new Intl.NumberFormat('fa-IR').format(usersList.length)} از ${new Intl.NumberFormat('fa-IR').format(totalUsers ?? usersList.length)} کاربر`}
-                </span>
-
-                {selectedDocIds.size > 0 && (
-                    <AdminButton
-                        variant="default"
-                        onClick={handleClearSelection}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                        title="لغو انتخاب تمام کاربران"
-                    >
-                        <X size={14} />
-                        لغو انتخاب ({new Intl.NumberFormat('fa-IR').format(selectedDocIds.size)})
-                    </AdminButton>
-                )}
-
-                <Can permission={ADMIN_PERMISSIONS.NOOR_GIFT}>
-                    <AdminButton
-                        variant="secondary"
-                        onClick={handleOpenBulkGiftModal}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                        title="ثبت هدیه نور گروهی"
-                    >
-                        <Gift size={16} />
-                        اهدای نور گروهی {selectedDocIds.size > 0 ? `(${new Intl.NumberFormat('fa-IR').format(selectedDocIds.size)})` : ''}
-                    </AdminButton>
-                </Can>
-
-                <AdminButton
-                    variant="primary"
-                    onClick={() => setShowCreateUserModal(true)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                    <UserPlus size={16} />
-                    افزودن کاربر جدید
-                </AdminButton>
             </AdminToolbar>
 
             <AdminTable headers={headers}>

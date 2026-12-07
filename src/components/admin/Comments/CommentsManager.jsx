@@ -18,6 +18,7 @@ import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
 import AdminBadge from '../Shared/AdminBadge';
 import AdminButton from '../Shared/AdminButton';
+import { AdminTabs } from '../Shared/AdminTabs';
 import AdminLazyLoad from '../Shared/AdminLazyLoad';
 import { useAdminLazyLoad } from '../Shared/useAdminLazyLoad';
 import { fetchAdminComments, updateCommentStatus, deleteComment, replyToComment } from '@/lib/client/admin/commentsClient';
@@ -261,26 +262,16 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
       <AdminTableContainer>
         {/* Control Bar: Filter Tabs & Search */}
         <AdminToolbar>
-          <div className={styles.tabs} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <AdminButton
-              variant={filter === 'all' ? 'edit' : 'default'}
-              onClick={() => setFilter('all')}
-            >
-              نمایش {comments.length} از {totalComments || comments.length} نظر
-            </AdminButton>
-            <AdminButton
-              variant={filter === 'pending' ? 'edit' : 'default'}
-              onClick={() => setFilter('pending')}
-            >
-              در انتظار تأیید ({pendingCount})
-            </AdminButton>
-            <AdminButton
-              variant={filter === 'approved' ? 'edit' : 'default'}
-              onClick={() => setFilter('approved')}
-            >
-              تأیید شده ({approvedCount})
-            </AdminButton>
-          </div>
+          <AdminTabs
+            tabs={[
+              { id: 'all', label: 'همه', count: new Intl.NumberFormat('fa-IR').format(totalComments || comments.length) },
+              { id: 'pending', label: 'در انتظار تأیید', count: new Intl.NumberFormat('fa-IR').format(pendingCount), hot: pendingCount > 0 },
+              { id: 'approved', label: 'تأیید شده', count: new Intl.NumberFormat('fa-IR').format(approvedCount) },
+            ]}
+            activeTab={filter}
+            onChange={setFilter}
+            ariaLabel="فیلتر وضعیت نظرات"
+          />
 
           <AdminSearch
             placeholder="جستجو در نویسنده، متن یا نام بخش..."
@@ -343,39 +334,44 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
                           variant={c.isApproved ? 'success' : 'warning'}
                         />
                       </td>
-                      <td className={styles.actionsCell}>
-                        {/* Toggle Approval */}
-                        <AdminButton
-                          variant={c.isApproved ? 'reject' : 'approve'}
-                          onClick={() => handleToggleApprove(c)}
-                          disabled={actionLoading === c.documentId}
-                          title={c.isApproved ? 'لغو تأیید' : 'تأیید نظر'}
-                        >
-                          {c.isApproved ? <XCircle size={16} /> : <CheckCircle size={16} />}
-                        </AdminButton>
+                      <td>
+                        <div className={styles.actionsCell}>
+                          {/* Toggle Approval */}
+                          <AdminButton
+                            variant={c.isApproved ? 'reject' : 'approve'}
+                            size="sm"
+                            onClick={() => handleToggleApprove(c)}
+                            disabled={actionLoading === c.documentId}
+                            title={c.isApproved ? 'لغو تأیید' : 'تأیید نظر'}
+                          >
+                            {c.isApproved ? <XCircle size={16} /> : <CheckCircle size={16} />}
+                          </AdminButton>
 
-                        {/* Reply Button */}
-                        <AdminButton
-                          variant="reply"
-                          onClick={() => {
-                            setReplyingComment(c);
-                            setReplyText('');
-                          }}
-                          disabled={actionLoading === c.documentId}
-                          title="پاسخ دادن"
-                        >
-                          <Reply size={16} />
-                        </AdminButton>
+                          {/* Reply Button */}
+                          <AdminButton
+                            variant="reply"
+                            size="sm"
+                            onClick={() => {
+                              setReplyingComment(c);
+                              setReplyText('');
+                            }}
+                            disabled={actionLoading === c.documentId}
+                            title="پاسخ دادن"
+                          >
+                            <Reply size={16} />
+                          </AdminButton>
 
-                        {/* Delete Button */}
-                        <AdminButton
-                          variant="delete"
-                          onClick={() => setDeletingComment(c)}
-                          disabled={actionLoading === c.documentId}
-                          title="حذف نظر"
-                        >
-                          <Trash2 size={16} />
-                        </AdminButton>
+                          {/* Delete Button */}
+                          <AdminButton
+                            variant="delete"
+                            size="sm"
+                            onClick={() => setDeletingComment(c)}
+                            disabled={actionLoading === c.documentId}
+                            title="حذف نظر"
+                          >
+                            <Trash2 size={16} />
+                          </AdminButton>
+                        </div>
                       </td>
                     </tr>
                   );

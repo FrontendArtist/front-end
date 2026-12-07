@@ -24,9 +24,12 @@ import { getTotalProductsCount } from '@/lib/admin/adminProductsApi';
 import { getTotalUsersCount } from '@/lib/admin/adminUsersApi';
 import { getOrdersStats } from '@/lib/admin/adminOrdersApi';
 import { getVisitorStats } from '@/lib/admin/adminVisitorApi';
+import { LayoutDashboard, ShoppingCart, Coins, Users, Package } from 'lucide-react';
 import StatsCard from '@/components/admin/StatsCard/StatsCard';
 import VisitorAnalyticsSection from '@/components/admin/VisitorAnalytics/VisitorAnalyticsSection';
 import RecentUpdates from '@/components/home/RecentUpdates/RecentUpdates';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
 import styles from './page.module.scss';
 
 export const metadata = {
@@ -109,7 +112,7 @@ export default async function AdminDashboardPage() {
             id: 'orders',
             title: 'سفارش‌های دوره جاری',
             value: formatCount(totalOrders),
-            icon: '🛒',
+            icon: <ShoppingCart size={22} aria-hidden="true" />,
             accentColor: 'var(--color-text-primary)', // gold – رنگ اصلی پروژه
             subtitle: allTimeOrders !== null ? `کل تاریخچه: ${formatCount(allTimeOrders)} سفارش` : 'دوره تسویه‌نشده جاری',
             isError: totalOrders === null,
@@ -118,7 +121,7 @@ export default async function AdminDashboardPage() {
             id: 'revenue',
             title: 'درآمد دوره جاری',
             value: formatCurrency(totalRevenue),
-            icon: '💰',
+            icon: <Coins size={22} aria-hidden="true" />,
             accentColor: 'var(--color-success)', // سبز برای درآمد
             subtitle: allTimeRevenue !== null ? `کل تاریخچه: ${formatCurrency(allTimeRevenue)}` : 'آماده تسویه با فروشندگان',
             isError: totalRevenue === null,
@@ -127,7 +130,7 @@ export default async function AdminDashboardPage() {
             id: 'users',
             title: 'کاربران ثبت‌نام‌شده',
             value: formatCount(totalUsers),
-            icon: '👥',
+            icon: <Users size={22} aria-hidden="true" />,
             accentColor: 'var(--color-blue-light)', // آبی برای کاربران
             subtitle: 'کل حساب‌های فعال',
             isError: totalUsers === null,
@@ -136,7 +139,7 @@ export default async function AdminDashboardPage() {
             id: 'products',
             title: 'محصولات',
             value: formatCount(totalProducts),
-            icon: '📦',
+            icon: <Package size={22} aria-hidden="true" />,
             accentColor: 'var(--color-error)', // بنفش برای محصولات (تغییر به ارور/قرمز برای تم)
             subtitle: 'موجود در فروشگاه',
             isError: totalProducts === null,
@@ -144,21 +147,12 @@ export default async function AdminDashboardPage() {
     ];
 
     return (
-        <div className={styles.page}>
-
-            {/* ── سرصفحه خوش‌آمدگویی ────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <h1 className={styles.page__title}>
-                    خوش آمدید،{' '}
-                    <span className={styles.page__title_name}>
-                        {session?.user?.name || 'مدیر'}
-                    </span>{' '}
-                    👋
-                </h1>
-                <p className={styles.page__subtitle}>
-                    در اینجا خلاصه‌ای از وضعیت فروشگاه را مشاهده می‌کنید.
-                </p>
-            </header>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={LayoutDashboard}
+                title={`خوش آمدید، ${session?.user?.name || 'مدیر'}`}
+                subtitle="در اینجا خلاصه‌ای از وضعیت فروشگاه را مشاهده می‌کنید."
+            />
 
             {/* ── بخش عنوان آمار ─────────────────────────────────────── */}
             <section aria-labelledby="stats-heading">
@@ -190,6 +184,6 @@ export default async function AdminDashboardPage() {
 
             <RecentUpdates />
 
-        </div>
+        </AdminPage>
     );
 }

@@ -4,11 +4,14 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { Package, Plus } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminProducts } from '@/lib/admin/adminProductsApi';
 import ProductsTable from '@/components/admin/Products/ProductsTable';
-import Link from 'next/link';
-import styles from '../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminButton from '@/components/admin/Shared/AdminButton';
+import { AdminErrorState } from '@/components/admin/Shared/AdminStates';
 
 export const metadata = {
     title: 'مدیریت محصولات',
@@ -22,49 +25,28 @@ export default async function AdminProductsPage() {
 
     const { products, meta, error } = await getAdminProducts(jwt, { page: 1, pageSize: 50 });
 
+    const countText = meta?.pagination
+        ? `${new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} محصول`
+        : undefined;
+
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ───────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <h1 className={styles.page__title}>مدیریت محصولات</h1>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={Package}
+                title="مدیریت محصولات"
+                count={countText}
+                actions={
+                    <AdminButton variant="primary" href="/admin/products/new" icon={Plus}>
+                        محصول جدید
+                    </AdminButton>
+                }
+            />
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    {meta?.pagination && (
-                        <span className={styles.page__count}>
-                            {new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} محصول
-                        </span>
-                    )}
-                    <Link
-                        href="/admin/products/new"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            padding: '0.6rem 1.25rem',
-                            borderRadius: '8px',
-                            background: 'var(--color-title-hover)',
-                            color: 'var(--color-bg-primary)',
-                            fontWeight: 'var(--font-weight-bold)',
-                            fontSize: 'var(--font-sm)',
-                            textDecoration: 'none',
-                            transition: 'opacity 0.2s',
-                        }}
-                    >
-                        ➕ محصول جدید
-                    </Link>
-                </div>
-            </header>
-
-            {/* ── خطا ──────────────────────────────────────────────────── */}
             {error && (
-                <div className={styles.page__error}>
-                    <span>⚠️</span>
-                    <p>اتصال به سرور ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست.</p>
-                </div>
+                <AdminErrorState message="اتصال به سرور ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست." />
             )}
 
-            {/* ── جدول همراه با Lazy Loading ───────────────────────────── */}
             {!error && <ProductsTable initialProducts={products} initialMeta={meta} />}
-        </div>
+        </AdminPage>
     );
 }

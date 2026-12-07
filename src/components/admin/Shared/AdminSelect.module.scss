@@ -1,4 +1,4 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 
 .selectWrapper {
     position: relative;
@@ -11,16 +11,16 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    min-height: 44px;
+    padding: 0 12px;
+    min-height: var(--admin-control-h);
     min-width: 160px;
-    background-color: fade(var(--color-black), 15%);
-    border: 1px solid fade(var(--color-primary), 12%);
-    border-radius: 10px;
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
     color: var(--color-card-text);
     font-family: inherit;
     font-size: var(--font-sm);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     cursor: pointer;
     transition: all 0.2s ease;
     box-shadow: inset 0 2px 4px fade(var(--color-black), 20%);
@@ -94,12 +94,12 @@
     width: max-content;
     min-width: 175px;
     max-width: 280px;
-    background: rgba(6, 24, 24, 0.97);
+    background: fade(var(--color-bg-primary), 97%);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid fade(var(--color-primary), 25%);
-    border-radius: 12px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.35);
+    border-radius: var(--admin-radius);
+    box-shadow: 0 12px 32px fade(var(--color-black), 60%), 0 4px 12px fade(var(--color-black), 35%);
     padding: 6px;
     z-index: 100;
     display: flex;
@@ -133,7 +133,7 @@
     color: var(--color-card-text);
     font-family: inherit;
     font-size: var(--font-sm);
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     text-align: right;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -148,7 +148,7 @@
     &--selected {
         background-color: fade(var(--color-title-hover), 20%);
         color: var(--color-title-hover);
-        font-weight: 600;
+        font-weight: var(--font-weight-bold);
 
         &:hover {
             background-color: fade(var(--color-title-hover), 24%);

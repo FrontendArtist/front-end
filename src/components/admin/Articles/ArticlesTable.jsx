@@ -8,6 +8,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, XCircle, Info, FileText, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import styles from './Articles.module.scss';
 import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
@@ -38,7 +39,11 @@ function useToast() {
     return { toasts, addToast };
 }
 
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
+const TOAST_ICONS = {
+    success: <CheckCircle2 size={16} aria-hidden="true" />,
+    error: <XCircle size={16} aria-hidden="true" />,
+    info: <Info size={16} aria-hidden="true" />,
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ArticlesTable
@@ -168,22 +173,22 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
             <AdminTableContainer>
                 {/* ── Toolbar ───────────────────────────────────────────── */}
                 <AdminToolbar>
-                    <AdminSearch
-                        placeholder="جستجو (عنوان، اسلاگ)..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
                     <span className={styles.toolbar__count}>
                         {searchQuery.trim()
                             ? `${new Intl.NumberFormat('fa-IR').format(filtered.length)} مقاله یافت‌شده`
                             : `نمایش ${new Intl.NumberFormat('fa-IR').format(articles.length)} از ${new Intl.NumberFormat('fa-IR').format(totalArticles)} مقاله`}
                     </span>
+                    <AdminSearch
+                        placeholder="جستجو (عنوان، اسلاگ)..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
                 </AdminToolbar>
 
                 {/* ── Table ─────────────────────────────────────────────── */}
                 {filtered.length === 0 ? (
                     <div className={styles.emptyState}>
-                        <span className={styles.emptyIcon}>📝</span>
+                        <FileText size={32} className={styles.emptyIcon} aria-hidden="true" />
                         <p>مقاله‌ای یافت نشد.</p>
                     </div>
                 ) : (
@@ -205,7 +210,9 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
                                                 className={styles.thumbnail}
                                             />
                                         ) : (
-                                            <div className={styles.thumbnailPlaceholder}>📷</div>
+                                            <div className={styles.thumbnailPlaceholder}>
+                                                <ImageIcon size={20} aria-hidden="true" />
+                                            </div>
                                         )}
                                     </td>
 
@@ -253,16 +260,18 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
                                             <AdminButton
                                                 href={`/admin/articles/${article.documentId}`}
                                                 variant="edit"
+                                                icon={Pencil}
                                                 title="ویرایش مقاله"
                                             >
-                                                ✏️ ویرایش
+                                                ویرایش
                                             </AdminButton>
                                             <AdminButton
                                                 variant="delete"
+                                                icon={Trash2}
                                                 onClick={() => setDeleteTarget(article)}
                                                 title="حذف مقاله"
                                             >
-                                                🗑 حذف
+                                                حذف
                                             </AdminButton>
                                         </div>
                                     </td>

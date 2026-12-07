@@ -4,11 +4,14 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { BookOpen, Plus } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminCoursesAll } from '@/lib/admin/adminCoursesApi';
 import CoursesTable from '@/components/admin/Courses/CoursesTable';
-import Link from 'next/link';
-import styles from '../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminButton from '@/components/admin/Shared/AdminButton';
+import { AdminErrorState } from '@/components/admin/Shared/AdminStates';
 
 export const metadata = {
     title: 'مدیریت دوره‌ها',
@@ -22,49 +25,28 @@ export default async function AdminCoursesPage() {
 
     const { courses, meta, error } = await getAdminCoursesAll(jwt, { page: 1, pageSize: 50 });
 
+    const countText = meta?.pagination
+        ? `${new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} دوره`
+        : undefined;
+
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ───────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <h1 className={styles.page__title}>مدیریت دوره‌ها</h1>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={BookOpen}
+                title="مدیریت دوره‌ها"
+                count={countText}
+                actions={
+                    <AdminButton variant="primary" href="/admin/courses/new" icon={Plus}>
+                        دوره جدید
+                    </AdminButton>
+                }
+            />
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    {meta?.pagination && (
-                        <span className={styles.page__count}>
-                            {new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} دوره
-                        </span>
-                    )}
-                    <Link
-                        href="/admin/courses/new"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            padding: '0.6rem 1.25rem',
-                            borderRadius: '8px',
-                            background: 'var(--color-title-hover)',
-                            color: 'var(--color-bg-primary)',
-                            fontWeight: 'var(--font-weight-bold)',
-                            fontSize: 'var(--font-sm)',
-                            textDecoration: 'none',
-                            transition: 'opacity 0.2s',
-                        }}
-                    >
-                        ➕ دوره جدید
-                    </Link>
-                </div>
-            </header>
-
-            {/* ── خطا ──────────────────────────────────────────────────── */}
             {error && (
-                <div className={styles.page__error}>
-                    <span>⚠️</span>
-                    <p>اتصال به سرور ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست.</p>
-                </div>
+                <AdminErrorState message="اتصال به سرور ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست." />
             )}
 
-            {/* ── جدول ─────────────────────────────────────────────────── */}
             {!error && <CoursesTable initialCourses={courses} initialMeta={meta} />}
-        </div>
+        </AdminPage>
     );
 }

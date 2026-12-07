@@ -1,3 +1,5 @@
+@use '@/styles/base/mixins' as *;
+
 /**
  * @file src/app/admin/admin.module.scss
  * @description Layout styles for the Admin Dashboard wrapper.
@@ -37,7 +39,7 @@
      * Responsive: on tablet/mobile the sidebar collapses, so we reduce
      * padding to avoid cramped layouts.
      */
-        @media (max-width: 768px) {
+        @include respond(md) {
             padding: 20px 16px;
         }
     }

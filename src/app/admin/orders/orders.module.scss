@@ -2,114 +2,36 @@
 
 /**
  * @file src/app/admin/orders/orders.module.scss
- * @description استایل صفحه مدیریت سفارش‌ها
+ * @description اسکلت بارگذاری صفحهٔ سفارش‌ها
  */
 
 .page {
     display: flex;
     flex-direction: column;
-    gap: 32px;
-
-    &__header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-
-    &__title {
-        font-size: var(--font-xl);
-
-        @include respond(lg) {
-            font-size: var(--font-lg);
-        }
-
-        font-weight: var(--font-weight-bold);
-        color: var(--color-text-primary);
-        margin: 0;
-    }
-
-    &__count {
-        font-size: var(--font-sm);
-        color: rgba(255, 250, 234, 0.5);
-        background: rgba(246, 217, 130, 0.08);
-        padding: 6px 14px;
-        border-radius: 20px;
-        border: 1px solid rgba(246, 217, 130, 0.15);
-    }
-
-    &__error {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 20px 24px;
-        background: rgba(255, 80, 80, 0.08);
-        border: 1px solid rgba(255, 80, 80, 0.2);
-        border-radius: 12px;
-        color: #ff9999;
-        font-size: var(--font-sm);
-
-        span {
-            font-size: var(--font-xl);
-        }
-
-        p {
-            margin: 0;
-        }
-    }
-
-    &__titleRow {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-
-    &__subtitle {
-        margin: 4px 0 0;
-        font-size: var(--font-sm);
-        color: fade(var(--color-card-text), 62%);
-    }
-
-    &__actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-}
-
-.backLink {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 9px 16px;
-    border-radius: 10px;
-    border: 1px solid fade(var(--color-primary), 12%);
-    background: fade(var(--color-primary), 5%);
-    color: var(--color-card-text);
-    font-size: var(--font-sm);
-    text-decoration: none;
-    transition: background-color 0.2s, border-color 0.2s;
-
-    &:hover {
-        border-color: fade(var(--color-gold), 45%);
-        background: fade(var(--color-gold), 10%);
-    }
+    gap: var(--admin-gap-page);
 }
 
 /* اسکلت بارگذاری مشترک زیرصفحه‌های سفارش */
 .skeleton {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--admin-gap);
 
     span {
         display: block;
-        border-radius: 12px;
-        background: linear-gradient(90deg, fade(var(--color-primary), 5%) 25%, fade(var(--color-primary), 11%) 50%, fade(var(--color-primary), 5%) 75%);
+        border-radius: var(--admin-radius);
+        background: linear-gradient(
+            90deg,
+            var(--admin-surface) 25%,
+            var(--admin-surface-hover) 50%,
+            var(--admin-surface) 75%
+        );
         background-size: 200% 100%;
         animation: shimmer 1.3s ease-in-out infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation: none;
+        }
     }
 
     &--title {

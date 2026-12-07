@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-    Plus, Search, X, ChevronLeft, AlertTriangle, PackageX, CheckCircle2, Inbox, RotateCcw, Info, Filter,
+    Plus, Search, X, ChevronLeft, AlertTriangle, PackageX, CheckCircle2, Inbox, RotateCcw, Info, Filter, ShoppingCart,
 } from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
@@ -23,6 +23,9 @@ import { getFinancialStatusConfig } from '@/lib/admin/orderTracking';
 import { getRowShippingBadge, getCarrierReturnBadge, getCarrierAlertBadge, getClosedParcelRefundRowBadge, RESTOCK_BADGE_TOOLTIP, shortOrderNumber, faNumber, splitDateTime } from '@/lib/admin/orderDisplay';
 import { useAdminToast, AdminToastViewport } from '../../Shared/AdminToast';
 import AdminLazyLoad from '../../Shared/AdminLazyLoad';
+import AdminPage from '../../Shared/AdminPage';
+import AdminPageHeader from '../../Shared/AdminPageHeader';
+import AdminButton from '../../Shared/AdminButton';
 import OrderDrawer from '../OrderDrawer/OrderDrawer';
 import { addListedRefund } from '@/lib/closedParcelRefund';
 import styles from './ByeMoneyOrders.module.scss';
@@ -308,20 +311,19 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
     const isEmpty = !loading && !error && rows.length === 0;
 
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ─────────────────────────────────────────────── */}
-            <header className={styles.header}>
-                <div>
-                    <h1 className={styles.header__title}>سفارش‌ها</h1>
-                    <p className={styles.header__subtitle}>سفارش‌های پرداخت با نور (سامانه مالی)</p>
-                </div>
-                {canCreateManual && (
-                    <Link href="/admin/orders/new" className={styles.primaryBtn}>
-                        <Plus size={16} aria-hidden="true" />
-                        ثبت دستی
-                    </Link>
-                )}
-            </header>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={ShoppingCart}
+                title="سفارش‌ها"
+                subtitle="سفارش‌های پرداخت با نور (سامانه مالی)"
+                actions={
+                    canCreateManual && (
+                        <AdminButton variant="primary" href="/admin/orders/new" icon={Plus}>
+                            ثبت دستی
+                        </AdminButton>
+                    )
+                }
+            />
 
             {/* ── خط هشدار ───────────────────────────────────────────── */}
             {showAlertLine && (
@@ -595,6 +597,6 @@ export default function ByeMoneyOrders({ initialData, initialKey }) {
             )}
 
             <AdminToastViewport toasts={toasts} onDismiss={dismiss} />
-        </div>
+        </AdminPage>
     );
 }

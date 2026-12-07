@@ -16,7 +16,11 @@ import {
     Check,
     User,
     Phone,
+    Calendar,
 } from 'lucide-react';
+import AdminPage from '../Shared/AdminPage';
+import AdminPageHeader from '../Shared/AdminPageHeader';
+import AdminButton from '../Shared/AdminButton';
 import {
     fetchGatewayReview,
     resolveGatewayReview,
@@ -419,29 +423,28 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
     const inputClass = styles.resolutionSection__input;
 
     return (
-        <div className={styles.page} dir="rtl">
-            {/* سرصفحه */}
-            <div className={styles.header}>
-                <div>
-                    <Link href="/admin/gateway-reviews" className={styles.backLink}>
-                        <ArrowRight size={16} />
-                        بازگشت به فهرست پرونده‌ها
-                    </Link>
-                    <h1 className={styles.header__title}>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={ShieldAlert}
+                title={
+                    <>
                         بررسی پرونده پرداخت <span className={styles.codeCell}>{data.clientReferenceCode}</span>
-                    </h1>
-                </div>
-                <div className={styles.header__actions}>
-                    <button
-                        className={`${styles.btn} ${styles['btn--secondary']}`}
+                    </>
+                }
+                backHref="/admin/gateway-reviews"
+                backLabel="بازگشت به فهرست پرونده‌ها"
+                actions={
+                    <AdminButton
+                        variant="secondary"
                         disabled={busy}
+                        loading={busy}
+                        icon={RotateCw}
                         onClick={() => refresh()}
                     >
-                        <RotateCw size={15} style={{ animation: busy ? 'spin 0.8s linear infinite' : 'none' }} />
                         به‌روزرسانی وضعیت
-                    </button>
-                </div>
-            </div>
+                    </AdminButton>
+                }
+            />
 
             {error && (
                 <div role="alert" className={`${styles.alert} ${styles['alert--error']}`}>
@@ -638,7 +641,7 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
                                             />
                                             {depositDate && (
                                                 <span className={styles.shamsiDatePreview}>
-                                                    📅 معادل شمسی: {toShamsiLong(depositDate)}
+                                                    <Calendar size={14} aria-hidden="true" /> معادل شمسی: {toShamsiLong(depositDate)}
                                                 </span>
                                             )}
                                         </Field>
@@ -717,7 +720,7 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
                                         />
                                         {checkedDate && (
                                             <span className={styles.shamsiDatePreview}>
-                                                📅 معادل شمسی: {toShamsiLong(checkedDate)}
+                                                <Calendar size={14} aria-hidden="true" /> معادل شمسی: {toShamsiLong(checkedDate)}
                                             </span>
                                         )}
                                     </Field>
@@ -829,7 +832,7 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
                                             <p>
                                                 تاریخ بررسی: <strong>{reportDate(item.evidence.checkedReportDate)}</strong> | نتیجه واریز:{' '}
                                                 <span className={item.evidence.matchingDepositFound ? styles['text--success'] : styles['text--muted']}>
-                                                    {item.evidence.matchingDepositFound ? 'منطبق ✓' : 'نامنطبق ✗'}
+                                                    {item.evidence.matchingDepositFound ? 'منطبق' : 'نامنطبق'}
                                                 </span>
                                             </p>
                                             {item.evidence.matchingDepositFound && (
@@ -887,7 +890,7 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
                                             <p>شماره ارجاع بانک (RRN): <code>{d.bankReferenceNumber}</code></p>
                                         )}
                                         {d.verifySuccess != null && (
-                                            <p>نتیجه بررسی بانک: {d.verifySuccess ? 'موفق ✓' : 'ناموفق ✗'}</p>
+                                            <p>نتیجه بررسی بانک: {d.verifySuccess ? 'موفق' : 'ناموفق'}</p>
                                         )}
                                         {d.note && <p className={styles.reviewAudit__note}>{d.note}</p>}
 
@@ -948,6 +951,6 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
                     </section>
                 </div>
             </div>
-        </div>
+        </AdminPage>
     );
 }

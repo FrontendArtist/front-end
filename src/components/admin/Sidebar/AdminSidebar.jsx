@@ -21,6 +21,7 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
     LayoutDashboard,  // Dashboard overview icon
+    Settings,         // Brand icon
     ShoppingCart,     // Orders icon
     Scale,            // Settlements & archive icon
     History,          // Legacy (Strapi) orders icon
@@ -164,7 +165,9 @@ export default function AdminSidebar({ user, financialOnly = false }) {
 
             {/* ── Brand / Logo Area ──────────────────────────────────────────── */}
             <div className={styles.sidebar__brand}>
-                <span className={styles.sidebar__brand_icon}>⚙</span>
+                <span className={styles.sidebar__brand_icon}>
+                    <Settings size={20} aria-hidden="true" />
+                </span>
                 <span className={styles.sidebar__brand_title}>پنل ادمین</span>
             </div>
 

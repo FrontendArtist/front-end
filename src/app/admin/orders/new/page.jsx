@@ -8,7 +8,7 @@ import { authOptions, isUserAdmin } from '@/lib/auth';
 import { getStrapiBaseUrl } from '@/lib/api';
 import { redirect } from 'next/navigation';
 import ManualOrderForm from '@/components/admin/Orders/ManualOrderForm/ManualOrderForm';
-import styles from '../orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
 
 const STRAPI_BASE_URL = getStrapiBaseUrl();
 const STRAPI_TOKEN = process.env.STRAPI_API_TOKEN;
@@ -70,8 +70,8 @@ export default async function NewManualOrderPage() {
     const courses = await getPublishedCourses(session.user.jwt);
 
     return (
-        <div className={styles.page}>
+        <AdminPage variant="form">
             <ManualOrderForm initialCourses={courses} />
-        </div>
+        </AdminPage>
     );
 }

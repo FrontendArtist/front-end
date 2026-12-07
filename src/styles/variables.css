@@ -83,14 +83,14 @@
        ========================= */
    --color-success: #10b981;
    --color-success-dark: #047857;
-   --color-success-border: color-mix(in srgb, var(--color-success) var(--op-20), transparent);
+   --color-success-border: color-mix(in srgb, var(--color-success) 20%, transparent);
    --color-success-green-badge: rgba(26, 153, 91, 0.9);
    --color-success-green-text: #1a995b;
    --color-success-light: #86efac;
 
    --color-error: #ff6b6b;
    --color-error-darker: #a93226;
-   --color-error-border: color-mix(in srgb, var(--color-error) var(--op-20), transparent);
+   --color-error-border: color-mix(in srgb, var(--color-error) 20%, transparent);
 
    --color-warning: #fccd4d;
    --color-warning-amber: #f59e0b;
@@ -111,4 +111,26 @@
    --color-blue-light: #6ab4ff;
    --color-blue-light-93: #93c5fd;
    --color-accent-indigo: #a5b4fc;
+
+   /* =========================
+       ADMIN PANEL TOKENS
+       ========================= */
+   --admin-surface: color-mix(in srgb, var(--color-black) 15%, transparent);
+   --admin-surface-hover: color-mix(in srgb, var(--color-black) 24%, transparent);
+   --admin-surface-subtle: color-mix(in srgb, var(--color-black) 10%, transparent);
+   --admin-line: color-mix(in srgb, var(--color-primary) 12%, transparent);
+   --admin-line-strong: color-mix(in srgb, var(--color-primary) 24%, transparent);
+   --admin-muted: color-mix(in srgb, var(--color-card-text) 62%, transparent);
+   --admin-accent: var(--color-title-hover);
+   --admin-accent-soft: color-mix(in srgb, var(--color-primary) 8%, transparent);
+   --admin-radius-sm: 8px;
+   --admin-radius: 12px;
+   --admin-radius-lg: 16px;
+   --admin-radius-pill: 999px;
+   --admin-gap-page: 24px;
+   --admin-gap: 12px;
+   --admin-card-pad: 20px;
+   --admin-form-max: 880px;
+   --admin-control-h: 40px;
+   --admin-control-h-sm: 32px;
 }

@@ -1,0 +1,84 @@
+@use '@/styles/base/mixins' as *;
+
+.field {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--admin-muted);
+    margin-bottom: 6px;
+}
+
+.required {
+    color: var(--color-error);
+}
+
+.control {
+    width: 100%;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+    font-family: inherit;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-regular);
+    color: var(--color-card-text);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+
+    &::placeholder {
+        color: var(--admin-muted);
+    }
+
+    &:focus {
+        outline: none;
+        border-color: var(--admin-accent);
+        background: var(--admin-surface-hover);
+        box-shadow: 0 0 0 3px fade(var(--admin-accent), 15%);
+    }
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    &--error {
+        border-color: var(--color-error);
+
+        &:focus {
+            border-color: var(--color-error);
+            box-shadow: 0 0 0 3px fade(var(--color-error), 15%);
+        }
+    }
+}
+
+.input {
+    height: var(--admin-control-h);
+    padding: 0 12px;
+}
+
+.textarea {
+    min-height: 96px;
+    padding: 10px 12px;
+    resize: vertical;
+    line-height: var(--line-height-md);
+}
+
+.hint {
+    margin: 6px 0 0;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-regular);
+    color: var(--admin-muted);
+}
+
+.error {
+    margin: 6px 0 0;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-error);
+}

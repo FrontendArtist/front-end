@@ -6,12 +6,14 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { Package } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminProductById, getAdminCategories, getAdminTags } from '@/lib/admin/adminProductsApi';
 import ProductForm from '@/components/admin/Products/ProductForm';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import styles from '../../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminBadge from '@/components/admin/Shared/AdminBadge';
 
 export async function generateMetadata({ params }) {
     const { id } = await params;
@@ -40,33 +42,20 @@ export default async function AdminEditProductPage({ params }) {
     const { product } = productResult;
 
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ───────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <Link
-                        href="/admin/products"
-                        style={{
-                            color: 'var(--color-text-primary)',
-                            opacity: 0.7,
-                            textDecoration: 'none',
-                            fontSize: 'var(--font-sm)',
-                        }}
-                    >
-                        ← بازگشت به لیست
-                    </Link>
-                    <h1 className={styles.page__title} style={{ margin: 0 }}>
-                        ویرایش: {product.title}
-                    </h1>
-                </div>
+        <AdminPage variant="form">
+            <AdminPageHeader
+                icon={Package}
+                title={`ویرایش: ${product.title}`}
+                backHref="/admin/products"
+                backLabel="بازگشت به لیست"
+                actions={
+                    <AdminBadge variant={product.publishedAt ? 'published' : 'draft'}>
+                        {product.publishedAt ? 'منتشر شده' : 'پیش‌نویس'}
+                    </AdminBadge>
+                }
+            />
 
-                <span className={styles.page__count}>
-                    {product.publishedAt ? '✅ منتشر شده' : '📝 پیش‌نویس'}
-                </span>
-            </header>
-
-            {/* ── فرم ──────────────────────────────────────────────────── */}
             <ProductForm product={product} categories={categories} tags={tags} />
-        </div>
+        </AdminPage>
     );
 }

@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { PackageX } from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
+import AdminConfirmDialog from '../Shared/AdminConfirmDialog';
 import styles from './PendingRestockNotice.module.scss';
 
 const PENDING_URL = '/api/admin/physical-purchases/pending-restocks';
@@ -42,6 +43,7 @@ export default function PendingRestockNotice({ cartId, items, onCleared }) {
     const [restocks, setRestocks] = useState([]);
     const [busyId, setBusyId] = useState(null);
     const [message, setMessage] = useState(null);
+    const [confirmTarget, setConfirmTarget] = useState(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -91,8 +93,14 @@ export default function PendingRestockNotice({ cartId, items, onCleared }) {
     };
 
     const resolve = (restock) => {
-        const confirmed = window.confirm('آیا موجودی این کالا را در سایت دستی اصلاح کرده‌اید؟ با تأیید، این هشدار بسته می‌شود.');
-        if (confirmed) run(restock, 'resolve');
+        setConfirmTarget(restock);
+    };
+
+    const confirmResolve = async () => {
+        if (!confirmTarget) return;
+        const target = confirmTarget;
+        setConfirmTarget(null);
+        await run(target, 'resolve');
     };
 
     if (restocks.length === 0) return null;
@@ -139,6 +147,16 @@ export default function PendingRestockNotice({ cartId, items, onCleared }) {
                 </section>
             ))}
             {message && <p className={styles.notice__message} role="status">{message}</p>}
+            <AdminConfirmDialog
+                isOpen={Boolean(confirmTarget)}
+                onClose={() => !busyId && setConfirmTarget(null)}
+                onConfirm={confirmResolve}
+                title="تأیید اصلاح موجودی"
+                message="آیا موجودی این کالا را در سایت دستی اصلاح کرده‌اید؟ با تأیید، این هشدار بسته می‌شود."
+                confirmLabel="تأیید"
+                variant="success"
+                loading={Boolean(busyId)}
+            />
         </div>
     );
 }

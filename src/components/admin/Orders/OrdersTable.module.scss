@@ -1,4 +1,4 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 /**
  * @file src/components/admin/Orders/OrdersTable.module.scss
  * @description استایل جدول سفارش‌ها، مودال‌ها و المان‌های مشترک
@@ -192,7 +192,7 @@ $transition: 0.2s ease;
     border: none;
     cursor: pointer;
     color: $muted;
-    font-size: 10px;
+    font-size: var(--font-xs);
     padding: 6px;
     border-radius: 6px;
     transition: all 0.2s ease;
@@ -548,7 +548,7 @@ $transition: 0.2s ease;
     color: $muted;
 
     span {
-        font-size: 48px;
+        font-size: var(--font-4xl);
     }
 
     p {
@@ -599,7 +599,7 @@ $transition: 0.2s ease;
     padding: 28px;
     animation: slideUp 0.25s ease;
 
-    @media (max-width: 480px) {
+    @include respond(sm) {
         padding: 20px;
         border-radius: 14px;
     }
@@ -693,7 +693,7 @@ $transition: 0.2s ease;
             padding: 32px;
 
             span {
-                font-size: var(---font-3xl);
+                font-size: var(--font-3xl);
             }
 
             p {
@@ -1014,7 +1014,7 @@ $transition: 0.2s ease;
     text-align: center;
 
     span {
-        font-size: 2.5rem;
+        font-size: var(--font-3xl);
     }
 
     p {
@@ -1054,7 +1054,7 @@ $transition: 0.2s ease;
     padding: 0;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 20px fade(var(--color-black), 20%);
     overflow: hidden;
 
     &__toggle {
@@ -1156,13 +1156,13 @@ $transition: 0.2s ease;
     }
 
     &__value {
-        font-size: 1.15rem;
+        font-size: var(--font-lg);
         font-weight: var(--font-weight-bold);
         color: var(--color-text-primary);
     }
 
     &__valueSuccess {
-        font-size: 1.25rem;
+        font-size: var(--font-lg);
         font-weight: var(--font-weight-bold);
         color: var(--color-success);
         text-shadow: 0 0 10px fade(var(--color-success), 25%);
@@ -1224,8 +1224,8 @@ $transition: 0.2s ease;
     &__badge {
         background: var(--color-title-hover);
         color: var(--color-bg-primary);
-        font-size: 0.7rem;
-        font-weight: bold;
+        font-size: var(--font-xs);
+        font-weight: var(--font-weight-bold);
         padding: 1px 6px;
         border-radius: 10px;
     }
@@ -1235,8 +1235,8 @@ $transition: 0.2s ease;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: linear-gradient(135deg, var(--color-success) 0%, #1db954 100%);
-    color: #ffffff;
+    background: var(--color-success);
+    color: var(--color-white);
     border: none;
     padding: 9px 18px;
     border-radius: 8px;
@@ -1329,7 +1329,7 @@ $transition: 0.2s ease;
         background: none;
         border: none;
         color: var(--color-success);
-        font-size: 1.2rem;
+        font-size: var(--font-lg);
         cursor: pointer;
         padding: 0 4px;
         opacity: 0.7;
@@ -1374,9 +1374,9 @@ $transition: 0.2s ease;
     border-radius: 6px;
     font-size: var(--font-xs);
     font-weight: var(--font-weight-bold);
-    background: rgba(16, 185, 129, 0.15);
-    color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    background: fade(var(--color-success), 15%);
+    color: var(--color-success);
+    border: 1px solid fade(var(--color-success), 30%);
 }
 
 .onlinePayBadgePending {
@@ -1387,9 +1387,9 @@ $transition: 0.2s ease;
     border-radius: 6px;
     font-size: var(--font-xs);
     font-weight: var(--font-weight-bold);
-    background: rgba(245, 158, 11, 0.15);
-    color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.3);
+    background: fade(var(--color-warning-amber), 15%);
+    color: var(--color-warning);
+    border: 1px solid fade(var(--color-warning-amber), 30%);
 }
 
 .onlinePayBadgeFailed {
@@ -1400,9 +1400,9 @@ $transition: 0.2s ease;
     border-radius: 6px;
     font-size: var(--font-xs);
     font-weight: var(--font-weight-bold);
-    background: rgba(239, 68, 68, 0.15);
-    color: #f87171;
-    border: 1px solid rgba(239, 68, 68, 0.3);
+    background: fade(var(--color-error), 15%);
+    color: var(--color-error);
+    border: 1px solid fade(var(--color-error), 30%);
 }
 
 
@@ -1410,25 +1410,25 @@ $transition: 0.2s ease;
 
 
 .copyBtn {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
     color: var(--color-text-secondary);
     border-radius: 4px;
     padding: 2px 8px;
-    font-size: 11px;
+    font-size: var(--font-xs);
     cursor: pointer;
     transition: all 0.2s ease;
     white-space: nowrap;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.18);
+        background: var(--admin-surface-hover);
         color: var(--color-text-primary);
     }
 
     &Success {
-        background: rgba(16, 185, 129, 0.25) !important;
-        border-color: rgba(16, 185, 129, 0.5) !important;
-        color: #34d399 !important;
+        background: fade(var(--color-success), 25%) !important;
+        border-color: fade(var(--color-success), 50%) !important;
+        color: var(--color-success) !important;
     }
 }
 
@@ -1534,7 +1534,7 @@ $transition: 0.2s ease;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px 16px;
 
-    @media (max-width: 768px) {
+    @include respond(md) {
         grid-template-columns: 1fr;
     }
 }

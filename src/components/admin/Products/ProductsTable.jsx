@@ -15,6 +15,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, XCircle, Info, Package, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import styles from './Products.module.scss';
 import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
@@ -45,7 +46,11 @@ function useToast() {
     return { toasts, addToast };
 }
 
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
+const TOAST_ICONS = {
+    success: <CheckCircle2 size={16} aria-hidden="true" />,
+    error: <XCircle size={16} aria-hidden="true" />,
+    info: <Info size={16} aria-hidden="true" />,
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ProductsTable
@@ -152,20 +157,20 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
             <AdminTableContainer>
                 {/* ── Toolbar ───────────────────────────────────────────── */}
                 <AdminToolbar>
+                    <span className={styles.toolbar__count}>
+                        نمایش {new Intl.NumberFormat('fa-IR').format(filtered.length)} از {new Intl.NumberFormat('fa-IR').format(totalProducts || filtered.length)} محصول
+                    </span>
                     <AdminSearch
                         placeholder="جستجو (نام، اسلاگ)..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                    <span className={styles.toolbar__count}>
-                        نمایش {new Intl.NumberFormat('fa-IR').format(filtered.length)} از {new Intl.NumberFormat('fa-IR').format(totalProducts || filtered.length)} محصول
-                    </span>
                 </AdminToolbar>
 
                 {/* ── Table ─────────────────────────────────────────────── */}
                 {filtered.length === 0 ? (
                     <div className={styles.emptyState}>
-                        <span className={styles.emptyIcon}>📦</span>
+                        <Package size={32} className={styles.emptyIcon} aria-hidden="true" />
                         <p>محصولی یافت نشد.</p>
                     </div>
                 ) : (
@@ -187,7 +192,9 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                                 className={styles.thumbnail}
                                             />
                                         ) : (
-                                            <div className={styles.thumbnailPlaceholder}>📷</div>
+                                            <div className={styles.thumbnailPlaceholder}>
+                                                <ImageIcon size={20} aria-hidden="true" />
+                                            </div>
                                         )}
                                     </td>
 
@@ -210,10 +217,10 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                                         {new Intl.NumberFormat('fa-IR').format(product.price)}
                                                     </del>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                        <strong style={{ color: '#ffd166' }}>
+                                                        <strong style={{ color: 'var(--admin-accent)' }}>
                                                             {new Intl.NumberFormat('fa-IR').format(Math.round(product.price * (1 - product.discountPercent / 100)))}
                                                         </strong>
-                                                        <span style={{ fontSize: '0.7rem', background: '#ef4444', color: '#fff', padding: '1px 4px', borderRadius: '4px' }}>
+                                                        <span style={{ fontSize: 'var(--font-xs)', background: 'var(--color-error)', color: 'var(--color-white)', padding: '1px 4px', borderRadius: '4px' }}>
                                                             ٪{product.discountPercent}
                                                         </span>
                                                     </div>
@@ -258,16 +265,18 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                             <AdminButton
                                                 href={`/admin/products/${product.documentId}`}
                                                 variant="edit"
+                                                icon={Pencil}
                                                 title="ویرایش محصول"
                                             >
-                                                ✏️ ویرایش
+                                                ویرایش
                                             </AdminButton>
                                             <AdminButton
                                                 variant="delete"
+                                                icon={Trash2}
                                                 onClick={() => setDeleteTarget(product)}
                                                 title="حذف محصول"
                                             >
-                                                🗑 حذف
+                                                حذف
                                             </AdminButton>
                                         </div>
                                     </td>

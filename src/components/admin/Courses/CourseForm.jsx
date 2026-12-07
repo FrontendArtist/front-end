@@ -16,6 +16,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, XCircle, Info, Trash2, Tag, Image as ImageIcon, Layers, List, Save, Send } from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
 import { uploadMedia as uploadMediaApi } from '@/lib/client/admin/mediaClient';
 import { createCourse, updateCourse, deleteCourse } from '@/lib/client/admin/coursesClient';
@@ -35,7 +36,11 @@ function useToast() {
     }, []);
     return { toasts, addToast };
 }
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
+const TOAST_ICONS = {
+    success: <CheckCircle2 size={16} aria-hidden="true" />,
+    error: <XCircle size={16} aria-hidden="true" />,
+    info: <Info size={16} aria-hidden="true" />,
+};
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 function emptyLesson() {
@@ -80,7 +85,7 @@ function LessonRow({ lesson, onChange, onRemove, disabled }) {
                 className={styles.input}
                 value={lesson.videoUrl}
                 onChange={(e) => onChange({ ...lesson, videoUrl: e.target.value })}
-                placeholder="🎬 لینک ویدیو"
+                placeholder="لینک ویدیو"
                 dir="ltr"
                 disabled={disabled}
             />
@@ -89,7 +94,7 @@ function LessonRow({ lesson, onChange, onRemove, disabled }) {
                 className={styles.input}
                 value={lesson.audioUrl}
                 onChange={(e) => onChange({ ...lesson, audioUrl: e.target.value })}
-                placeholder="🎵 لینک صوت"
+                placeholder="لینک صوت"
                 dir="ltr"
                 disabled={disabled}
             />
@@ -108,7 +113,7 @@ function LessonRow({ lesson, onChange, onRemove, disabled }) {
                 onClick={onRemove}
                 disabled={disabled}
             >
-                🗑 حذف
+                <Trash2 size={14} aria-hidden="true" /> حذف
             </button>
         </div>
     );
@@ -600,7 +605,7 @@ export default function CourseForm({ course = null }) {
                                 <button type="button" onClick={() => setQuickDays(7)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۷ روز</button>
                                 <button type="button" onClick={() => setQuickDays(30)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۱ ماه</button>
                                 {discountUntil && (
-                                    <button type="button" onClick={() => setDiscountUntil('')} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px', color: '#ef4444' }}>پاک کردن</button>
+                                    <button type="button" onClick={() => setDiscountUntil('')} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px', color: 'var(--color-error)' }}>پاک کردن</button>
                                 )}
                             </div>
                         </div>
@@ -619,12 +624,12 @@ export default function CourseForm({ course = null }) {
                                 gap: '10px'
                             }}>
                                 <div>
-                                    <span style={{ color: '#ffd166', fontWeight: 'bold' }}>🏷️ شهریه نهایی دوره با تخفیف: </span>
-                                    <strong style={{ fontSize: '1.1rem', color: '#fff', margin: '0 4px' }}>
+                                    <span style={{ color: 'var(--admin-accent)', fontWeight: 'var(--font-weight-bold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><Tag size={14} aria-hidden="true" /> شهریه نهایی دوره با تخفیف: </span>
+                                    <strong style={{ fontSize: 'var(--font-lg)', color: 'var(--color-card-text)', margin: '0 4px' }}>
                                         {Math.round(Number(price) * (1 - Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان
                                     </strong>
                                 </div>
-                                <span style={{ fontSize: '0.85rem', color: '#a7f3d0' }}>
+                                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--color-success-light)' }}>
                                     سود دانشجو: {Math.round(Number(price) * (Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان ({discountPercent}٪)
                                 </span>
                             </div>
@@ -800,7 +805,7 @@ export default function CourseForm({ course = null }) {
                                 tabIndex={0}
                                 aria-label="آپلود رسانه"
                             >
-                                <span className={styles.uploadIcon}>🖼️</span>
+                                <ImageIcon size={28} className={styles.uploadIcon} aria-hidden="true" />
                                 <p>برای آپلود کلیک کنید یا فایل را اینجا بکشید</p>
                                 <p style={{ opacity: 0.55, fontSize: '0.72rem' }}>تصویر یا ویدیو</p>
                                 <input
@@ -819,7 +824,9 @@ export default function CourseForm({ course = null }) {
                          * ══════════════════════════════════════════════════════ */}
                         {isChaptered && (
                             <>
-                                <div className={styles.sectionTitle}>📚 فصل‌های دوره</div>
+                                <div className={styles.sectionTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <Layers size={18} aria-hidden="true" /> فصل‌های دوره
+                                </div>
 
                                 <div className={styles.repeatableList}>
                                     {chapters.length === 0 && (
@@ -855,7 +862,9 @@ export default function CourseForm({ course = null }) {
                          * ══════════════════════════════════════════════════════ */}
                         {!isChaptered && (
                             <>
-                                <div className={styles.sectionTitle}>📋 سرفصل‌های دوره (Curriculum)</div>
+                                <div className={styles.sectionTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <List size={18} aria-hidden="true" /> سرفصل‌های دوره (Curriculum)
+                                </div>
 
                                 <div className={styles.repeatableList}>
                                     {curriculum.length === 0 && (
@@ -891,33 +900,38 @@ export default function CourseForm({ course = null }) {
                     {/* ── Form Actions ──────────────────────────────────── */}
                     <div className={styles.formActions}>
                         {isEdit && (
-                            <button
+                            <AdminButton
                                 type="button"
-                                className={`${styles.btnPrimary} ${styles['btnPrimary--danger']}`}
+                                variant="danger"
+                                icon={Trash2}
                                 onClick={() => setConfirmDelete(true)}
                                 disabled={saving || deleting}
                             >
-                                🗑 حذف دوره
-                            </button>
+                                حذف دوره
+                            </AdminButton>
                         )}
 
-                        <button
+                        <AdminButton
                             type="button"
-                            className={`${styles.btnPrimary} ${styles['btnPrimary--draft']}`}
+                            variant="secondary"
+                            icon={Save}
+                            loading={saving}
                             onClick={() => handleSubmit(false)}
                             disabled={saving}
                         >
-                            {saving ? <span className={styles.spinner} /> : '💾'} ذخیره پیش‌نویس
-                        </button>
+                            ذخیره پیش‌نویس
+                        </AdminButton>
 
-                        <button
+                        <AdminButton
                             type="button"
-                            className={`${styles.btnPrimary} ${styles['btnPrimary--publish']}`}
+                            variant="primary"
+                            icon={Send}
+                            loading={saving}
                             onClick={() => handleSubmit(true)}
                             disabled={saving}
                         >
-                            {saving ? <span className={styles.spinner} /> : '🚀'} انتشار
-                        </button>
+                            انتشار
+                        </AdminButton>
                     </div>
                 </form>
             </div>
@@ -944,7 +958,7 @@ export default function CourseForm({ course = null }) {
                                 type="button"
                                 onClick={handleDelete}
                                 disabled={deleting}
-                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: 'none', background: 'var(--color-error)', color: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'var(--font-sm)', fontWeight: 'bold' }}
+                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: 'none', background: 'var(--color-error)', color: 'var(--color-white)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'var(--font-sm)', fontWeight: 'bold' }}
                             >
                                 {deleting ? 'در حال حذف...' : 'بله، حذف کن'}
                             </button>

@@ -17,6 +17,7 @@ import { AdminToastViewport, useAdminToast } from '@/components/admin/Shared/Adm
 import AdminBadge from '@/components/admin/Shared/AdminBadge';
 import AdminButton from '@/components/admin/Shared/AdminButton';
 import { AdminTable, AdminTableContainer } from '@/components/admin/Shared/AdminTable';
+import { AdminTabs } from '@/components/admin/Shared/AdminTabs';
 import ReceiptPreviewModal from './ReceiptPreviewModal';
 import WithdrawalActionModal from './WithdrawalActionModal';
 import styles from './NoorWithdrawals.module.scss';
@@ -57,17 +58,12 @@ export default function NoorWithdrawalsList() {
     return (
         <div className={styles.listWrap}>
             <div className={styles.toolbar}>
-                <label htmlFor="nw-status-filter">وضعیت</label>
-                <select
-                    id="nw-status-filter"
-                    className={styles.select}
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                >
-                    {Object.entries(WITHDRAWAL_STATUSES).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
-                    ))}
-                </select>
+                <AdminTabs
+                    tabs={Object.entries(WITHDRAWAL_STATUSES).map(([id, label]) => ({ id, label }))}
+                    activeTab={status}
+                    onChange={setStatus}
+                    ariaLabel="فیلتر وضعیت خروج نور"
+                />
                 <span className={styles.hint}>ثبت خروج جدید از ردیف کاربر در صفحهٔ «کاربران» انجام می‌شود.</span>
             </div>
 

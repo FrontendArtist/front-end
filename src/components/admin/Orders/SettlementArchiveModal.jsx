@@ -7,7 +7,7 @@
 
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Folder, Calendar, ShoppingBag, CreditCard, ChevronLeft, Loader2, AlertCircle } from 'lucide-react';
+import { X, Folder, Calendar, ShoppingBag, CreditCard, ChevronLeft, Loader2, AlertCircle, FileText } from 'lucide-react';
 import styles from './OrdersTable.module.scss';
 import { fetchAdminSettlements } from '@/lib/client/admin/ordersClient';
 
@@ -157,7 +157,7 @@ export default function SettlementArchiveModal({
                                 >
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <span style={{ fontSize: '1.2rem' }}>📁</span>
+                                            <Folder size={18} aria-hidden="true" />
                                             <strong style={{ fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
                                                 {s.title}
                                             </strong>
@@ -212,8 +212,9 @@ export default function SettlementArchiveModal({
                                     </div>
 
                                     {s.notes && (
-                                        <p style={{ fontSize: '0.8rem', color: 'var(--color-card-text)', margin: 0, opacity: 0.85 }}>
-                                            📝 {s.notes}
+                                        <p style={{ fontSize: '0.8rem', color: 'var(--color-card-text)', margin: 0, opacity: 0.85, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                            <FileText size={14} aria-hidden="true" />
+                                            <span>{s.notes}</span>
                                         </p>
                                     )}
 

@@ -62,16 +62,17 @@ describe('PendingRestockNotice (BND-05)', () => {
 
   test('بستن دستی فقط پس از تأیید ادمین به سرور می‌رود', async () => {
     mockFetch({ data: { operationId: OP, pending: false } });
-    jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     const onCleared = jest.fn();
     render(<PendingRestockNotice cartId={CART} items={items} onCleared={onCleared} />);
     const button = await screen.findByRole('button', { name: 'موجودی را دستی اصلاح کردم' });
 
     fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'انصراف' }));
     expect(onCleared).not.toHaveBeenCalled();
     expect(global.fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 
     fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'تأیید' }));
     await waitFor(() => expect(onCleared).toHaveBeenCalledTimes(1));
     expect(global.fetch).toHaveBeenCalledWith(
       `/api/admin/physical-purchases/restocks/${OP}/resolve`,

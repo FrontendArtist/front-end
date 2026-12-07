@@ -4,12 +4,14 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { Plus, Ticket } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminCoupons } from '@/lib/admin/adminCouponsApi';
 import CouponsTable from '@/components/admin/Coupons/CouponsTable';
-import Link from 'next/link';
-import { Plus, Ticket } from 'lucide-react';
-import styles from '../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminButton from '@/components/admin/Shared/AdminButton';
+import { AdminErrorState } from '@/components/admin/Shared/AdminStates';
 
 export const metadata = {
     title: 'مدیریت کدهای تخفیف | پنل ادمین',
@@ -23,72 +25,29 @@ export default async function AdminCouponsPage() {
 
     const { coupons, meta, error } = await getAdminCoupons(jwt, { page: 1, pageSize: 50 });
 
+    const countText = meta?.pagination
+        ? `${new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} کد تخفیف`
+        : undefined;
+
     return (
-        <div className={styles.page}>
-            {/* ── Header ─────────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <div
-                        style={{
-                            width: '38px',
-                            height: '38px',
-                            borderRadius: '10px',
-                            background: 'rgba(255, 209, 102, 0.15)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#ffd166',
-                        }}
-                    >
-                        <Ticket size={20} />
-                    </div>
-                    <div>
-                        <h1 className={styles.page__title}>مدیریت کدهای تخفیف</h1>
-                        <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)' }}>
-                            ایجاد، فعال‌سازی و کنترل سقف مصرف کدهای تخفیف
-                        </p>
-                    </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    {meta?.pagination && (
-                        <span className={styles.page__count}>
-                            {new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} کد تخفیف
-                        </span>
-                    )}
-                    <Link
-                        href="/admin/coupons/new"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            padding: '0.6rem 1.25rem',
-                            borderRadius: '8px',
-                            background: 'linear-gradient(135deg, #ffd166, #f59e0b)',
-                            color: '#0f172a',
-                            fontWeight: 'bold',
-                            fontSize: '0.875rem',
-                            textDecoration: 'none',
-                            boxShadow: '0 4px 12px rgba(245, 158, 11, 0.25)',
-                            transition: 'opacity 0.2s',
-                        }}
-                    >
-                        <Plus size={16} />
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={Ticket}
+                title="مدیریت کدهای تخفیف"
+                subtitle="ایجاد، فعال‌سازی و کنترل سقف مصرف کدهای تخفیف"
+                count={countText}
+                actions={
+                    <AdminButton variant="primary" href="/admin/coupons/new" icon={Plus}>
                         کد تخفیف جدید
-                    </Link>
-                </div>
-            </header>
+                    </AdminButton>
+                }
+            />
 
-            {/* ── Error State ────────────────────────────────────────────── */}
             {error && (
-                <div className={styles.page__error}>
-                    <span>⚠️</span>
-                    <p>اتصال به سرور جهت دریافت کدهای تخفیف ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست.</p>
-                </div>
+                <AdminErrorState message="اتصال به سرور جهت دریافت کدهای تخفیف ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست." />
             )}
 
-            {/* ── Table with Lazy Loading ─────────────────────────────────── */}
             {!error && <CouponsTable initialCoupons={coupons} initialMeta={meta} />}
-        </div>
+        </AdminPage>
     );
 }

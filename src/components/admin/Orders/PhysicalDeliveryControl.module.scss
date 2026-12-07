@@ -117,13 +117,13 @@
     right: 0;
     left: 0;
     z-index: 50;
-    background: rgba(14, 18, 22, 0.98);
+    background: fade(var(--color-bg-primary), 98%);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid fade(var(--color-primary), 25%);
     border-radius: 8px;
     padding: 4px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 24px fade(var(--color-black), 50%);
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -177,7 +177,7 @@
 }
 
 .optionHint {
-    font-size: 0.7rem;
+    font-size: var(--font-xs);
     color: var(--color-card-text);
     opacity: 0.8;
     white-space: nowrap;
@@ -189,10 +189,10 @@
     gap: 6px;
     padding: 6px 10px;
     border-radius: 6px;
-    background: rgba(52, 211, 153, 0.1);
-    border: 1px solid rgba(52, 211, 153, 0.2);
+    background: fade(var(--color-success), 10%);
+    border: 1px solid fade(var(--color-success), 20%);
     font-size: var(--font-xs);
-    color: #34d399;
+    color: var(--color-success);
     font-weight: var(--font-weight-medium);
     width: 100%;
     box-sizing: border-box;
@@ -220,16 +220,16 @@
 
 .message {
     margin: 2px 0 0 0;
-    font-size: 0.78rem;
+    font-size: var(--font-xs);
     line-height: 1.4;
     word-break: break-word;
 
     &--ok {
-        color: #34d399;
+        color: var(--color-success);
     }
 
     &--error {
-        color: #f87171;
+        color: var(--color-error);
     }
 }
 
@@ -290,7 +290,7 @@
 
 .trackingHint {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--font-xs);
     color: var(--color-card-text);
     opacity: 0.7;
     line-height: 1.5;

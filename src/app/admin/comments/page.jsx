@@ -1,7 +1,11 @@
 import { getServerSession } from 'next-auth/next';
+import { MessageSquare } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminComments } from '@/lib/admin/adminCommentsApi';
 import CommentsManager from '@/components/admin/Comments/CommentsManager';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import { AdminErrorState } from '@/components/admin/Shared/AdminStates';
 
 export const metadata = {
     title: 'مدیریت نظرات',
@@ -15,20 +19,17 @@ export default async function AdminCommentsPage() {
     const { comments, meta, error } = await getAdminComments(jwt, { page: 1, pageSize: 50 });
 
     return (
-        <div style={{ padding: '2rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                <h1 style={{ fontSize: '1.8rem', fontWeight: 'bold', color: 'var(--color-title-hover)' }}>
-                    مدیریت نظرات کاربران
-                </h1>
-            </div>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={MessageSquare}
+                title="مدیریت نظرات کاربران"
+            />
 
             {error ? (
-                <div style={{ padding: '2rem', backgroundColor: 'color-mix(in srgb, var(--color-error) var(--op-12), transparent)', color: 'var(--color-error)', borderRadius: '8px', border: '1px solid var(--color-error-border)' }}>
-                    خطا در دریافت لیست نظرات. لطفاً ارتباط با سرور را بررسی کرده و صفحه را مجدداً بارگذاری کنید.
-                </div>
+                <AdminErrorState message="خطا در دریافت لیست نظرات. لطفاً ارتباط با سرور را بررسی کرده و صفحه را مجدداً بارگذاری کنید." />
             ) : (
                 <CommentsManager initialComments={comments} initialMeta={meta} />
             )}
-        </div>
+        </AdminPage>
     );
 }

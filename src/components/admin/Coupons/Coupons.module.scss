@@ -1,4 +1,4 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 
 // ── Stats Row ─────────────────────────────────────────────────────────────
 .statsRow {
@@ -17,9 +17,9 @@
 }
 
 .statCard {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
     padding: 1.25rem;
     display: flex;
     align-items: center;
@@ -28,38 +28,38 @@
 
     &:hover {
         transform: translateY(-2px);
-        border-color: rgba(255, 255, 255, 0.15);
+        border-color: var(--admin-line-strong);
     }
 }
 
 .statIcon {
     width: 44px;
     height: 44px;
-    border-radius: 10px;
+    border-radius: var(--admin-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.35rem;
+    font-size: var(--font-xl);
     flex-shrink: 0;
 
     &.primary {
-        background: rgba(255, 209, 102, 0.15);
-        color: #ffd166;
+        background: var(--admin-accent-soft);
+        color: var(--admin-accent);
     }
 
     &.success {
-        background: rgba(34, 197, 94, 0.15);
-        color: #4ade80;
+        background: fade(var(--color-success), 15%);
+        color: var(--color-success);
     }
 
     &.danger {
-        background: rgba(239, 68, 68, 0.15);
-        color: #f87171;
+        background: fade(var(--color-error), 15%);
+        color: var(--color-error);
     }
 
     &.info {
-        background: rgba(59, 130, 246, 0.15);
-        color: #60a5fa;
+        background: fade(var(--color-blue-alt), 15%);
+        color: var(--color-blue-alt);
     }
 }
 
@@ -70,15 +70,16 @@
 }
 
 .statTitle {
-    font-size: var(--font-xs, 0.8rem);
-    color: var(--color-card-text, #94a3b8);
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
 }
 
 .statValue {
-    font-size: var(--font-xl, 1.35rem);
-    font-weight: 700;
-    color: var(--color-text-primary, #ffffff);
+    font-size: var(--font-xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
     font-family: inherit;
+    font-variant-numeric: tabular-nums;
 }
 
 // ── Quick Filter Tabs ──────────────────────────────────────────────────────
@@ -93,25 +94,26 @@
 
 .filterTab {
     padding: 0.45rem 0.9rem;
-    border-radius: 8px;
-    font-size: var(--font-xs, 0.8rem);
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.7);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--admin-radius-sm);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--admin-muted);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
     cursor: pointer;
     white-space: nowrap;
     transition: all 0.2s ease;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.08);
-        color: #fff;
+        background: var(--admin-surface-hover);
+        color: var(--color-card-text);
     }
 
     &.active {
-        background: rgba(255, 209, 102, 0.15);
-        border-color: rgba(255, 209, 102, 0.5);
-        color: #ffd166;
+        background: fade(var(--color-gold), 14%);
+        border-color: fade(var(--color-gold), 40%);
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-bold);
     }
 }
 
@@ -120,14 +122,14 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: rgba(255, 209, 102, 0.08);
-    border: 1px solid rgba(255, 209, 102, 0.25);
+    background: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line-strong);
     padding: 0.3rem 0.65rem;
-    border-radius: 6px;
+    border-radius: var(--admin-radius-sm);
     font-family: monospace;
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: #ffd166;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-bold);
+    color: var(--admin-accent);
     letter-spacing: 0.5px;
 }
 
@@ -136,13 +138,13 @@
     border: none;
     padding: 0;
     cursor: pointer;
-    color: rgba(255, 209, 102, 0.6);
+    color: var(--admin-muted);
     display: flex;
     align-items: center;
     transition: color 0.15s ease;
 
     &:hover {
-        color: #ffd166;
+        color: var(--admin-accent);
     }
 }
 
@@ -155,33 +157,33 @@
 }
 
 .usageText {
-    font-size: 0.75rem;
-    color: var(--color-card-text, #94a3b8);
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
 }
 
 .progressBarBg {
     width: 100%;
     height: 5px;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 4px;
+    background: var(--admin-surface-hover);
+    border-radius: var(--admin-radius-pill);
     overflow: hidden;
 }
 
 .progressBarFill {
     height: 100%;
-    border-radius: 4px;
+    border-radius: var(--admin-radius-pill);
     transition: width 0.3s ease;
 
     &.normal {
-        background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        background: var(--color-blue-alt);
     }
 
     &.warning {
-        background: linear-gradient(90deg, #f59e0b, #fbbf24);
+        background: var(--color-warning-amber);
     }
 
     &.full {
-        background: linear-gradient(90deg, #ef4444, #f87171);
+        background: var(--color-error);
     }
 }
 
@@ -206,9 +208,9 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(255, 255, 255, 0.15);
+    background-color: fade(var(--color-card-text), 18%);
     transition: .3s;
-    border-radius: 22px;
+    border-radius: var(--admin-radius-pill);
 
     &:before {
         position: absolute;
@@ -217,14 +219,14 @@
         width: 16px;
         left: 3px;
         bottom: 3px;
-        background-color: white;
+        background-color: var(--color-white);
         transition: .3s;
-        border-radius: 50%;
+        border-radius: var(--admin-radius-pill);
     }
 }
 
 input:checked + .slider {
-    background-color: #22c55e;
+    background-color: var(--color-success);
 }
 
 input:checked + .slider:before {
@@ -239,17 +241,17 @@ input:checked + .slider:before {
 }
 
 .targetTag {
-    font-size: 0.7rem;
+    font-size: var(--font-xs);
     padding: 0.2rem 0.5rem;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.85);
+    border-radius: var(--admin-radius-sm);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    color: var(--color-card-text);
 
     &.all {
-        background: rgba(168, 85, 247, 0.15);
-        border-color: rgba(168, 85, 247, 0.3);
-        color: #d8b4fe;
+        background: fade(var(--color-indigo), 15%);
+        border-color: fade(var(--color-indigo), 30%);
+        color: var(--color-accent-indigo);
     }
 }
 
@@ -263,43 +265,41 @@ input:checked + .slider:before {
 .iconBtn {
     width: 32px;
     height: 32px;
-    border-radius: 6px;
+    border-radius: var(--admin-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.8);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    color: var(--admin-muted);
     cursor: pointer;
     transition: all 0.2s ease;
     text-decoration: none;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.12);
-        color: #fff;
+        background: var(--admin-surface-hover);
+        color: var(--color-card-text);
     }
 
     &.delete:hover {
-        background: rgba(239, 68, 68, 0.2);
-        border-color: rgba(239, 68, 68, 0.4);
-        color: #f87171;
+        background: fade(var(--color-error), 18%);
+        border-color: fade(var(--color-error), 40%);
+        color: var(--color-error);
     }
 
     &.edit:hover {
-        background: rgba(59, 130, 246, 0.2);
-        border-color: rgba(59, 130, 246, 0.4);
-        color: #60a5fa;
+        background: fade(var(--color-blue-alt), 18%);
+        border-color: fade(var(--color-blue-alt), 40%);
+        color: var(--color-blue-alt);
     }
 }
 
 // ── Form Styles ────────────────────────────────────────────────────────────
 .formCard {
-    background: rgba(255, 255, 255, 0.025);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(20px);
-    border-radius: 14px;
-    padding: 1.75rem;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius-lg);
+    padding: var(--admin-card-pad);
 }
 
 .formGrid {
@@ -323,40 +323,40 @@ input:checked + .slider:before {
 }
 
 .label {
-    font-size: var(--font-xs, 0.825rem);
-    font-weight: 600;
-    color: var(--color-text-primary, #ffffff);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
 
 .subLabel {
-    font-size: 0.725rem;
-    color: var(--color-card-text, #94a3b8);
-    font-weight: 400;
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    font-weight: var(--font-weight-regular);
 }
 
 .input, .select, .textarea {
     width: 100%;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
     padding: 0.65rem 0.9rem;
-    font-size: var(--font-sm, 0.875rem);
-    color: #fff;
+    font-size: var(--font-sm);
+    color: var(--color-card-text);
     font-family: inherit;
-    transition: all 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 
     &:focus {
         outline: none;
-        border-color: rgba(255, 209, 102, 0.6);
-        background: rgba(255, 255, 255, 0.07);
-        box-shadow: 0 0 10px rgba(255, 209, 102, 0.15);
+        border-color: var(--admin-accent);
+        background: var(--admin-surface-hover);
+        box-shadow: 0 0 0 3px fade(var(--admin-accent), 15%);
     }
 
     &::placeholder {
-        color: rgba(255, 255, 255, 0.35);
+        color: var(--admin-muted);
     }
 }
 
@@ -376,18 +376,18 @@ input:checked + .slider:before {
 
 .quickBtn {
     padding: 0 0.9rem;
-    background: rgba(255, 209, 102, 0.15);
-    border: 1px solid rgba(255, 209, 102, 0.3);
-    color: #ffd166;
-    font-size: 0.775rem;
-    font-weight: 600;
-    border-radius: 8px;
+    background: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line-strong);
+    color: var(--admin-accent);
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    border-radius: var(--admin-radius);
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease;
 
     &:hover {
-        background: rgba(255, 209, 102, 0.25);
+        background: fade(var(--color-primary), 18%);
     }
 }
 
@@ -396,22 +396,22 @@ input:checked + .slider:before {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
     padding: 0.85rem 1rem;
     cursor: pointer;
     transition: all 0.2s ease;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: rgba(255, 255, 255, 0.15);
+        background: var(--admin-surface-hover);
+        border-color: var(--admin-line-strong);
     }
 
     input[type="checkbox"] {
         width: 18px;
         height: 18px;
-        accent-color: #ffd166;
+        accent-color: var(--admin-accent);
         cursor: pointer;
     }
 }
@@ -422,13 +422,13 @@ input:checked + .slider:before {
     gap: 0.15rem;
 
     strong {
-        font-size: 0.825rem;
-        color: #fff;
+        font-size: var(--font-sm);
+        color: var(--color-card-text);
     }
 
     span {
-        font-size: 0.725rem;
-        color: var(--color-card-text, #94a3b8);
+        font-size: var(--font-xs);
+        color: var(--admin-muted);
     }
 }
 
@@ -437,9 +437,9 @@ input:checked + .slider:before {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
+    background: var(--admin-surface-subtle);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
     padding: 0.75rem;
     max-height: 220px;
     overflow-y: auto;
@@ -450,30 +450,30 @@ input:checked + .slider:before {
     align-items: center;
     justify-content: space-between;
     padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: var(--admin-radius-sm);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
     cursor: pointer;
     transition: all 0.15s ease;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.07);
+        background: var(--admin-surface-hover);
     }
 
     &.selected {
-        background: rgba(255, 209, 102, 0.12);
-        border-color: rgba(255, 209, 102, 0.35);
+        background: fade(var(--color-gold), 14%);
+        border-color: fade(var(--color-gold), 35%);
     }
 }
 
 .pickerItemTitle {
-    font-size: 0.8rem;
-    color: #fff;
+    font-size: var(--font-sm);
+    color: var(--color-card-text);
 }
 
 .pickerItemPrice {
-    font-size: 0.725rem;
-    color: #ffd166;
+    font-size: var(--font-xs);
+    color: var(--admin-accent);
 }
 
 // ── Form Actions ───────────────────────────────────────────────────────────
@@ -484,27 +484,28 @@ input:checked + .slider:before {
     gap: 0.75rem;
     margin-top: 1.75rem;
     padding-top: 1.25rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--admin-line);
 }
 
 .submitButton {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.7rem 1.75rem;
-    background: linear-gradient(135deg, #ffd166, #f59e0b);
-    color: #0f172a;
-    font-weight: 700;
-    font-size: 0.875rem;
+    min-height: var(--admin-control-h);
+    padding: 0 1.75rem;
+    background: var(--admin-accent);
+    color: var(--color-bg-primary);
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-sm);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--admin-radius);
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+    box-shadow: 0 4px 14px fade(var(--admin-accent), 25%);
     transition: all 0.2s ease;
 
     &:hover:not(:disabled) {
         transform: translateY(-1px);
-        box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
+        box-shadow: 0 6px 18px fade(var(--admin-accent), 35%);
     }
 
     &:disabled {
@@ -514,19 +515,22 @@ input:checked + .slider:before {
 }
 
 .cancelButton {
-    padding: 0.7rem 1.25rem;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.8);
-    font-weight: 600;
-    font-size: 0.875rem;
-    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--admin-control-h);
+    padding: 0 1.25rem;
+    background: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line);
+    color: var(--color-card-text);
+    font-weight: var(--font-weight-medium);
+    font-size: var(--font-sm);
+    border-radius: var(--admin-radius);
     text-decoration: none;
     cursor: pointer;
     transition: all 0.2s ease;
 
     &:hover {
-        background: rgba(255, 255, 255, 0.1);
-        color: #fff;
+        background: var(--admin-surface-hover);
+        color: var(--color-text-primary);
     }
 }

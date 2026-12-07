@@ -72,8 +72,8 @@ describe('GatewayReviewsList Component', () => {
     it('triggers refetch when status filter is changed', async () => {
         render(<GatewayReviewsList initialData={initialData} />);
 
-        const statusSelect = screen.getByLabelText('وضعیت پرونده:');
-        fireEvent.change(statusSelect, { target: { value: 'open' } });
+        const openTab = screen.getByRole('tab', { name: 'باز (در انتظار رسیدگی)' });
+        fireEvent.click(openTab);
 
         await waitFor(() => {
             expect(clientApi.fetchGatewayReviews).toHaveBeenCalledWith(

@@ -1,0 +1,13 @@
+@use '@/styles/base/mixins' as *;
+
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-gap-page);
+    width: 100%;
+
+    &--form {
+        max-width: var(--admin-form-max);
+        margin-inline: auto;
+    }
+}

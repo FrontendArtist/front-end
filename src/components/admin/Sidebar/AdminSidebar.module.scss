@@ -1,4 +1,4 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 /**
  * @file src/components/admin/Sidebar/AdminSidebar.module.scss
  * @description Modular SCSS for the Admin Sidebar component.
@@ -56,7 +56,7 @@ $transition-speed: 0.2s;
     transition: width $transition-speed ease;
 
     /* ─── Responsive: Collapse to icon-only on mobile ────────────────────── */
-    @media (max-width: 768px) {
+    @include respond(md) {
         width: $sidebar-width-sm;
 
         // Hide text labels – only icons remain visible
@@ -103,7 +103,10 @@ $transition-speed: 0.2s;
     border-bottom: 1px solid $sidebar-border;
 
     &_icon {
-        font-size: 22px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: var(--font-xl);
         color: $sidebar-accent;
         flex-shrink: 0;
     }
@@ -143,7 +146,7 @@ $transition-speed: 0.2s;
     }
 
     &_role {
-        font-size: 11px;
+        font-size: var(--font-xs);
         color: $sidebar-accent;
         letter-spacing: 0.06em;
         text-transform: uppercase;
@@ -277,7 +280,7 @@ $transition-speed: 0.2s;
         }
     }
 
-    @media (max-width: 768px) {
+    @include respond(md) {
         margin-right: 0;
         padding: 0;
         border-right: none;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, CheckCircle2, ChevronDown, ChevronUp, Copy, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, X, XCircle } from 'lucide-react';
 import styles from './Users.module.scss';
 import shared from '../Shared/AdminShared.module.scss';
 import UserCommentItem from './UserCommentItem';
@@ -440,7 +440,7 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                         onClick={onClose}
                         aria-label="بستن"
                     >
-                        ✕
+                        <X size={18} aria-hidden="true" />
                     </button>
                 </div>
 
@@ -478,7 +478,12 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                 <div className={styles.drawerContent}>
                     {loading && <div className={styles.loading}>در حال بارگذاری اطلاعات...</div>}
 
-                    {error && <div className={styles.drawerError}>⚠️ {error}</div>}
+                    {error && (
+                        <div className={styles.drawerError} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <AlertTriangle size={16} aria-hidden="true" />
+                            <span>{error}</span>
+                        </div>
+                    )}
 
                     {!loading && !error && user && (
                         <>
@@ -640,8 +645,9 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                                         {byeMoneyOrdersOpen && (
                                             <>
                                                 {user.byeMoneyOrdersError && (
-                                                    <div className={styles.refreshNotice} role="alert">
-                                                        <span>⚠️ {user.byeMoneyOrdersError}</span>
+                                                    <div className={styles.refreshNotice} role="alert" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                        <AlertTriangle size={14} aria-hidden="true" />
+                                                        <span>{user.byeMoneyOrdersError}</span>
                                                     </div>
                                                 )}
                                                 {user.byeMoneyOrdersTotalCount > allByeMoneyOrders.length && (
@@ -748,8 +754,9 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                                             {legacyOrdersOpen && (
                                                 <>
                                                     {user.legacyOrdersError && (
-                                                        <div className={styles.refreshNotice} role="alert">
-                                                            <span>⚠️ {user.legacyOrdersError}</span>
+                                                        <div className={styles.refreshNotice} role="alert" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                            <AlertTriangle size={14} aria-hidden="true" />
+                                                            <span>{user.legacyOrdersError}</span>
                                                         </div>
                                                     )}
                                                     {visibleLegacyOrders.length > 0 ? (
@@ -798,8 +805,9 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                             {activeTab === 'comments' && (
                                 <div>
                                     {user.commentsError && (
-                                        <div className={styles.refreshNotice} role="alert">
-                                            <span>⚠️ {user.commentsError}</span>
+                                        <div className={styles.refreshNotice} role="alert" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                            <AlertTriangle size={14} aria-hidden="true" />
+                                            <span>{user.commentsError}</span>
                                         </div>
                                     )}
                                     {user.commentsTotal > (user.comments?.length || 0) && (

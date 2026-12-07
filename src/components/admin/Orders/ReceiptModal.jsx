@@ -17,6 +17,7 @@
  */
 
 import { useState } from 'react';
+import { AlertTriangle, Check, CheckCircle2, FileText, X, Zap } from 'lucide-react';
 import styles from './OrdersTable.module.scss';
 import { updateOrderStatus } from '@/lib/client/admin/ordersClient';
 import { triggerLightUpdate } from '@/store/useLightStore';
@@ -114,7 +115,9 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                 {/* ── سرصفحه ──────────────────────────────────────── */}
                 <div className={styles.modal__header}>
                     <h2 className={styles.modal__title}>رسید پرداخت</h2>
-                    <button className={styles.modal__close} onClick={onClose} aria-label="بستن">✕</button>
+                    <button className={styles.modal__close} onClick={onClose} aria-label="بستن">
+                        <X size={18} aria-hidden="true" />
+                    </button>
                 </div>
 
                 {/* ── اطلاعات سفارش ────────────────────────────────── */}
@@ -146,7 +149,9 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                         marginTop: '8px',
                         direction: 'rtl'
                     }}>
-                        <span>⚡ <strong>شناسه پیگیری شارژ کیف پول:</strong></span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Zap size={14} aria-hidden="true" /> <strong>شناسه پیگیری شارژ کیف پول:</strong>
+                        </span>
                         <code style={{ fontFamily: 'monospace', letterSpacing: '0.5px', direction: 'ltr' }}>{topUpId}</code>
                     </div>
                 )}
@@ -164,7 +169,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                         </a>
                     ) : (
                         <div className={styles.modal__receipt_empty}>
-                            <span>📄</span>
+                            <FileText size={32} aria-hidden="true" />
                             <p>تصویر رسیدی ضمیمه نشده است.</p>
                         </div>
                     )}
@@ -178,7 +183,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                         borderRadius: '8px',
                         background: 'rgba(239, 68, 68, 0.1)',
                         border: '1px solid rgba(239, 68, 68, 0.25)',
-                        color: 'var(--color-danger, #ef4444)',
+                        color: 'var(--color-error)',
                         fontSize: 'var(--font-sm)',
                     }}>
                         <strong>علت رد قبلی:</strong> {order.rejectionReason}
@@ -186,7 +191,12 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                 )}
 
                 {/* ── پیام خطا ────────────────────────────────────── */}
-                {error && <p className={styles.modal__error}>⚠️ {error}</p>}
+                {error && (
+                    <p className={styles.modal__error} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <AlertTriangle size={16} aria-hidden="true" />
+                        <span>{error}</span>
+                    </p>
+                )}
 
                 {/* ── بخش ورود دلیل رد پرداخت ───────────────────────── */}
                 {isRejecting ? (
@@ -200,7 +210,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                         borderRadius: '10px',
                         marginTop: '12px'
                     }}>
-                        <label style={{ fontSize: 'var(--font-sm)', fontWeight: 'bold', color: '#ef4444' }}>
+                        <label style={{ fontSize: 'var(--font-sm)', fontWeight: 'bold', color: 'var(--color-error)' }}>
                             علت رد پرداخت (این دلیل برای کاربر در بخش سفارش نمایش داده می‌شود):
                         </label>
                         <textarea
@@ -213,7 +223,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                                 padding: '10px 12px',
                                 borderRadius: '8px',
                                 border: '1px solid rgba(239, 68, 68, 0.3)',
-                                background: 'var(--color-bg-surface, #fff)',
+                                background: 'var(--color-bg-primary)',
                                 color: 'inherit',
                                 fontFamily: 'inherit',
                                 fontSize: 'var(--font-sm)',
@@ -244,8 +254,9 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                     <div className={styles.modal__actions}>
                         {order.paymentStatus === 'paid' ? (
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
-                                <span style={{ color: 'var(--color-success)', fontSize: 'var(--font-sm)', fontWeight: 'bold' }}>
-                                    ✓ پرداخت این سفارش تأیید شده است
+                                <span style={{ color: 'var(--color-success)', fontSize: 'var(--font-sm)', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                    <CheckCircle2 size={16} aria-hidden="true" />
+                                    <span>پرداخت این سفارش تأیید شده است</span>
                                 </span>
                                 <button
                                     type="button"
@@ -260,8 +271,9 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                                 permission={ADMIN_PERMISSIONS.TOPUP_REVIEW}
                                 fallback={
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px' }}>
-                                        <span style={{ color: 'var(--color-card-text-muted, #94a3b8)', fontSize: 'var(--font-xs)' }}>
-                                            ⚠️ حساب شما مجوز مالی بررسی و تعیین وضعیت فیش‌ها (TopUp.Review) را ندارد.
+                                        <span style={{ color: 'var(--admin-muted)', fontSize: 'var(--font-xs)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                            <AlertTriangle size={14} aria-hidden="true" />
+                                            <span>حساب شما مجوز مالی بررسی و تعیین وضعیت فیش‌ها (TopUp.Review) را ندارد.</span>
                                         </span>
                                         <button
                                             type="button"
@@ -279,7 +291,8 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                                     onClick={() => setIsRejecting(true)}
                                     disabled={loading}
                                 >
-                                    ✕ رد پرداخت
+                                    <X size={16} aria-hidden="true" />
+                                    رد پرداخت
                                 </button>
                                 <button
                                     type="button"
@@ -287,7 +300,12 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                                     onClick={() => handleDecision('paid')}
                                     disabled={loading}
                                 >
-                                    {loading ? '...' : '✓ تأیید پرداخت'}
+                                    {loading ? '...' : (
+                                        <>
+                                            <Check size={16} aria-hidden="true" />
+                                            تأیید پرداخت
+                                        </>
+                                    )}
                                 </button>
                             </Can>
                         )}

@@ -8,7 +8,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Editor } from '@tinymce/tinymce-react';
+import { CheckCircle2, XCircle, Info, Save, FileText } from 'lucide-react';
 import AdminBadge from '../Shared/AdminBadge';
+import AdminButton from '../Shared/AdminButton';
 import { uploadMedia } from '@/lib/client/admin/mediaClient';
 import { createArticle, updateArticle } from '@/lib/client/admin/articlesClient';
 import { STRAPI_API_URL } from '@/lib/api';
@@ -30,7 +32,11 @@ function useToast() {
 
     return { toasts, addToast };
 }
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
+const TOAST_ICONS = {
+    success: <CheckCircle2 size={16} aria-hidden="true" />,
+    error: <XCircle size={16} aria-hidden="true" />,
+    info: <Info size={16} aria-hidden="true" />,
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MultiSelect Helper Component
@@ -327,7 +333,7 @@ export default function ArticleForm({
                                 }}
                             />
                         ) : (
-                            <div style={{ height: 500, backgroundColor: 'color-mix(in srgb, var(--color-primary) var(--op-05), transparent)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-primary)' }}>
+                            <div style={{ height: 500, backgroundColor: 'color-mix(in srgb, var(--color-primary) 5%, transparent)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-primary)' }}>
                                 در حال بارگذاری ویرایشگر...
                             </div>
                         )}
@@ -457,31 +463,34 @@ export default function ArticleForm({
 
                 {/* ── Actions ───────────────────────────────────────────────── */}
                 <div className={styles.formActions}>
-                    <button
+                    <AdminButton
                         type="button"
-                        className={`${styles.btnPrimary} ${styles['btnPrimary--publish']}`}
+                        variant="primary"
+                        icon={Save}
+                        loading={isSaving}
                         disabled={isSaving}
                         onClick={(e) => handleSubmit(e, false)}
                     >
-                        {isSaving ? <span className={styles.spinner} /> : '💾 ذخیره و انتشار'}
-                    </button>
+                        ذخیره و انتشار
+                    </AdminButton>
 
-                    <button
+                    <AdminButton
                         type="button"
-                        className={`${styles.btnPrimary} ${styles['btnPrimary--draft']}`}
+                        variant="secondary"
+                        icon={FileText}
                         disabled={isSaving}
                         onClick={(e) => handleSubmit(e, true)}
                     >
-                        📝 ذخیره به عنوان پیش‌نویس
-                    </button>
+                        ذخیره به عنوان پیش‌نویس
+                    </AdminButton>
 
-                    <button
+                    <AdminButton
                         type="button"
-                        className={`${styles.btnPrimary} ${styles['btnPrimary--danger']}`}
+                        variant="danger"
                         onClick={() => router.back()}
                     >
                         انصراف و بازگشت
-                    </button>
+                    </AdminButton>
                 </div>
             </form>
 

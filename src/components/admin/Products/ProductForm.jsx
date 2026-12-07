@@ -14,6 +14,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, XCircle, Info, Check, Tag, X, Trash2, Save, Send } from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
 import { uploadMedia } from '@/lib/client/admin/mediaClient';
 import { createProduct, updateProduct, deleteProduct } from '@/lib/client/admin/productsClient';
@@ -36,7 +37,11 @@ function useToast() {
     return { toasts, addToast };
 }
 
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
+const TOAST_ICONS = {
+    success: <CheckCircle2 size={16} aria-hidden="true" />,
+    error: <XCircle size={16} aria-hidden="true" />,
+    info: <Info size={16} aria-hidden="true" />,
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MultiSelect sub-component
@@ -84,7 +89,7 @@ function MultiSelect({ options, selected, onChange, placeholder }) {
                             className={`${styles.multiSelect__option} ${isSelected(item) ? styles['multiSelect__option--selected'] : ''}`}
                             onClick={() => toggle(item)}
                         >
-                            {isSelected(item) ? '✓ ' : ''}{item.name || item.title}
+                            {isSelected(item) && <Check size={14} aria-hidden="true" />} {item.name || item.title}
                         </button>
                     ))}
                 </div>
@@ -484,7 +489,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 <button type="button" onClick={() => setQuickDays(7)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۷ روز</button>
                                 <button type="button" onClick={() => setQuickDays(30)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۱ ماه</button>
                                 {discountUntil && (
-                                    <button type="button" onClick={() => setDiscountUntil('')} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px', color: '#ef4444' }}>پاک کردن</button>
+                                    <button type="button" onClick={() => setDiscountUntil('')} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px', color: 'var(--color-error)' }}>پاک کردن</button>
                                 )}
                             </div>
                         </div>
@@ -503,12 +508,15 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 gap: '10px'
                             }}>
                                 <div>
-                                    <span style={{ color: '#ffd166', fontWeight: 'bold' }}>🏷️ قیمت نهایی با تخفیف: </span>
-                                    <strong style={{ fontSize: '1.1rem', color: '#fff', margin: '0 4px' }}>
+                                    <span style={{ color: 'var(--admin-accent)', fontWeight: 'var(--font-weight-bold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                        <Tag size={14} aria-hidden="true" />
+                                        قیمت نهایی با تخفیف:
+                                    </span>
+                                    <strong style={{ fontSize: 'var(--font-lg)', color: 'var(--color-card-text)', margin: '0 4px' }}>
                                         {Math.round(Number(price) * (1 - Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان
                                     </strong>
                                 </div>
-                                <span style={{ fontSize: '0.85rem', color: '#a7f3d0' }}>
+                                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--color-success-light)' }}>
                                     سود خریدار: {Math.round(Number(price) * (Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان ({discountPercent}٪)
                                 </span>
                             </div>
@@ -561,7 +569,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                 disabled={saving}
                                                 title="حذف مشخصه"
                                             >
-                                                ✕
+                                                <X size={14} aria-hidden="true" />
                                             </button>
                                         </div>
                                     ))
@@ -615,7 +623,10 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     disabled={saving}
                                 />
                                 <span className={styles.toggleTrack} />
-                                <span>{isAvailable ? '✅ محصول در دسترس است' : '❌ محصول موجود نیست'}</span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                    {isAvailable ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
+                                    {isAvailable ? 'محصول در دسترس است' : 'محصول موجود نیست'}
+                                </span>
                             </label>
                         </div>
 
@@ -722,51 +733,41 @@ export default function ProductForm({ product = null, categories = [], tags = []
 
                     {/* ── دکمه‌های عملیات ─────────────────────────────── */}
                     <div className={styles.formActions}>
-                        {/* حذف – فقط در حالت ویرایش */}
                         {isEdit && (
-                            <button
+                            <AdminButton
                                 type="button"
-                                className={`${styles.btnPrimary} ${styles['btnPrimary--danger']}`}
+                                variant="danger"
+                                icon={Trash2}
                                 onClick={() => setConfirmDelete(true)}
                                 disabled={saving || deleting}
                             >
-                                🗑 حذف محصول
-                            </button>
+                                حذف محصول
+                            </AdminButton>
                         )}
 
                         {/* ذخیره پیش‌نویس */}
-                        <button
+                        <AdminButton
                             type="button"
-                            className={`${styles.btnPrimary} ${styles['btnPrimary--draft']}`}
+                            variant="secondary"
+                            icon={Save}
+                            loading={saving}
                             onClick={() => handleSubmit(false)}
                             disabled={saving}
                         >
-                            {saving ? (
-                                <>
-                                    <span className={styles.spinner} />
-                                    در حال ذخیره...
-                                </>
-                            ) : (
-                                '💾 ذخیره پیش‌نویس'
-                            )}
-                        </button>
+                            {saving ? 'در حال ذخیره...' : 'ذخیره پیش‌نویس'}
+                        </AdminButton>
 
                         {/* انتشار */}
-                        <button
+                        <AdminButton
                             type="button"
-                            className={`${styles.btnPrimary} ${styles['btnPrimary--publish']}`}
+                            variant="primary"
+                            icon={Send}
+                            loading={saving}
                             onClick={() => handleSubmit(true)}
                             disabled={saving}
                         >
-                            {saving ? (
-                                <>
-                                    <span className={styles.spinner} />
-                                    در حال انتشار...
-                                </>
-                            ) : (
-                                '🚀 انتشار'
-                            )}
-                        </button>
+                            {saving ? 'در حال انتشار...' : 'انتشار'}
+                        </AdminButton>
                     </div>
                 </form>
             </div>
