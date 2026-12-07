@@ -145,4 +145,18 @@ describe('GatewayReviewsList Component', () => {
             );
         });
     });
+
+    it('truncates long caseId and puts full value in aria-label, with detail link in row', () => {
+        const longCaseId = '0df2e95e-906e-4e9a-aa25-e03fe83edb07';
+        render(<GatewayReviewsList initialData={{
+            data: [{ ...mockCases[0], caseId: longCaseId }],
+            pagination: { page: 1, pageSize: 25, total: 1 },
+        }} />);
+
+        const shortened = screen.getByText('0DF2E95E…');
+        expect(shortened).toBeInTheDocument();
+        expect(shortened).toHaveAttribute('aria-label', `شناسه کامل پرونده: ${longCaseId}`);
+        expect(screen.getByRole('link', { name: 'رسیدگی و جزئیات پرونده REF-001' }))
+            .toHaveAttribute('href', '/admin/gateway-reviews/REF-001');
+    });
 });

@@ -8,11 +8,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
-    ShieldAlert,
     RotateCw,
     SlidersHorizontal,
     AlertCircle,
     Info,
+    Inbox,
+    ChevronLeft,
 } from 'lucide-react';
 import {
     fetchGatewayReviews,
@@ -22,6 +23,7 @@ import {
     EVIDENCE_STAGE_LABELS,
     formatGatewayReviewError,
 } from '@/lib/client/admin/gatewayReviewsClient';
+import { AdminTableContainer } from '../Shared/AdminTable';
 import styles from './GatewayReviews.module.scss';
 
 function formatDate(isoString) {
@@ -41,6 +43,34 @@ function formatDate(isoString) {
     } catch {
         return isoString;
     }
+}
+
+function formatShortCaseId(caseId) {
+    const raw = String(caseId || '').trim();
+    if (!raw) return { short: '—', full: '' };
+    const tail = raw.split(':').pop();
+    const short = tail.length > 10 ? `${tail.slice(0, 8).toUpperCase()}…` : tail;
+    return { short, full: raw };
+}
+
+function StatusDotBadge({ variant = 'default', label, title }) {
+    const toneClass = styles[`statusItem--${variant}`] || styles['statusItem--default'];
+    return (
+        <span className={`${styles.statusItem} ${toneClass}`} title={title || label}>
+            <span className={styles.statusItem__dot} aria-hidden="true" />
+            <span>{label}</span>
+        </span>
+    );
+}
+
+function SkeletonRows() {
+    return Array.from({ length: 5 }, (_, i) => (
+        <tr key={i} className={styles.skeletonRow} aria-hidden="true">
+            {Array.from({ length: 9 }, (__, j) => (
+                <td key={j}><span /></td>
+            ))}
+        </tr>
+    ));
 }
 
 export default function GatewayReviewsList({ initialData = null }) {
@@ -94,26 +124,22 @@ export default function GatewayReviewsList({ initialData = null }) {
     }, [loadCases]);
 
     const totalPages = Math.max(1, Math.ceil((pagination.total || 0) / pageSize));
+    const isEmpty = !loading && cases.length === 0;
 
     return (
         <div className={styles.page}>
-            {/* سرصفحه با استایل استاندارد ادمین */}
-            <div className={styles.header}>
+            {/* سرصفحه هم‌تراز با صفحات سفارش و تسویه */}
+            <header className={styles.header}>
                 <div className={styles.header__titleArea}>
-                    <div className={styles.header__icon}>
-                        <ShieldAlert size={22} />
+                    <div className={styles.header__titleRow}>
+                        <h1 className={styles.header__title}>رسیدگی به پرداخت‌های سپ</h1>
+                        <span className={styles.header__badge}>
+                            {new Intl.NumberFormat('fa-IR').format(pagination.total || 0)} پرونده
+                        </span>
                     </div>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                            <h1 className={styles.header__title}>رسیدگی به پرداخت‌های سپ</h1>
-                            <span className={styles.header__badge}>
-                                {new Intl.NumberFormat('fa-IR').format(pagination.total || 0)} پرونده
-                            </span>
-                        </div>
-                        <p className={styles.header__subtitle}>
-                            مدیریت، رهگیری و تعیین تکلیف تراکنش‌های معلق و مغایرت‌های درگاه پرداخت سامان‌کیش
-                        </p>
-                    </div>
+                    <p className={styles.header__subtitle}>
+                        مدیریت، رهگیری و تعیین تکلیف تراکنش‌های معلق و مغایرت‌های درگاه پرداخت سامان‌کیش
+                    </p>
                 </div>
                 <div className={styles.header__actions}>
                     <button
@@ -122,17 +148,21 @@ export default function GatewayReviewsList({ initialData = null }) {
                         disabled={loading}
                         className={`${styles.btn} ${styles['btn--secondary']}`}
                     >
-                        <RotateCw size={15} style={{ animation: loading ? 'spin 0.8s linear infinite' : 'none' }} />
+                        <RotateCw
+                            size={15}
+                            className={loading ? styles.spin : undefined}
+                            aria-hidden="true"
+                        />
                         {loading ? 'در حال بارگذاری...' : 'به‌روزرسانی'}
                     </button>
                 </div>
-            </div>
+            </header>
 
             {/* نوار فیلترها */}
             <div className={styles.filters}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--color-title-hover)' }}>
-                    <SlidersHorizontal size={16} />
-                    <span style={{ fontSize: 'var(--font-sm)', fontWeight: 'bold' }}>فیلترها:</span>
+                <div className={styles.filters__heading}>
+                    <SlidersHorizontal size={15} aria-hidden="true" />
+                    <span>فیلترها:</span>
                 </div>
 
                 <div className={styles.filters__group}>
@@ -197,139 +227,157 @@ export default function GatewayReviewsList({ initialData = null }) {
             </div>
 
             {errorMsg && (
-                <div className={`${styles.alert} ${styles['alert--error']}`}>
-                    <AlertCircle size={18} />
+                <div className={`${styles.alert} ${styles['alert--error']}`} role="alert">
+                    <AlertCircle size={18} aria-hidden="true" />
                     <span>{errorMsg}</span>
                 </div>
             )}
 
             {/* جدول پرونده‌ها */}
-            <div className={styles.tableWrapper}>
-                <table className={`${styles.table} ${styles.listTable}`}>
-                    <thead>
-                        <tr>
-                            <th>شماره ارجاع مشتری </th>
-                            <th>شناسه پرونده</th>
-                            <th>علت ارجاع</th>
-                            <th>نتیجهٔ درگاه</th>
-                            <th>وضعیت پرونده</th>
-                            <th>نتیجهٔ رسیدگی</th>
-                            <th>تاریخ ایجاد پرونده</th>
-                            <th>اعلان به سیستم مالی</th>
-                            <th>عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading && cases.length === 0 ? (
+            {isEmpty ? (
+                <div className={styles.emptyBox}>
+                    <Inbox size={28} aria-hidden="true" />
+                    <p>هیچ پرونده‌ای با شرایط انتخابی یافت نشد.</p>
+                </div>
+            ) : (
+                <AdminTableContainer>
+                    <table className={`${styles.table} ${styles.listTable} ${loading && cases.length > 0 ? styles['table--busy'] : ''}`}>
+                        <thead>
                             <tr>
-                                <td colSpan={9} className={styles.emptyCell}>
-                                    در حال دریافت پرونده‌ها...
-                                </td>
+                                <th>شماره ارجاع مشتری</th>
+                                <th>شناسه پرونده</th>
+                                <th>علت ارجاع</th>
+                                <th>نتیجهٔ درگاه</th>
+                                <th>وضعیت پرونده</th>
+                                <th>نتیجهٔ رسیدگی</th>
+                                <th>تاریخ ایجاد پرونده</th>
+                                <th>اعلان به سیستم مالی</th>
+                                <th aria-label="جزئیات" />
                             </tr>
-                        ) : cases.length === 0 ? (
-                            <tr>
-                                <td colSpan={9} className={styles.emptyCell}>
-                                    هیچ پرونده‌ای با شرایط انتخابی یافت نشد.
-                                </td>
-                            </tr>
-                        ) : (
-                            cases.map((c) => {
-                                const reasonMeta = REASON_CONFIG[c.reasonCode] || { label: c.reasonCode, variant: 'default' };
-                                const statusMeta = CASE_STATUS_CONFIG[c.status] || { label: c.status, variant: 'default' };
-                                const bankStage = EVIDENCE_STAGE_LABELS[c.bankResultStage?.toUpperCase()] || c.bankResultStage;
-                                const bankExplanation = [bankStage, c.bankResultDescription].filter(Boolean).join('؛ ');
+                        </thead>
+                        <tbody>
+                            {loading && cases.length === 0 ? (
+                                <SkeletonRows />
+                            ) : (
+                                cases.map((c) => {
+                                    const reasonMeta = REASON_CONFIG[c.reasonCode] || { label: c.reasonCode, variant: 'default' };
+                                    const statusMeta = CASE_STATUS_CONFIG[c.status] || { label: c.status, variant: 'default' };
+                                    const outcomeCfg = c.outcomeCode ? (OUTCOME_CONFIG[c.outcomeCode] || { variant: 'default' }) : null;
+                                    const bankStage = EVIDENCE_STAGE_LABELS[c.bankResultStage?.toUpperCase()] || c.bankResultStage;
+                                    const bankExplanation = [bankStage, c.bankResultDescription].filter(Boolean).join('؛ ');
+                                    const caseIdDisplay = formatShortCaseId(c.caseId);
+                                    const detailHref = `/admin/gateway-reviews/${encodeURIComponent(c.clientReferenceCode)}`;
 
-                                return (
-                                    <tr key={c.caseId || c.clientReferenceCode}>
-                                        <td className={styles.codeCell}>{c.clientReferenceCode}</td>
-                                        <td className={styles.subText}>{c.caseId}</td>
-                                        <td>
-                                            <span className={`${styles.badge} ${styles[`badge--${reasonMeta.variant}`]}`}>
-                                                {reasonMeta.label}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            {c.bankResultCode != null ? (
-                                                <span className={styles.bankResult}>
-                                                    <bdi dir="ltr" className={styles.codeCell}>{c.bankResultCode}</bdi>
-                                                    {bankExplanation && (
-                                                        <button
-                                                            type="button"
-                                                            className={styles.bankResultInfo}
-                                                            title={bankExplanation}
-                                                            aria-label={bankExplanation}
-                                                        >
-                                                            <Info size={14} aria-hidden="true" />
-                                                        </button>
-                                                    )}
-                                                </span>
-                                            ) : (
-                                                <span className={styles.subText}>—</span>
-                                            )}
-                                        </td>
-                                        <td>
-                                            <span className={`${styles.badge} ${styles[`badge--${statusMeta.variant}`]}`}>
-                                                {statusMeta.label}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            {c.outcomeCode ? (
+                                    return (
+                                        <tr
+                                            key={c.caseId || c.clientReferenceCode}
+                                            className={`${styles.row} ${c.status === 'open' ? styles['row--alert'] : ''}`}
+                                            onClick={(e) => {
+                                                if (e.target.closest('a, button')) return;
+                                                e.currentTarget.querySelector('a[data-row-link]')?.click();
+                                            }}
+                                        >
+                                            <td>
+                                                <span className={styles.codeCell} dir="ltr">{c.clientReferenceCode}</span>
+                                            </td>
+                                            <td>
                                                 <span
-                                                    className={`${styles.badge} ${
-                                                        styles[`badge--${(OUTCOME_CONFIG[c.outcomeCode] || { variant: 'default' }).variant}`]
-                                                    }`}
+                                                    className={styles.caseIdCell}
+                                                    dir="ltr"
+                                                    aria-label={caseIdDisplay.full ? `شناسه کامل پرونده: ${caseIdDisplay.full}` : undefined}
+                                                    title={caseIdDisplay.full || undefined}
                                                 >
-                                                    {OUTCOME_CONFIG[c.outcomeCode]?.label || c.outcomeDescription || c.outcomeCode}
+                                                    {caseIdDisplay.short}
                                                 </span>
-                                            ) : (
-                                                <span className={styles.subText}>—</span>
-                                            )}
-                                        </td>
-                                        <td className={styles.subText} style={{ whiteSpace: 'nowrap' }}>
-                                            <bdi dir="ltr">{formatDate(c.openedAtUtc)}</bdi>
-                                        </td>
-                                        <td>
-                                            {c.deliveryStatus ? (
-                                                <span
-                                                    className={`${styles.badge} ${
-                                                        c.deliveryStatus === 'delivered'
-                                                            ? styles['badge--success']
-                                                            : c.deliveryStatus === 'failed'
-                                                            ? styles['badge--error']
-                                                            : styles['badge--warning']
-                                                    }`}
+                                            </td>
+                                            <td>
+                                                <StatusDotBadge
+                                                    variant={reasonMeta.variant}
+                                                    label={reasonMeta.label}
+                                                    title={reasonMeta.desc || reasonMeta.label}
+                                                />
+                                            </td>
+                                            <td>
+                                                {c.bankResultCode != null ? (
+                                                    <span className={styles.bankResult}>
+                                                        <bdi dir="ltr" className={styles.bankCode}>{c.bankResultCode}</bdi>
+                                                        {bankExplanation && (
+                                                            <button
+                                                                type="button"
+                                                                className={styles.bankResultInfo}
+                                                                title={bankExplanation}
+                                                                aria-label={bankExplanation}
+                                                            >
+                                                                <Info size={14} aria-hidden="true" />
+                                                            </button>
+                                                        )}
+                                                    </span>
+                                                ) : (
+                                                    <span className={styles.subText}>—</span>
+                                                )}
+                                            </td>
+                                            <td>
+                                                <StatusDotBadge variant={statusMeta.variant} label={statusMeta.label} />
+                                            </td>
+                                            <td>
+                                                {c.outcomeCode ? (
+                                                    <StatusDotBadge
+                                                        variant={outcomeCfg.variant}
+                                                        label={outcomeCfg.label || c.outcomeDescription || c.outcomeCode}
+                                                    />
+                                                ) : (
+                                                    <span className={styles.subText}>—</span>
+                                                )}
+                                            </td>
+                                            <td className={`${styles.subText} ${styles.dateCell}`}>
+                                                <bdi dir="ltr">{formatDate(c.openedAtUtc)}</bdi>
+                                            </td>
+                                            <td>
+                                                {c.deliveryStatus ? (
+                                                    <StatusDotBadge
+                                                        variant={
+                                                            c.deliveryStatus === 'delivered'
+                                                                ? 'success'
+                                                                : c.deliveryStatus === 'failed'
+                                                                ? 'error'
+                                                                : 'warning'
+                                                        }
+                                                        label={
+                                                            c.deliveryStatus === 'delivered'
+                                                                ? 'تحویل داده شده'
+                                                                : c.deliveryStatus === 'failed'
+                                                                ? 'ناموفق'
+                                                                : c.deliveryStatus
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <span className={styles.subText}>—</span>
+                                                )}
+                                                {c.deliveryError && (
+                                                    <div className={styles.deliveryError}>
+                                                        {c.deliveryError}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            <td className={styles.chevronCell}>
+                                                <Link
+                                                    href={detailHref}
+                                                    data-row-link="true"
+                                                    className={styles.chevronLink}
+                                                    aria-label={`${c.status === 'open' ? 'رسیدگی و جزئیات' : 'مشاهده جزئیات'} پرونده ${c.clientReferenceCode}`}
+                                                    title={c.status === 'open' ? 'رسیدگی و جزئیات' : 'مشاهده جزئیات'}
                                                 >
-                                                    {c.deliveryStatus === 'delivered'
-                                                        ? 'تحویل داده شده'
-                                                        : c.deliveryStatus === 'failed'
-                                                        ? 'ناموفق'
-                                                        : c.deliveryStatus}
-                                                </span>
-                                            ) : (
-                                                <span className={styles.subText}>—</span>
-                                            )}
-                                            {c.deliveryError && (
-                                                <div className={styles.deliveryError}>
-                                                    {c.deliveryError}
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td style={{ whiteSpace: 'nowrap' }}>
-                                            <Link
-                                                href={`/admin/gateway-reviews/${encodeURIComponent(c.clientReferenceCode)}`}
-                                                className={`${styles.btn} ${styles['btn--secondary']}`}
-                                                style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem', whiteSpace: 'nowrap' }}
-                                            >
-                                                {c.status === 'open' ? 'رسیدگی و جزئیات' : 'مشاهده جزئیات'}
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                );
-                            })
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                                                    <ChevronLeft size={18} aria-hidden="true" />
+                                                </Link>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
+                            )}
+                        </tbody>
+                    </table>
+                </AdminTableContainer>
+            )}
 
             {/* کنترل‌های صفحه‌بندی */}
             {totalPages > 1 && (
@@ -367,7 +415,7 @@ export default function GatewayReviewsList({ initialData = null }) {
                         })}
                         <button
                             type="button"
-                            onClick={() => setPage((prev) => Math.max(totalPages, prev + 1))}
+                            onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
                             disabled={page >= totalPages || loading}
                             className={styles.pagination__btn}
                         >
