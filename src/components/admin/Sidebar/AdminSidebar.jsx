@@ -64,7 +64,7 @@ const NAV_LINKS = [
         label: 'سفارش‌ها',
         icon: ShoppingCart,
         children: [
-            { href: '/admin/orders/settlements', label: 'تسویه و آرشیو', icon: Scale },
+            { href: '/admin/orders/settlements', label: 'تسویه مالی', icon: Scale },
             { href: '/admin/gateway-reviews', label: 'رسیدگی پرداخت‌ها', icon: ShieldAlert },
             { href: '/admin/orders/legacy', label: 'سفارش‌های قدیمی', icon: History },
         ],

@@ -98,7 +98,50 @@ describe('CourseOrderSettlements (I11-S)', () => {
       : ok(periods)));
     renderWith(['Purchases.Settle']);
     expect(await screen.findByText(/Purchases\.View/)).toBeInTheDocument();
+    expect(screen.getByText('دسترسی غیرمجاز (خطای ۴۰۳)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'بستن دوره' })).not.toBeInTheDocument();
+  });
+
+  test('pressing Escape inside the close confirmation dialog closes it', async () => {
+    mockApi({ previews: [preview(1, TOKEN1)] });
+    renderWith(['Purchases.View', 'Purchases.Settle']);
+    fireEvent.click(await screen.findByRole('button', { name: 'بستن دوره' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  test('switching to archive tab lists closed periods and expanding one loads its orders', async () => {
+    const archivePeriods = {
+      items: [
+        {
+          periodId: 'period-1',
+          title: 'تسویهٔ مهر',
+          orderCount: 1,
+          closedAtUtc: '2026-10-25T12:00:00Z',
+          closedByName: 'مدیر مالی',
+          totalRegularNetAmountInNoor: 70,
+          totalGiftNetAmountInNoor: 30,
+          totalNetAmountInNoor: 100,
+          note: 'انتقال انجام شد',
+        },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+    };
+    global.fetch = jest.fn((url) => {
+      if (url.includes('/preview')) return ok(preview(0, TOKEN1));
+      if (url.includes('/period-1/orders')) return ok({ items: [order], page: 1, pageSize: 20, totalCount: 1 });
+      return ok(archivePeriods);
+    });
+    renderWith(['Purchases.View']);
+    fireEvent.click(await screen.findByRole('tab', { name: /آرشیو دوره‌ها/ }));
+    expect(await screen.findByText('تسویهٔ مهر')).toBeInTheDocument();
+    expect(screen.getByText('انتقال انجام شد')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /تسویهٔ مهر/ }));
+    expect(await screen.findByText('علی رضایی')).toBeInTheDocument();
+    expect(screen.getByText('#0DF2E95E')).toBeInTheDocument();
   });
 });
 

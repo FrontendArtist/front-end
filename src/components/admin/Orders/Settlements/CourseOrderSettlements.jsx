@@ -10,15 +10,28 @@
  * نام خریدار و ادمین را route سروری از استرپی اضافه می‌کند؛ جزئیات زندهٔ سفارش با کلیک روی ردیف باز می‌شود.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { Bookmark, ChevronDown, ChevronLeft, Gift, Lock, PackageCheck, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+    AlertTriangle,
+    Archive,
+    ArrowRight,
+    Bookmark,
+    CheckCircle2,
+    ChevronDown,
+    ChevronLeft,
+    Gift,
+    Lock,
+    PackageCheck,
+    RotateCcw,
+    X,
+} from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
-import AdminButton from '../../Shared/AdminButton';
-import { useAdminToast, AdminToastViewport } from '../../Shared/AdminToast';
+import { AdminPagination, AdminTableContainer } from '../../Shared/AdminTable';
+import { AdminToastViewport, useAdminToast } from '../../Shared/AdminToast';
+import AdminForbidden from '../../Shared/AdminForbidden';
 import OrderDrawer from '../OrderDrawer/OrderDrawer';
-import shared from '../../Shared/AdminShared.module.scss';
-import modal from '../OrdersTable.module.scss';
 import styles from './CourseOrderSettlements.module.scss';
 
 const BASE = '/api/admin/order-settlements';
@@ -34,8 +47,9 @@ export const shortOrderNumber = (orderId) => String(orderId || '').split(':').po
 
 /** تاریخ و سپس ساعت، در دو بخش جدا تا جهت‌نمایی متن ترتیبشان را به‌هم نزند. */
 export function DateTime({ utc }) {
-    if (!utc) return <span>—</span>;
+    if (!utc) return <span className={styles.muted}>—</span>;
     const d = new Date(utc);
+    if (Number.isNaN(d.getTime())) return <span className={styles.muted}>—</span>;
     const date = d.toLocaleDateString('fa-IR', { timeZone: TZ, year: 'numeric', month: 'long', day: 'numeric' });
     const time = d.toLocaleTimeString('fa-IR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
     return (
@@ -61,9 +75,27 @@ export function NoorTotals({ regular, gift, total, compact = false }) {
     const cls = `${styles.totals} ${compact ? styles['totals--compact'] : ''}`;
     return (
         <dl className={cls}>
-            <div className={styles['totals--regular']}><dt>نور عادی</dt><dd>{fa(regular)} <small>نور</small></dd></div>
-            <div className={styles['totals--gift']}><dt>نور هدیه</dt><dd>{fa(gift)} <small>نور</small></dd></div>
-            <div className={styles['totals--total']}><dt>جمع کل</dt><dd>{fa(total)} <small>نور</small></dd></div>
+            <div className={`${styles.totals__item} ${styles['totals__item--regular']}`}>
+                <dt>
+                    <span className={styles.totals__dot} aria-hidden="true" />
+                    نور عادی
+                </dt>
+                <dd>{fa(regular)} <small>نور</small></dd>
+            </div>
+            <div className={`${styles.totals__item} ${styles['totals__item--gift']}`}>
+                <dt>
+                    <span className={styles.totals__dot} aria-hidden="true" />
+                    نور هدیه
+                </dt>
+                <dd>{fa(gift)} <small>نور</small></dd>
+            </div>
+            <div className={`${styles.totals__item} ${styles['totals__item--total']}`}>
+                <dt>
+                    <span className={styles.totals__dot} aria-hidden="true" />
+                    جمع کل
+                </dt>
+                <dd>{fa(total)} <small>نور</small></dd>
+            </div>
         </dl>
     );
 }
@@ -78,8 +110,8 @@ function SettlementNotes() {
     return (
         <ul className={styles.notes} aria-label="نکته‌های تسویه">
             {NOTES.map(({ icon: Icon, text }) => (
-                <li key={text}>
-                    <span className={styles.notes__icon}><Icon size={14} aria-hidden="true" /></span>
+                <li key={text} className={styles.notes__item}>
+                    <Icon size={14} className={styles.notes__icon} aria-hidden="true" />
                     <span>{text}</span>
                 </li>
             ))}
@@ -88,88 +120,212 @@ function SettlementNotes() {
 }
 
 function Pager({ page, pageSize, totalCount, onPage }) {
-    const pages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
-    if (pages <= 1) return null;
-    return (
-        <div className={shared.pagination}>
-            <button type="button" className={shared.pagination__btn} disabled={page <= 1} onClick={() => onPage(page - 1)}>قبلی</button>
-            <span className={shared.pagination__info}>صفحهٔ {fa(page)} از {fa(pages)}</span>
-            <button type="button" className={shared.pagination__btn} disabled={page >= pages} onClick={() => onPage(page + 1)}>بعدی</button>
-        </div>
-    );
+    const totalPages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
+    return <AdminPagination currentPage={page} totalPages={totalPages} onPageChange={onPage} />;
 }
 
 function Buyer({ order }) {
     return (
-        <div className={styles.buyer}>
+        <span className={styles.buyer}>
             <span className={styles.buyer__name}>{order.buyerName || 'نام ثبت نشده'}</span>
-            {order.buyerPhone && <span className={styles.buyer__phone}>{order.buyerPhone}</span>}
-        </div>
+            {order.buyerPhone && <span className={styles.buyer__phone} dir="ltr">{order.buyerPhone}</span>}
+        </span>
     );
 }
 
-function OrdersTable({ items }) {
-    const [openOrder, setOpenOrder] = useState(null);
-    const { toasts, toast, dismiss } = useAdminToast();
-    const closeDrawer = useCallback(() => setOpenOrder(null), []);
-    if (!items?.length) return <p className={styles.empty}>سفارشی وجود ندارد.</p>;
+function SkeletonTable({ rows = 5 }) {
     return (
-        <div className={styles.tableWrap}>
-            {openOrder && (
-                <OrderDrawer
-                    order={{ orderId: openOrder.orderId, buyerName: openOrder.buyerName, buyerPhone: openOrder.buyerPhone }}
-                    onClose={closeDrawer}
-                    onToast={toast}
-                />
-            )}
-            <AdminToastViewport toasts={toasts} onDismiss={dismiss} />
-            <table className={`${shared.table} ${styles.table}`}>
+        <AdminTableContainer>
+            <table className={styles.table} aria-busy="true" aria-label="در حال بارگذاری سفارش‌ها">
                 <thead>
                     <tr>
-                        <th>سفارش</th><th>خریدار</th><th>تاریخ سفارش</th>
-                        <th>نور عادی</th><th>نور هدیه</th><th>جمع کل</th><th aria-label="جزئیات" />
+                        <th>شماره</th>
+                        <th>خریدار</th>
+                        <th>تاریخ سفارش</th>
+                        <th>نور عادی</th>
+                        <th>نور هدیه</th>
+                        <th>جمع کل</th>
+                        <th aria-label="جزئیات" />
                     </tr>
                 </thead>
                 <tbody>
-                    {items.map((o) => {
-                        const open = openOrder?.orderId === o.orderId;
-                        return (
-                            <tr key={o.orderId} className={styles.row} tabIndex={0} aria-haspopup="dialog"
-                                aria-current={open || undefined} title="نمایش جزئیات سفارش"
-                                onClick={() => setOpenOrder(o)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenOrder(o); }
-                                }}>
-                                <td className={styles.orderNo}>#{shortOrderNumber(o.orderId)}</td>
-                                <td><Buyer order={o} /></td>
-                                <td><DateTime utc={o.orderCreatedAtUtc} /></td>
-                                <td className={styles['amount--regular']}>{fa(o.regularNetAmountInNoor)}</td>
-                                <td className={styles['amount--gift']}>{fa(o.giftNetAmountInNoor)}</td>
-                                <td className={styles['amount--total']}>{fa(o.netAmountInNoor)}</td>
-                                <td><ChevronLeft size={16} className={styles.chevron} aria-hidden="true" /></td>
-                            </tr>
-                        );
-                    })}
+                    {Array.from({ length: rows }, (_, i) => (
+                        <tr key={i} className={styles.skeletonRow} aria-hidden="true">
+                            {Array.from({ length: 7 }, (__, j) => (
+                                <td key={j}><span /></td>
+                            ))}
+                        </tr>
+                    ))}
                 </tbody>
             </table>
+        </AdminTableContainer>
+    );
+}
+
+function SkeletonPeriods({ count = 3 }) {
+    return (
+        <div className={styles.periods} aria-busy="true" aria-label="در حال بارگذاری آرشیو دوره‌ها">
+            {Array.from({ length: count }, (_, i) => (
+                <div key={i} className={styles.skeletonPeriod} aria-hidden="true">
+                    <span className={styles.skeletonPeriod__title} />
+                    <span className={styles.skeletonPeriod__bar} />
+                </div>
+            ))}
         </div>
     );
 }
 
-function PeriodOrders({ periodId }) {
-    const [state, setState] = useState({});
-    const load = useCallback(async (page) => {
-        const r = await getJson(`${BASE}/${encodeURIComponent(periodId)}/orders?page=${page}&pageSize=${PAGE_SIZE}`);
-        setState(r.ok ? { data: r.data } : { error: r.error });
-    }, [periodId]);
-    useEffect(() => { load(1); }, [load]);
+function ErrorBox({ message, onRetry }) {
+    return (
+        <div className={styles.errorBox} role="alert">
+            <AlertTriangle size={22} aria-hidden="true" />
+            <p>{message}</p>
+            {onRetry && (
+                <button type="button" className={styles.ghostBtn} onClick={onRetry}>
+                    <RotateCcw size={14} aria-hidden="true" />
+                    تلاش دوباره
+                </button>
+            )}
+        </div>
+    );
+}
 
-    if (state.error) return <p className={styles.error} role="alert">{state.error}</p>;
-    if (!state.data) return <p className={styles.empty}>در حال بارگذاری…</p>;
+function OrdersTable({ items, onToast }) {
+    const [openOrder, setOpenOrder] = useState(null);
+    const selectedRowRef = useRef(null);
+
+    const closeDrawer = useCallback(() => {
+        setOpenOrder(null);
+        requestAnimationFrame(() => selectedRowRef.current?.focus());
+    }, []);
+
+    if (!items?.length) {
+        return (
+            <div className={styles.empty}>
+                <Archive size={26} aria-hidden="true" />
+                <p>سفارشی در این فهرست وجود ندارد.</p>
+            </div>
+        );
+    }
+
     return (
         <>
-            <OrdersTable items={state.data.items} />
-            <Pager page={state.data.page} pageSize={state.data.pageSize || PAGE_SIZE} totalCount={state.data.totalCount} onPage={load} />
+            {openOrder && (
+                <OrderDrawer
+                    order={{
+                        orderId: openOrder.orderId,
+                        buyerName: openOrder.buyerName,
+                        buyerPhone: openOrder.buyerPhone,
+                    }}
+                    onClose={closeDrawer}
+                    onToast={onToast}
+                />
+            )}
+            <AdminTableContainer>
+                <table className={styles.table}>
+                    <thead>
+                        <tr>
+                            <th>شماره</th>
+                            <th>خریدار</th>
+                            <th>تاریخ سفارش</th>
+                            <th>نور عادی</th>
+                            <th>نور هدیه</th>
+                            <th>جمع کل</th>
+                            <th aria-label="جزئیات" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map((o) => {
+                            const open = openOrder?.orderId === o.orderId;
+                            const hasGift = Number(o.giftNetAmountInNoor ?? 0) > 0;
+                            return (
+                                <tr
+                                    key={o.orderId}
+                                    className={`${styles.row} ${open ? styles['row--selected'] : ''}`}
+                                    tabIndex={0}
+                                    ref={open ? selectedRowRef : undefined}
+                                    aria-haspopup="dialog"
+                                    aria-current={open || undefined}
+                                    aria-label={`جزئیات سفارش ${shortOrderNumber(o.orderId)}`}
+                                    title="نمایش جزئیات سفارش"
+                                    onClick={(e) => {
+                                        selectedRowRef.current = e.currentTarget;
+                                        setOpenOrder(o);
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            selectedRowRef.current = e.currentTarget;
+                                            setOpenOrder(o);
+                                        }
+                                    }}
+                                >
+                                    <td>
+                                        <span className={styles.orderNo} dir="ltr">
+                                            #{shortOrderNumber(o.orderId)}
+                                        </span>
+                                    </td>
+                                    <td><Buyer order={o} /></td>
+                                    <td><DateTime utc={o.orderCreatedAtUtc} /></td>
+                                    <td>
+                                        <span className={styles.amount}>
+                                            {fa(o.regularNetAmountInNoor)} <small>نور</small>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span className={`${styles.amount} ${hasGift ? '' : styles['amount--zero']}`}>
+                                            {fa(o.giftNetAmountInNoor)} <small>نور</small>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span className={`${styles.amount} ${styles['amount--total']}`}>
+                                            {fa(o.netAmountInNoor)} <small>نور</small>
+                                        </span>
+                                    </td>
+                                    <td className={styles.chevronCell}>
+                                        <ChevronLeft size={18} aria-hidden="true" />
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </AdminTableContainer>
+        </>
+    );
+}
+
+function PeriodOrders({ periodId, onToast }) {
+    const [state, setState] = useState({ loading: true });
+
+    const load = useCallback(async (page) => {
+        setState((prev) => ({ ...prev, loading: true, error: null }));
+        const r = await getJson(`${BASE}/${encodeURIComponent(periodId)}/orders?page=${page}&pageSize=${PAGE_SIZE}`);
+        setState(r.ok ? { loading: false, data: r.data } : { loading: false, error: { status: r.status, error: r.error } });
+    }, [periodId]);
+
+    useEffect(() => {
+        load(1);
+    }, [load]);
+
+    if (state.error?.status === 403) {
+        return <AdminForbidden description={state.error.error} />;
+    }
+    if (state.error) {
+        return <ErrorBox message={state.error.error} onRetry={() => load(1)} />;
+    }
+    if (state.loading && !state.data) {
+        return <SkeletonTable rows={3} />;
+    }
+    return (
+        <>
+            <OrdersTable items={state.data?.items} onToast={onToast} />
+            <Pager
+                page={state.data?.page || 1}
+                pageSize={state.data?.pageSize || PAGE_SIZE}
+                totalCount={state.data?.totalCount}
+                onPage={load}
+            />
         </>
     );
 }
@@ -177,39 +333,105 @@ function PeriodOrders({ periodId }) {
 function CloseDialog({ preview, onCancel, onConfirm, busy, error }) {
     const [title, setTitle] = useState('');
     const [note, setNote] = useState('');
+
+    useEffect(() => {
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && !busy) onCancel();
+        };
+        window.addEventListener('keydown', onKeyDown);
+
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, [busy, onCancel]);
+
     return (
-        <div className={modal.modal_backdrop} style={{ zIndex: 99999 }} role="dialog" aria-modal="true" aria-labelledby="settle-close-title">
-            <div className={modal.modal}>
-                <div className={modal.modal__header}>
-                    <h3 className={modal.modal__title} id="settle-close-title">بستن دورهٔ تسویه</h3>
-                    <button type="button" className={modal.modal__close} onClick={onCancel} disabled={busy} aria-label="بستن پنجره">
-                        <X size={18} />
+        <div
+            className={styles.modalBackdrop}
+            onClick={() => {
+                if (!busy) onCancel();
+            }}
+        >
+            <div
+                className={styles.modal}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="settle-close-title"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className={styles.modal__header}>
+                    <h3 className={styles.modal__title} id="settle-close-title">بستن دورهٔ تسویه</h3>
+                    <button
+                        type="button"
+                        className={styles.iconBtn}
+                        onClick={onCancel}
+                        disabled={busy}
+                        aria-label="بستن پنجره"
+                    >
+                        <X size={18} aria-hidden="true" />
                     </button>
                 </div>
-                <p className={styles.dialogText}>
+
+                <p className={styles.modal__description}>
                     <strong>{fa(preview.orderCount)} سفارش</strong> در این دوره ثبت می‌شود. پس از بستن، دوره ویرایش یا حذف
                     نمی‌شود و هیچ نوری جابه‌جا نمی‌شود.
                 </p>
+
                 <NoorTotals
                     compact
                     regular={preview.totalRegularNetAmountInNoor}
                     gift={preview.totalGiftNetAmountInNoor}
                     total={preview.totalNetAmountInNoor}
                 />
-                <div className={modal.modal__field}>
-                    <label className={modal.modal__label} htmlFor="settle-title">عنوان (اختیاری)</label>
-                    <input id="settle-title" className={modal.modal__input} value={title} maxLength={TITLE_MAX}
-                        placeholder="مثلاً تسویهٔ آبان" onChange={(e) => setTitle(e.target.value)} />
+
+                <div className={styles.field}>
+                    <label className={styles.field__label} htmlFor="settle-title">عنوان (اختیاری)</label>
+                    <input
+                        id="settle-title"
+                        className={styles.field__input}
+                        value={title}
+                        maxLength={TITLE_MAX}
+                        placeholder="مثلاً تسویهٔ آبان"
+                        disabled={busy}
+                        onChange={(e) => setTitle(e.target.value)}
+                    />
                 </div>
-                <div className={modal.modal__field}>
-                    <label className={modal.modal__label} htmlFor="settle-note">یادداشت (اختیاری)</label>
-                    <textarea id="settle-note" className={modal.modal__input} value={note} maxLength={NOTE_MAX} rows={3}
-                        placeholder="مثلاً مبنای انتقال نور هدیه" onChange={(e) => setNote(e.target.value)} />
+
+                <div className={styles.field}>
+                    <label className={styles.field__label} htmlFor="settle-note">یادداشت (اختیاری)</label>
+                    <textarea
+                        id="settle-note"
+                        className={styles.field__textarea}
+                        value={note}
+                        maxLength={NOTE_MAX}
+                        rows={3}
+                        placeholder="مثلاً مبنای انتقال نور هدیه"
+                        disabled={busy}
+                        onChange={(e) => setNote(e.target.value)}
+                    />
                 </div>
-                {error && <p className={styles.error} role="alert">{error}</p>}
-                <div className={modal.modal__actions}>
-                    <button type="button" className={modal.modal__btn_cancel} onClick={onCancel} disabled={busy}>انصراف</button>
-                    <button type="button" className={modal.modal__btn_save} onClick={() => onConfirm({ title, note })} disabled={busy}>
+
+                {error && (
+                    <p className={styles.inlineError} role="alert">
+                        <AlertTriangle size={15} aria-hidden="true" />
+                        <span>{error}</span>
+                    </p>
+                )}
+
+                <div className={styles.modal__actions}>
+                    <button type="button" className={styles.ghostBtn} onClick={onCancel} disabled={busy}>
+                        انصراف
+                    </button>
+                    <button
+                        type="button"
+                        className={styles.primaryBtn}
+                        onClick={() => onConfirm({ title, note })}
+                        disabled={busy}
+                    >
                         {busy ? 'در حال بستن…' : 'تأیید و بستن دوره'}
                     </button>
                 </div>
@@ -218,23 +440,48 @@ function CloseDialog({ preview, onCancel, onConfirm, busy, error }) {
     );
 }
 
-function PeriodCard({ period, open, onToggle }) {
+function PeriodCard({ period, open, onToggle, onToast }) {
     return (
         <article className={`${styles.period} ${open ? styles['period--open'] : ''}`}>
-            <button type="button" className={styles.period__head} aria-expanded={open} onClick={onToggle}>
-                <span className={styles.period__title}>
-                    <Lock size={14} aria-hidden="true" />
-                    {period.title || 'دورهٔ بدون عنوان'}
+            <button
+                type="button"
+                className={styles.period__head}
+                aria-expanded={open}
+                onClick={onToggle}
+            >
+                <span className={styles.period__icon} aria-hidden="true">
+                    <Lock size={15} />
                 </span>
-                <span className={styles.period__badge}>{fa(period.orderCount)} سفارش</span>
-                <ChevronDown size={18} className={`${styles.chevron} ${open ? styles['chevron--open'] : ''}`} />
+                <span className={styles.period__info}>
+                    <span className={styles.period__title}>{period.title || 'دورهٔ بدون عنوان'}</span>
+                    <span className={styles.period__meta}>
+                        بسته‌شده در <DateTime utc={period.closedAtUtc} /> توسط{' '}
+                        <strong>{period.closedByName || 'ادمین نامشخص'}</strong>
+                    </span>
+                </span>
+                <span className={styles.period__count}>{fa(period.orderCount)} سفارش</span>
+                <ChevronDown
+                    size={18}
+                    className={`${styles.period__chevron} ${open ? styles['period__chevron--open'] : ''}`}
+                    aria-hidden="true"
+                />
             </button>
-            <p className={styles.meta}>
-                بسته‌شده در <DateTime utc={period.closedAtUtc} /> توسط <strong>{period.closedByName || 'ادمین نامشخص'}</strong>
-            </p>
-            <NoorTotals compact regular={period.totalRegularNetAmountInNoor} gift={period.totalGiftNetAmountInNoor} total={period.totalNetAmountInNoor} />
-            {period.note && <p className={styles.note}>{period.note}</p>}
-            {open && <PeriodOrders periodId={period.periodId} />}
+
+            <div className={styles.period__body}>
+                <NoorTotals
+                    compact
+                    regular={period.totalRegularNetAmountInNoor}
+                    gift={period.totalGiftNetAmountInNoor}
+                    total={period.totalNetAmountInNoor}
+                />
+                {period.note && <p className={styles.period__note}>{period.note}</p>}
+            </div>
+
+            {open && (
+                <div className={styles.period__orders}>
+                    <PeriodOrders periodId={period.periodId} onToast={onToast} />
+                </div>
+            )}
         </article>
     );
 }
@@ -242,7 +489,9 @@ function PeriodCard({ period, open, onToggle }) {
 export default function CourseOrderSettlements() {
     const { hasPermission } = usePermissions();
     const canSettle = hasPermission(ADMIN_PERMISSIONS.PURCHASES_SETTLE);
+    const { toasts, toast, dismiss } = useAdminToast();
 
+    const [activeTab, setActiveTab] = useState('current');
     const [preview, setPreview] = useState(null);
     const [previewError, setPreviewError] = useState(null);
     const [periods, setPeriods] = useState(null);
@@ -251,19 +500,32 @@ export default function CourseOrderSettlements() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [closing, setClosing] = useState(false);
     const [closeError, setCloseError] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const [conflictNotice, setConflictNotice] = useState(null);
 
     const loadPreview = useCallback(async (page = 1) => {
         const r = await getJson(`${BASE}/preview?page=${page}&pageSize=${PAGE_SIZE}`);
-        if (r.ok) { setPreview(r.data); setPreviewError(null); } else { setPreviewError(r.error); }
+        if (r.ok) {
+            setPreview(r.data);
+            setPreviewError(null);
+        } else {
+            setPreviewError({ status: r.status, error: r.error });
+        }
     }, []);
 
     const loadPeriods = useCallback(async (page = 1) => {
         const r = await getJson(`${BASE}?page=${page}&pageSize=${PAGE_SIZE}`);
-        if (r.ok) { setPeriods(r.data); setPeriodsError(null); } else { setPeriodsError(r.error); }
+        if (r.ok) {
+            setPeriods(r.data);
+            setPeriodsError(null);
+        } else {
+            setPeriodsError({ status: r.status, error: r.error });
+        }
     }, []);
 
-    useEffect(() => { loadPreview(1); loadPeriods(1); }, [loadPreview, loadPeriods]);
+    useEffect(() => {
+        loadPreview(1);
+        loadPeriods(1);
+    }, [loadPreview, loadPeriods]);
 
     const closePeriod = async ({ title, note }) => {
         if (closing || !preview) return;
@@ -277,14 +539,15 @@ export default function CourseOrderSettlements() {
         setClosing(false);
         if (r.ok) {
             setDialogOpen(false);
-            setNotice({ type: 'success', text: `دورهٔ تسویه با ${fa(r.data?.orderCount)} سفارش بسته شد.` });
+            setConflictNotice(null);
+            toast(`دورهٔ تسویه با ${fa(r.data?.orderCount)} سفارش بسته شد.`, 'success');
             await Promise.all([loadPreview(1), loadPeriods(1)]);
             return;
         }
         if (r.status === 409) {
             // فهرست تغییر کرده یا ادمین دیگری بسته؛ پیش‌نمایش تازه را باید دوباره تأیید کند.
             setDialogOpen(false);
-            setNotice({ type: 'error', text: r.error });
+            setConflictNotice(r.error);
             await Promise.all([loadPreview(1), loadPeriods(1)]);
             return;
         }
@@ -292,76 +555,199 @@ export default function CourseOrderSettlements() {
     };
 
     const orderCount = preview?.orderCount ?? 0;
+    const archiveCount = periods?.totalCount ?? periods?.items?.length ?? 0;
 
     return (
-        <div className={styles.root}>
-            {notice && (
-                <div className={notice.type === 'success' ? styles.success : styles.error} role="status">
-                    <span>{notice.text}</span>
-                    <button type="button" className={styles.dismiss} onClick={() => setNotice(null)} aria-label="بستن پیام">
-                        <X size={16} />
-                    </button>
+        <div className={styles.page}>
+            <header className={styles.header}>
+                <div>
+                    <h1 className={styles.header__title}>تسویه دوره مالی </h1>
+                    <p className={styles.header__subtitle}>
+                        گزارش دوره‌ای سفارش‌های پرداخت‌شده و ارسال‌شدهٔ سامانه مالی
+                    </p>
                 </div>
-            )}
-
-            <section className={styles.card} aria-labelledby="settle-current">
-                <div className={styles.card__header}>
-                    <div>
-                        <h2 id="settle-current" className={styles.card__title}>دورهٔ جاری</h2>
-                        <p className={styles.card__subtitle}>
-                            {preview ? `${fa(orderCount)} سفارش تسویه‌نشده` : 'در حال بارگذاری…'}
-                        </p>
-                    </div>
+                <div className={styles.header__actions}>
+                    <Link href="/admin/orders" className={styles.ghostBtn}>
+                        <ArrowRight size={16} aria-hidden="true" />
+                        بازگشت به سفارش‌ها
+                    </Link>
                     {canSettle && preview && (
-                        <AdminButton variant="approve" disabled={orderCount === 0}
+                        <button
+                            type="button"
+                            className={styles.primaryBtn}
+                            disabled={orderCount === 0}
                             title={orderCount === 0 ? 'سفارش تسویه‌نشده‌ای نیست' : undefined}
-                            onClick={() => { setCloseError(null); setNotice(null); setDialogOpen(true); }}>
+                            onClick={() => {
+                                setCloseError(null);
+                                setConflictNotice(null);
+                                setDialogOpen(true);
+                            }}
+                        >
                             بستن دوره
-                        </AdminButton>
+                        </button>
                     )}
                 </div>
+            </header>
 
+            {conflictNotice && (
+                <div className={styles.alertLine} role="status">
+                    <span className={`${styles.alertChip} ${styles['alertChip--error']}`}>
+                        <AlertTriangle size={14} aria-hidden="true" />
+                        <span>{conflictNotice}</span>
+                        <button
+                            type="button"
+                            className={styles.alertChip__close}
+                            onClick={() => setConflictNotice(null)}
+                            aria-label="بستن پیام"
+                        >
+                            <X size={14} aria-hidden="true" />
+                        </button>
+                    </span>
+                </div>
+            )}
 
-                {previewError && <p className={styles.error} role="alert">{previewError}</p>}
-                {preview && (
-                    <>
-                        <NoorTotals
-                            regular={preview.totalRegularNetAmountInNoor}
-                            gift={preview.totalGiftNetAmountInNoor}
-                            total={preview.totalNetAmountInNoor}
-                        />
-                        <SettlementNotes />
-                        <OrdersTable items={preview.orders?.items} />
-                        <Pager page={preview.orders?.page || 1} pageSize={preview.orders?.pageSize || PAGE_SIZE}
-                            totalCount={preview.orders?.totalCount} onPage={loadPreview} />
-                    </>
-                )}
-            </section>
+            <div className={styles.toolbar}>
+                <nav className={styles.tabs} role="tablist" aria-label="بخش‌های تسویه">
+                    <button
+                        id="tab-current"
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'current'}
+                        aria-controls="panel-current"
+                        className={`${styles.tab} ${activeTab === 'current' ? styles['tab--active'] : ''}`}
+                        onClick={() => setActiveTab('current')}
+                    >
+                        دورهٔ جاری
+                        {preview && (
+                            <span className={styles.tab__count}>{fa(orderCount)}</span>
+                        )}
+                    </button>
+                    <button
+                        id="tab-archive"
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'archive'}
+                        aria-controls="panel-archive"
+                        className={`${styles.tab} ${activeTab === 'archive' ? styles['tab--active'] : ''}`}
+                        onClick={() => setActiveTab('archive')}
+                    >
+                        آرشیو دوره‌ها
+                        {periods && (
+                            <span className={styles.tab__count}>{fa(archiveCount)}</span>
+                        )}
+                    </button>
+                </nav>
+            </div>
 
-            <section className={styles.card} aria-labelledby="settle-archive">
-                <div className={styles.card__header}>
-                    <div>
-                        <h2 id="settle-archive" className={styles.card__title}>آرشیو دوره‌ها</h2>
-                        <p className={styles.card__subtitle}>دوره‌های بسته‌شده قابل ویرایش یا حذف نیستند.</p>
+            {activeTab === 'current' && (
+                <section
+                    id="panel-current"
+                    role="tabpanel"
+                    aria-labelledby="tab-current"
+                    className={styles.panel}
+                >
+                    {previewError?.status === 403 ? (
+                        <AdminForbidden description={previewError.error} />
+                    ) : previewError ? (
+                        <ErrorBox message={previewError.error} onRetry={() => loadPreview(1)} />
+                    ) : !preview ? (
+                        <SkeletonTable rows={5} />
+                    ) : (
+                        <>
+                            <div className={styles.summaryBar}>
+                                <NoorTotals
+                                    regular={preview.totalRegularNetAmountInNoor}
+                                    gift={preview.totalGiftNetAmountInNoor}
+                                    total={preview.totalNetAmountInNoor}
+                                />
+                                <span className={styles.resultCount}>
+                                    {fa(orderCount)} سفارش تسویه‌نشده
+                                </span>
+                            </div>
+
+                            <SettlementNotes />
+
+                            {!preview.orders?.items?.length ? (
+                                <div className={`${styles.empty} ${styles['empty--ok']}`}>
+                                    <CheckCircle2 size={28} aria-hidden="true" />
+                                    <p>همهٔ سفارش‌های ارسال‌شده تسویه شده‌اند؛ سفارش تسویه‌نشده‌ای نیست.</p>
+                                </div>
+                            ) : (
+                                <>
+                                    <OrdersTable items={preview.orders.items} onToast={toast} />
+                                    <Pager
+                                        page={preview.orders?.page || 1}
+                                        pageSize={preview.orders?.pageSize || PAGE_SIZE}
+                                        totalCount={preview.orders?.totalCount}
+                                        onPage={loadPreview}
+                                    />
+                                </>
+                            )}
+                        </>
+                    )}
+                </section>
+            )}
+
+            {activeTab === 'archive' && (
+                <section
+                    id="panel-archive"
+                    role="tabpanel"
+                    aria-labelledby="tab-archive"
+                    className={styles.panel}
+                >
+                    <div className={styles.context}>
+                        <span className={styles.hint}>دوره‌های بسته‌شده قابل ویرایش یا حذف نیستند.</span>
+                        {periods && !periodsError && (
+                            <span className={styles.resultCount}>{fa(archiveCount)} دوره</span>
+                        )}
                     </div>
-                </div>
-                {periodsError && <p className={styles.error} role="alert">{periodsError}</p>}
-                {periods && !periods.items?.length && <p className={styles.empty}>هنوز دوره‌ای بسته نشده است.</p>}
-                <div className={styles.periods}>
-                    {periods?.items?.map((p) => (
-                        <PeriodCard key={p.periodId} period={p} open={openPeriodId === p.periodId}
-                            onToggle={() => setOpenPeriodId(openPeriodId === p.periodId ? null : p.periodId)} />
-                    ))}
-                </div>
-                {periods && (
-                    <Pager page={periods.page || 1} pageSize={periods.pageSize || PAGE_SIZE} totalCount={periods.totalCount} onPage={loadPeriods} />
-                )}
-            </section>
+
+                    {periodsError?.status === 403 ? (
+                        <AdminForbidden description={periodsError.error} />
+                    ) : periodsError ? (
+                        <ErrorBox message={periodsError.error} onRetry={() => loadPeriods(1)} />
+                    ) : !periods ? (
+                        <SkeletonPeriods count={3} />
+                    ) : !periods.items?.length ? (
+                        <div className={styles.empty}>
+                            <Archive size={28} aria-hidden="true" />
+                            <p>هنوز دورهٔ تسویه‌ای بسته نشده است.</p>
+                        </div>
+                    ) : (
+                        <>
+                            <div className={styles.periods}>
+                                {periods.items.map((p) => (
+                                    <PeriodCard
+                                        key={p.periodId}
+                                        period={p}
+                                        open={openPeriodId === p.periodId}
+                                        onToggle={() => setOpenPeriodId(openPeriodId === p.periodId ? null : p.periodId)}
+                                        onToast={toast}
+                                    />
+                                ))}
+                            </div>
+                            <Pager
+                                page={periods.page || 1}
+                                pageSize={periods.pageSize || PAGE_SIZE}
+                                totalCount={periods.totalCount}
+                                onPage={loadPeriods}
+                            />
+                        </>
+                    )}
+                </section>
+            )}
 
             {dialogOpen && preview && (
-                <CloseDialog preview={preview} busy={closing} error={closeError}
-                    onCancel={() => setDialogOpen(false)} onConfirm={closePeriod} />
+                <CloseDialog
+                    preview={preview}
+                    busy={closing}
+                    error={closeError}
+                    onCancel={() => setDialogOpen(false)}
+                    onConfirm={closePeriod}
+                />
             )}
+
+            <AdminToastViewport toasts={toasts} onDismiss={dismiss} />
         </div>
     );
 }
