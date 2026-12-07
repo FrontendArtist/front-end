@@ -6,7 +6,8 @@
     "dev": "next dev ",
     "build": "next build",
     "start": "next start",
-    "test": "jest --watch"
+    "test": "jest --watch",
+    "lint:admin-ui": "node scripts/check-admin-ui.mjs"
   },
   "dependencies": {
     "@tinymce/tinymce-react": "^6.3.0",

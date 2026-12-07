@@ -4,15 +4,16 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { Ticket } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminCouponById } from '@/lib/admin/adminCouponsApi';
 import { getAdminProducts } from '@/lib/admin/adminProductsApi';
 import { getAdminCoursesAll } from '@/lib/admin/adminCoursesApi';
 import CouponForm from '@/components/admin/Coupons/CouponForm';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, Ticket } from 'lucide-react';
-import styles from '../../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminBadge from '@/components/admin/Shared/AdminBadge';
 
 export async function generateMetadata({ params }) {
     const { id } = await params;
@@ -42,44 +43,25 @@ export default async function AdminEditCouponPage({ params }) {
     const allCourses = coursesRes?.courses || [];
 
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ───────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <Link
-                        href="/admin/coupons"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            color: 'rgba(255,255,255,0.7)',
-                            textDecoration: 'none',
-                            fontSize: '0.85rem',
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            background: 'rgba(255,255,255,0.05)',
-                        }}
-                    >
-                        <ArrowRight size={14} />
-                        بازگشت به لیست
-                    </Link>
-                    <h1 className={styles.page__title} style={{ margin: 0, fontSize: '1.25rem' }}>
-                        ویرایش کد تخفیف: <span style={{ color: '#ffd166', fontFamily: 'monospace' }}>{coupon.code}</span>
-                    </h1>
-                </div>
+        <AdminPage variant="form">
+            <AdminPageHeader
+                icon={Ticket}
+                title={`ویرایش کد تخفیف: ${coupon.code}`}
+                backHref="/admin/coupons"
+                backLabel="بازگشت به لیست"
+                actions={
+                    <AdminBadge variant={coupon.isActive ? 'success' : 'error'}>
+                        {coupon.isActive ? 'فعال' : 'غیرفعال'}
+                    </AdminBadge>
+                }
+            />
 
-                <span className={styles.page__count}>
-                    {coupon.isActive ? '🟢 فعال' : '🔴 غیرفعال'}
-                </span>
-            </header>
-
-            {/* ── فرم ──────────────────────────────────────────────────── */}
             <CouponForm
                 initialData={coupon}
                 allProducts={allProducts}
                 allCourses={allCourses}
                 isEdit={true}
             />
-        </div>
+        </AdminPage>
     );
 }

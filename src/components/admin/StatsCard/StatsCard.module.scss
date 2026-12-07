@@ -48,7 +48,7 @@ $transition: 0.25s ease;
 
     &:hover {
         transform: translateY(-4px);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 12px 32px fade(var(--color-black), 35%);
     }
 
     /* ── Modifier: حالت خطا ── */
@@ -103,7 +103,7 @@ $transition: 0.25s ease;
 }
 
 .card__value {
-    font-size: 20px;
+    font-size: var(--font-xl);
     font-weight: var(--font-weight-bold);
     line-height: 1.2;
     margin: 0;
@@ -128,7 +128,7 @@ $transition: 0.25s ease;
 
 /* ─── Responsive ────────────────────────────────────────────────────────────── */
 
-@media (max-width: 480px) {
+@include respond(sm) {
     .card {
         padding: 20px 16px;
         gap: 14px;
@@ -142,6 +142,6 @@ $transition: 0.25s ease;
     }
 
     .card__value {
-        font-size: var(---font-3xl);
+        font-size: var(--font-3xl);
     }
 }

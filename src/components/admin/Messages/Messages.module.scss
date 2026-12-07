@@ -1,7 +1,6 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 
 .container {
-    padding: 2rem;
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
@@ -139,7 +138,7 @@
     display: inline-block;
     padding: 0.25rem 0.6rem;
     border-radius: 50px;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     font-weight: var(--font-weight-bold);
     text-align: center;
     white-space: nowrap;
@@ -539,7 +538,7 @@
 }
 
 .bubbleTime {
-    font-size: 10px;
+    font-size: var(--font-xs);
     color: var(--color-text-muted);
     margin-right: auto;
 }

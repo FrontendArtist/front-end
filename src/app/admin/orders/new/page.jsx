@@ -7,7 +7,7 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions, isUserAdmin } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import ManualOrderForm from '@/components/admin/Orders/ManualOrderForm/ManualOrderForm';
-import styles from '../orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
 
 const STRAPI_BASE_URL = process.env.NEXT_PUBLIC_STRAPI_API_URL || 'http://localhost:1337';
 const STRAPI_TOKEN = process.env.STRAPI_API_TOKEN;
@@ -68,8 +68,8 @@ export default async function NewManualOrderPage() {
     const courses = await getPublishedCourses(session.user.jwt);
 
     return (
-        <div className={styles.page}>
+        <AdminPage variant="form">
             <ManualOrderForm initialCourses={courses} />
-        </div>
+        </AdminPage>
     );
 }

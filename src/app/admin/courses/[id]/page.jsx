@@ -4,12 +4,13 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { BookOpen } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminCourseById } from '@/lib/admin/adminCoursesApi';
 import CourseForm from '@/components/admin/Courses/CourseForm';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import styles from '../../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
 
 export const metadata = {
     title: 'ویرایش دوره',
@@ -28,30 +29,15 @@ export default async function EditCoursePage({ params }) {
     }
 
     return (
-        <div className={styles.page}>
-            <header className={styles.page__header}>
-                <div>
-                    <h1 className={styles.page__title}>
-                        ویرایش «{course.title}»
-                    </h1>
-                </div>
-                <Link
-                    href="/admin/courses"
-                    style={{
-                        padding: '0.5rem 1rem',
-                        borderRadius: '8px',
-                        border: '1px solid color-mix(in srgb, var(--color-black) var(--op-20), transparent)',
-                        color: 'var(--color-text-primary)',
-                        textDecoration: 'none',
-                        fontSize: 'var(--font-sm)',
-                        transition: 'all 0.2s',
-                    }}
-                >
-                    بازگشت به لیست
-                </Link>
-            </header>
+        <AdminPage variant="form">
+            <AdminPageHeader
+                icon={BookOpen}
+                title={`ویرایش «${course.title}»`}
+                backHref="/admin/courses"
+                backLabel="بازگشت به لیست"
+            />
 
             <CourseForm course={course} />
-        </div>
+        </AdminPage>
     );
 }

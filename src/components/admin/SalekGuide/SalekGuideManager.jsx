@@ -19,6 +19,9 @@ import {
   ExternalLink
 } from 'lucide-react';
 import styles from './SalekGuideManager.module.scss';
+import AdminPage from '../Shared/AdminPage';
+import AdminPageHeader from '../Shared/AdminPageHeader';
+import AdminButton from '../Shared/AdminButton';
 
 const DEFAULT_GUIDE = {
   isActive: true,
@@ -94,7 +97,7 @@ export default function SalekGuideManager({ initialGuide = null }) {
   };
 
   return (
-    <div className={styles.manager}>
+    <AdminPage variant="form">
       {/* پیام بازخورد (Toast) */}
       {toast && (
         <div className={`${styles.toast} ${styles[toast.type]}`}>
@@ -107,42 +110,35 @@ export default function SalekGuideManager({ initialGuide = null }) {
         </div>
       )}
 
-      {/* سربرگ */}
-      <header className={styles.header}>
-        <div className={styles.titleArea}>
-          <div className={styles.iconWrapper}>
-            <Compass size={24} />
-          </div>
-          <div>
-            <h1 className={styles.title}>مدیریت راهنمای سالک (مسکات تعاملی)</h1>
-            <p className={styles.subtitle}>
-              شخصی‌سازی متن، دکمه و لینک هدایت‌کننده کاراکتر هوشمند سالک در گوشه صفحه سایت
-            </p>
-          </div>
-        </div>
+      <AdminPageHeader
+        icon={Compass}
+        title="مدیریت راهنمای سالک (مسکات تعاملی)"
+        subtitle="شخصی‌سازی متن، دکمه و لینک هدایت‌کننده کاراکتر هوشمند سالک در گوشه صفحه سایت"
+        actions={
+          <>
+            <AdminButton
+              type="button"
+              variant="secondary"
+              icon={RotateCcw}
+              onClick={handleResetToDefault}
+              disabled={saving}
+            >
+              بازنشانی پیش‌فرض
+            </AdminButton>
 
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.resetBtn}
-            onClick={handleResetToDefault}
-            disabled={saving}
-          >
-            <RotateCcw size={16} />
-            <span>بازنشانی پیش‌فرض</span>
-          </button>
-
-          <button
-            type="button"
-            className={styles.saveBtn}
-            onClick={handleSave}
-            disabled={saving}
-          >
-            <Save size={16} />
-            <span>{saving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</span>
-          </button>
-        </div>
-      </header>
+            <AdminButton
+              type="button"
+              variant="primary"
+              icon={Save}
+              loading={saving}
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
+            </AdminButton>
+          </>
+        }
+      />
 
       {/* پیش‌نمایش زنده */}
       <section className={styles.previewCard}>
@@ -296,6 +292,6 @@ export default function SalekGuideManager({ initialGuide = null }) {
           </div>
         </section>
       </div>
-    </div>
+    </AdminPage>
   );
 }

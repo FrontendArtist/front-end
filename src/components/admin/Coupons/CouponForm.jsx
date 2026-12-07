@@ -12,6 +12,7 @@ import {
     Search,
     Check,
     AlertCircle,
+    Target,
 } from 'lucide-react';
 import styles from './Coupons.module.scss';
 import { createCoupon, updateCoupon } from '@/lib/client/admin/couponsClient';
@@ -298,8 +299,9 @@ export default function CouponForm({
 
                 {/* ── شمول تخفیف (بخش محصولات و دوره‌ها) ────────────────────────── */}
                 <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
-                    <label className={styles.label} style={{ fontSize: '0.95rem', color: '#ffd166', margin: '8px 0 4px' }}>
-                        🎯 شمول و هدف کد تخفیف
+                    <label className={styles.label} style={{ fontSize: 'var(--font-sm)', color: 'var(--admin-accent)', margin: '8px 0 4px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Target size={16} aria-hidden="true" />
+                        شمول و هدف کد تخفیف
                     </label>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
                         <label className={styles.checkboxCard}>
@@ -414,7 +416,7 @@ export default function CouponForm({
 
                 {/* ── محدودیت‌های استفاده و تاریخ‌ها ───────────────────────────── */}
                 <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
-                    <label className={styles.label} style={{ fontSize: '0.95rem', color: '#ffd166', margin: '8px 0 4px' }}>
+                    <label className={styles.label} style={{ fontSize: 'var(--font-sm)', color: 'var(--admin-accent)', margin: '8px 0 4px' }}>
                         ⏰ تاریخ و سقف استفاده
                     </label>
                 </div>
@@ -487,7 +489,7 @@ export default function CouponForm({
                         <button type="button" onClick={() => setPresetExpiry(90)} className={styles.quickBtn}>
                             + ۳ ماه
                         </button>
-                        <button type="button" onClick={() => setPresetExpiry(0)} className={styles.quickBtn} style={{ color: '#f87171' }}>
+                        <button type="button" onClick={() => setPresetExpiry(0)} className={styles.quickBtn} style={{ color: 'var(--color-error)' }}>
                             بدون انقضا
                         </button>
                     </div>

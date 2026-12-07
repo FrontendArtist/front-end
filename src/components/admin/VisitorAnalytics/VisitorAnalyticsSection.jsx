@@ -220,7 +220,7 @@ export default function VisitorAnalyticsSection({ initialStats }) {
                                 <div className={styles.chart_bar_item__bar_container}>
                                     <div
                                         className={styles.chart_bar_item__bar}
-                                        style={{ height: `${heightPct}%` }}
+                                        style={{ '--bar-pct': `${heightPct}%` }}
                                     />
                                 </div>
 

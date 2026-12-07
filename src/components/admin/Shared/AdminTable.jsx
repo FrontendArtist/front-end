@@ -1,19 +1,19 @@
 import React from 'react';
 import styles from './AdminShared.module.scss';
 
-export function AdminTableContainer({ children }) {
-    return <div className={styles.tableContainer}>{children}</div>;
+export function AdminTableContainer({ children, className = '' }) {
+    return <div className={`${styles.tableContainer} ${className}`.trim()}>{children}</div>;
 }
 
-export function AdminToolbar({ children }) {
-    return <div className={styles.toolbar}>{children}</div>;
+export function AdminToolbar({ children, className = '' }) {
+    return <div className={`${styles.toolbar} ${className}`.trim()}>{children}</div>;
 }
 
-export function AdminTable({ headers = [], children }) {
+export function AdminTable({ headers = [], children, className = '' }) {
     const hasHeaders = Array.isArray(headers) && headers.length > 0;
 
     return (
-        <table className={styles.table}>
+        <table className={`${styles.table} ${className}`.trim()}>
             {hasHeaders && (
                 <thead>
                     <tr>
@@ -42,24 +42,27 @@ export function AdminPagination({ currentPage, totalPages, onPageChange }) {
     return (
         <div className={styles.pagination}>
             <button
+                type="button"
                 className={styles.pagination__btn}
                 disabled={currentPage === 1}
                 onClick={() => onPageChange(currentPage - 1)}
             >
                 قبلی
             </button>
-            
-            {pages.map(page => (
+
+            {pages.map((page) => (
                 <button
                     key={page}
+                    type="button"
                     className={`${styles.pagination__btn} ${currentPage === page ? styles['pagination__btn--active'] : ''}`}
                     onClick={() => onPageChange(page)}
                 >
                     {page}
                 </button>
             ))}
-            
+
             <button
+                type="button"
                 className={styles.pagination__btn}
                 disabled={currentPage === totalPages}
                 onClick={() => onPageChange(currentPage + 1)}

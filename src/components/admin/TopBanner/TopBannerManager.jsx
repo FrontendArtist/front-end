@@ -23,6 +23,19 @@ import {
 } from 'lucide-react';
 import styles from './TopBannerManager.module.scss';
 import bannerStyles from '@/components/layout/TopBanner/TopBanner.module.scss';
+import AdminPage from '../Shared/AdminPage';
+import AdminPageHeader from '../Shared/AdminPageHeader';
+import AdminButton from '../Shared/AdminButton';
+import AdminBadge from '../Shared/AdminBadge';
+
+const BANNER_QUICK_EMOJIS = [
+  String.fromCodePoint(0x1F525),
+  String.fromCodePoint(0x1F381),
+  String.fromCodePoint(0x26A1),
+  String.fromCodePoint(0x2B50),
+  String.fromCodePoint(0x1F3F7, 0xFE0F),
+  String.fromCodePoint(0x23F3),
+];
 
 const THEMES = [
   { id: 'gold', label: 'طلایی سلطنتی (پیش‌فرض)', sample: 'linear-gradient(135deg, #78350f, #b45309, #d97706)' },
@@ -88,7 +101,7 @@ export default function TopBannerManager({ initialBanner = null }) {
   // بازنشانی به داده تستی ۵۰٪ تخفیف
   const handleResetToTest = () => {
     setIsActive(true);
-    setText('🔥 جشنواره ویژه! <strong>۵۰٪ تخفیف</strong> روی تمامی محصولات و دوره‌ها با کد: <span style="background: rgba(255,255,255,0.25); padding: 2px 8px; border-radius: 6px; font-weight: bold; border: 1px dashed #ffd166; letter-spacing: 1px;">OFF50</span>');
+    setText('جشنواره ویژه! <strong>۵۰٪ تخفیف</strong> روی تمامی محصولات و دوره‌ها با کد: <span style="background: rgba(255,255,255,0.25); padding: 2px 8px; border-radius: 6px; font-weight: bold; border: 1px dashed #ffd166; letter-spacing: 1px;">OFF50</span>');
     setButtonText('مشاهده محصولات');
     setButtonLink('/products');
     setBadgeText('تخفیف شگفت‌انگیز');
@@ -148,27 +161,17 @@ export default function TopBannerManager({ initialBanner = null }) {
   const previewThemeClass = bannerStyles[`theme_${theme}`] || bannerStyles.theme_gold;
 
   return (
-    <div className={styles.manager}>
-      {/* ── Header ── */}
-      <header className={styles.header}>
-        <div className={styles.titleArea}>
-          <div className={styles.iconWrapper}>
-            <Megaphone size={24} />
-          </div>
-          <div>
-            <h1 className={styles.title}>مدیریت نوار اعلان و تخفیف بالای هدر</h1>
-            <p className={styles.subtitle}>
-              پیکربندی متن، کدهای تخفیف، استایل و دکمه نوار اعلان سراسری سایت
-            </p>
-          </div>
-        </div>
-
-        {/* Status Pill */}
-        <div className={`${styles.statusPill} ${isActive ? styles.active : styles.inactive}`}>
-          <span className={styles.dot} />
-          <span>{isActive ? 'فعال و در حال نمایش' : 'غیرفعال (مخفی)'}</span>
-        </div>
-      </header>
+    <AdminPage variant="form">
+      <AdminPageHeader
+        icon={Megaphone}
+        title="مدیریت نوار اعلان و تخفیف بالای هدر"
+        subtitle="پیکربندی متن، کدهای تخفیف، استایل و دکمه نوار اعلان سراسری سایت"
+        actions={
+          <AdminBadge variant={isActive ? 'success' : 'default'}>
+            {isActive ? 'فعال و در حال نمایش' : 'غیرفعال (مخفی)'}
+          </AdminBadge>
+        }
+      />
 
       {/* ── Live Preview Card ── */}
       <section className={styles.previewCard}>
@@ -306,7 +309,7 @@ export default function TopBannerManager({ initialBanner = null }) {
             <div className={styles.toolDivider} />
 
             {/* Quick Emojis */}
-            {['🔥', '🎁', '⚡', '⭐', '🏷️', '⏳'].map((emoji) => (
+            {BANNER_QUICK_EMOJIS.map((emoji) => (
               <button
                 key={emoji}
                 type="button"
@@ -423,25 +426,26 @@ export default function TopBannerManager({ initialBanner = null }) {
 
         {/* Actions Bar */}
         <div className={styles.actionsBar}>
-          <button
+          <AdminButton
             type="submit"
-            className={styles.saveBtn}
+            variant="primary"
+            icon={Save}
+            loading={saving}
             disabled={saving}
           >
-            <Save size={18} />
-            <span>{saving ? 'در حال ذخیره‌سازی...' : 'ذخیره و انتشار تغییرات'}</span>
-          </button>
+            {saving ? 'در حال ذخیره‌سازی...' : 'ذخیره و انتشار تغییرات'}
+          </AdminButton>
 
-          <button
+          <AdminButton
             type="button"
-            className={styles.resetBtn}
+            variant="secondary"
+            icon={RotateCcw}
             onClick={handleResetToTest}
           >
-            <RotateCcw size={16} />
-            <span>بارگذاری نمونه تستی ۵۰٪ تخفیف</span>
-          </button>
+            بارگذاری نمونه تستی ۵۰٪ تخفیف
+          </AdminButton>
         </div>
       </form>
-    </div>
+    </AdminPage>
   );
 }

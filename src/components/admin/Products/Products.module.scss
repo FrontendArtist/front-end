@@ -1,4 +1,4 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * SHARED – PAGE SHELL
@@ -47,7 +47,7 @@
         margin-bottom: 1.5rem;
 
         span {
-            font-size: 1.25rem;
+            font-size: var(--font-lg);
         }
 
         p {
@@ -167,7 +167,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.25rem;
+    font-size: var(--font-lg);
     border: 1px dashed fade(var(--color-primary), 20%);
 }
 
@@ -190,7 +190,7 @@
     display: inline-block;
     padding: 0.25rem 0.6rem;
     border-radius: 20px;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     font-weight: var(--font-weight-bold);
     white-space: nowrap;
 
@@ -281,7 +281,7 @@
     gap: 4px;
     padding: 0.4rem 0.8rem;
     font-family: inherit;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     border-radius: 6px;
     border: none;
     cursor: pointer;
@@ -525,7 +525,7 @@
     }
 
     .toastIcon {
-        font-size: 1.1rem;
+        font-size: var(--font-lg);
     }
 }
 
@@ -546,7 +546,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 1.25rem;
 
-    @media (max-width: 768px) {
+    @include respond(md) {
         grid-template-columns: 1fr;
     }
 
@@ -625,7 +625,7 @@
 
 /* ── Hint ────────────────────────────────────────────────────────────────────── */
 .hint {
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     color: var(--color-text-primary);
     opacity: 0.65;
     margin-top: 0.25rem;
@@ -669,7 +669,7 @@
     }
 
     .uploadIcon {
-        font-size: 2.5rem;
+        font-size: var(--font-3xl);
         display: block;
     }
 }
@@ -742,7 +742,7 @@
         color: var(--color-card-text);
         padding: 0.25rem 0.6rem;
         border-radius: 20px;
-        font-size: 0.75rem;
+        font-size: var(--font-xs);
 
         button {
             background: none;
@@ -750,7 +750,7 @@
             cursor: pointer;
             color: inherit;
             padding: 0;
-            font-size: 0.75rem;
+            font-size: var(--font-xs);
             line-height: 1;
             opacity: 0.7;
 
@@ -776,7 +776,7 @@
     &__option {
         padding: 0.3rem 0.75rem;
         border-radius: 20px;
-        font-size: 0.75rem;
+        font-size: var(--font-xs);
         cursor: pointer;
         transition: all 0.15s;
         border: 1px solid fade(var(--color-black), 10%);
@@ -901,7 +901,7 @@
     color: var(--color-text-primary);
 
     .emptyIcon {
-        font-size: 3rem;
+        font-size: var(--font-4xl);
         margin-bottom: 1rem;
     }
 
@@ -927,7 +927,7 @@
     gap: 0.75rem;
     align-items: center;
 
-    @media (max-width: 576px) {
+    @include respond(sm) {
         flex-direction: column;
         align-items: stretch;
     }

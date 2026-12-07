@@ -1,0 +1,59 @@
+@use '@/styles/base/mixins' as *;
+
+.card {
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius-lg);
+    padding: var(--admin-card-pad);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--admin-gap);
+    margin-bottom: 16px;
+}
+
+.titleGroup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--admin-accent);
+    flex-shrink: 0;
+}
+
+.titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    font-size: var(--font-md);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
+    line-height: var(--line-height-sm);
+}
+
+.subtitle {
+    margin: 2px 0 0;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-regular);
+    color: var(--admin-muted);
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

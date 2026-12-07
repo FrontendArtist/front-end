@@ -1,18 +1,23 @@
 'use client';
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { Eye, Trash2, Mail, MailOpen, AlertCircle, Info, Search } from 'lucide-react';
+import { Eye, Trash2, Mail, MailOpen, AlertCircle, Info, Search, CheckCircle2, XCircle } from 'lucide-react';
 import styles from './Messages.module.scss';
 import MessageReadModal from './MessageReadModal';
 import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
 import AdminBadge from '../Shared/AdminBadge';
 import AdminButton from '../Shared/AdminButton';
+import { AdminTabs } from '../Shared/AdminTabs';
 import AdminLazyLoad from '../Shared/AdminLazyLoad';
 import { useAdminLazyLoad } from '../Shared/useAdminLazyLoad';
 import { fetchAdminMessages, updateMessage, deleteMessage } from '@/lib/client/admin/messagesClient';
 
-const TOAST_ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
+const TOAST_ICONS = {
+    success: <CheckCircle2 size={16} aria-hidden="true" />,
+    error: <XCircle size={16} aria-hidden="true" />,
+    info: <Info size={16} aria-hidden="true" />,
+};
 
 function useToast() {
     const [toasts, setToasts] = useState([]);
@@ -139,26 +144,21 @@ export default function MessagesTable({ initialMessages = [], initialMeta = null
             <AdminTableContainer>
                 {/* ── Table Toolbar Actions ───────────────────────────────────── */}
                 <AdminToolbar>
-                    <div className={styles.filterTabs} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <AdminButton
-                            variant={filterType === 'all' ? 'edit' : 'default'}
-                            onClick={() => setFilterType('all')}
-                        >
-                            نمایش {filteredMessages.length} از {totalMessages || filteredMessages.length} پیام
-                        </AdminButton>
-                        <AdminButton
-                            variant={filterType === 'unread' ? 'edit' : 'default'}
-                            onClick={() => setFilterType('unread')}
-                        >
-                            خوانده نشده ({messages.filter((m) => !m.isRead).length})
-                        </AdminButton>
-                        <AdminButton
-                            variant={filterType === 'read' ? 'edit' : 'default'}
-                            onClick={() => setFilterType('read')}
-                        >
-                            خوانده شده
-                        </AdminButton>
-                    </div>
+                    <AdminTabs
+                        tabs={[
+                            { id: 'all', label: 'همه', count: new Intl.NumberFormat('fa-IR').format(totalMessages || messages.length) },
+                            {
+                                id: 'unread',
+                                label: 'خوانده نشده',
+                                count: new Intl.NumberFormat('fa-IR').format(messages.filter((m) => !m.isRead).length),
+                                hot: messages.some((m) => !m.isRead),
+                            },
+                            { id: 'read', label: 'خوانده شده' },
+                        ]}
+                        activeTab={filterType}
+                        onChange={setFilterType}
+                        ariaLabel="فیلتر وضعیت پیام‌ها"
+                    />
 
                     <AdminSearch
                         placeholder="جستجو در پیام‌ها (نام، ایمیل، موبایل، موضوع، متن)..."

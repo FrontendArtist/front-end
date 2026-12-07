@@ -1,4 +1,4 @@
-@use '../../../styles/base/mixins' as *;
+@use '@/styles/base/mixins' as *;
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * SHARED – PAGE SHELL (same as Products)
@@ -47,7 +47,7 @@
         margin-bottom: 1.5rem;
 
         span {
-            font-size: 1.25rem;
+            font-size: var(--font-lg);
         }
 
         p {
@@ -140,7 +140,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.25rem;
+    font-size: var(--font-lg);
     border: 1px dashed fade(var(--color-primary), 20%);
 }
 
@@ -339,7 +339,7 @@
     }
 
     .toastIcon {
-        font-size: 1.1rem;
+        font-size: var(--font-lg);
     }
 }
 
@@ -359,7 +359,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 1.25rem;
 
-    @media (max-width: 768px) {
+    @include respond(md) {
         grid-template-columns: 1fr;
     }
 }
@@ -423,7 +423,7 @@
 }
 
 .hint {
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     color: var(--color-text-primary);
     opacity: 0.65;
     margin-top: 0.25rem;
@@ -483,7 +483,7 @@
     }
 
     .uploadIcon {
-        font-size: 2.5rem;
+        font-size: var(--font-3xl);
         display: block;
     }
 }
@@ -648,7 +648,7 @@
     }
 
     &__toggle {
-        font-size: 0.75rem;
+        font-size: var(--font-xs);
         color: var(--color-title-hover);
         transition: transform 0.2s;
 
@@ -670,7 +670,7 @@
         background-color: fade(var(--color-error), 10%);
         color: var(--color-error);
         border-radius: 6px;
-        font-size: 0.72rem;
+        font-size: var(--font-xs);
         cursor: pointer;
         font-family: inherit;
         transition: all 0.15s;
@@ -707,7 +707,7 @@
     grid-template-columns: 1fr 1fr 1fr;
     gap: 0.75rem;
 
-    @media (max-width: 576px) {
+    @include respond(sm) {
         grid-template-columns: 1fr;
     }
 }
@@ -729,11 +729,11 @@
     gap: 0.6rem;
     align-items: center;
 
-    @media (max-width: 900px) {
+    @include respond(lg) {
         grid-template-columns: 1fr 1fr 1fr;
     }
 
-    @media (max-width: 480px) {
+    @include respond(sm) {
         grid-template-columns: 1fr;
     }
 }
@@ -743,7 +743,7 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     color: var(--color-text-primary);
     white-space: nowrap;
 }
@@ -754,7 +754,7 @@
     background-color: fade(var(--color-error), 10%);
     color: var(--color-error);
     border-radius: 6px;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     cursor: pointer;
     font-family: inherit;
     transition: all 0.15s;
@@ -806,8 +806,8 @@
 
     span {
         opacity: 0.6;
-        font-weight: normal;
-        font-size: 0.75rem;
+        font-weight: var(--font-weight-regular);
+        font-size: var(--font-xs);
     }
 }
 
@@ -818,7 +818,7 @@
     color: var(--color-text-primary);
 
     .emptyIcon {
-        font-size: 3rem;
+        font-size: var(--font-4xl);
         margin-bottom: 1rem;
         display: block;
     }

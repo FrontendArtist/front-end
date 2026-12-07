@@ -2,13 +2,13 @@
 
 /**
  * @file src/app/admin/orders/orders.module.scss
- * @description استایل صفحه مدیریت سفارش‌ها
+ * @description اسکلت بارگذاری صفحهٔ سفارش‌ها
  */
 
 .page {
     display: flex;
     flex-direction: column;
-    gap: 32px;
+    gap: var(--admin-gap-page, 32px);
 
     &__header {
         display: flex;
@@ -58,4 +58,47 @@
             margin: 0;
         }
     }
+}
+
+/* اسکلت بارگذاری مشترک زیرصفحه‌های سفارش */
+.skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-gap);
+
+    span {
+        display: block;
+        border-radius: var(--admin-radius);
+        background: linear-gradient(
+            90deg,
+            var(--admin-surface) 25%,
+            var(--admin-surface-hover) 50%,
+            var(--admin-surface) 75%
+        );
+        background-size: 200% 100%;
+        animation: shimmer 1.3s ease-in-out infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation: none;
+        }
+    }
+
+    &--title {
+        width: 180px;
+        height: 32px;
+    }
+
+    &--bar {
+        height: 46px;
+        margin-bottom: 8px;
+    }
+
+    &--row {
+        height: 64px;
+    }
+}
+
+@keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
 }

@@ -4,11 +4,14 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { FileText, Plus } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminArticles } from '@/lib/admin/adminArticlesApi';
 import ArticlesTable from '@/components/admin/Articles/ArticlesTable';
-import Link from 'next/link';
-import styles from '../orders/orders.module.scss'; // using shared layout styles usually
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminButton from '@/components/admin/Shared/AdminButton';
+import { AdminErrorState } from '@/components/admin/Shared/AdminStates';
 
 export const metadata = {
     title: 'مدیریت مقالات',
@@ -22,49 +25,28 @@ export default async function AdminArticlesPage() {
 
     const { articles, meta, error } = await getAdminArticles(jwt, { page: 1, pageSize: 50 });
 
+    const countText = meta?.pagination
+        ? `${new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} مقاله`
+        : undefined;
+
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ───────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <h1 className={styles.page__title}>مدیریت مقالات</h1>
+        <AdminPage variant="list">
+            <AdminPageHeader
+                icon={FileText}
+                title="مدیریت مقالات"
+                count={countText}
+                actions={
+                    <AdminButton variant="primary" href="/admin/articles/new" icon={Plus}>
+                        مقاله جدید
+                    </AdminButton>
+                }
+            />
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    {meta?.pagination && (
-                        <span className={styles.page__count}>
-                            {new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} مقاله
-                        </span>
-                    )}
-                    <Link
-                        href="/admin/articles/new"
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            padding: '0.6rem 1.25rem',
-                            borderRadius: '8px',
-                            background: 'var(--color-title-hover)',
-                            color: 'var(--color-bg-primary)',
-                            fontWeight: 'var(--font-weight-bold)',
-                            fontSize: 'var(--font-sm)',
-                            textDecoration: 'none',
-                            transition: 'opacity 0.2s',
-                        }}
-                    >
-                        ➕ مقاله جدید
-                    </Link>
-                </div>
-            </header>
-
-            {/* ── خطا ──────────────────────────────────────────────────── */}
             {error && (
-                <div className={styles.page__error}>
-                    <span>⚠️</span>
-                    <p>اتصال به سرور ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست.</p>
-                </div>
+                <AdminErrorState message="اتصال به سرور ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست." />
             )}
 
-            {/* ── جدول همراه با Lazy Loading ───────────────────────────── */}
             {!error && <ArticlesTable initialArticles={articles} initialMeta={meta} />}
-        </div>
+        </AdminPage>
     );
 }

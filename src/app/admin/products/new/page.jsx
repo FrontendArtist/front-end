@@ -4,11 +4,12 @@
  */
 
 import { getServerSession } from 'next-auth/next';
+import { Package } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
 import { getAdminCategories, getAdminTags } from '@/lib/admin/adminProductsApi';
 import ProductForm from '@/components/admin/Products/ProductForm';
-import Link from 'next/link';
-import styles from '../../orders/orders.module.scss';
+import AdminPage from '@/components/admin/Shared/AdminPage';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
 
 export const metadata = {
     title: 'محصول جدید',
@@ -26,29 +27,15 @@ export default async function AdminNewProductPage() {
     ]);
 
     return (
-        <div className={styles.page}>
-            {/* ── سرصفحه ───────────────────────────────────────────────── */}
-            <header className={styles.page__header}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <Link
-                        href="/admin/products"
-                        style={{
-                            color: 'var(--color-text-primary)',
-                            opacity: 0.7,
-                            textDecoration: 'none',
-                            fontSize: 'var(--font-sm)',
-                        }}
-                    >
-                        ← بازگشت به لیست
-                    </Link>
-                    <h1 className={styles.page__title} style={{ margin: 0 }}>
-                        محصول جدید
-                    </h1>
-                </div>
-            </header>
+        <AdminPage variant="form">
+            <AdminPageHeader
+                icon={Package}
+                title="محصول جدید"
+                backHref="/admin/products"
+                backLabel="بازگشت به لیست"
+            />
 
-            {/* ── فرم ──────────────────────────────────────────────────── */}
             <ProductForm categories={categories} tags={tags} />
-        </div>
+        </AdminPage>
     );
 }
