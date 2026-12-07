@@ -125,8 +125,7 @@
 }
 
 .drawer {
-    width: 100%;
-    max-width: 500px;
+    width: min(580px, 100vw);
     height: 100vh;
     background-color: var(--color-bg-primary);
     box-shadow: -4px 0 15px fade(var(--color-black), 10%);
@@ -152,6 +151,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
 
     h2 {
         margin: 0;
@@ -159,13 +159,23 @@
         color: var(--color-card-text);
     }
 
-    button {
+    .drawerCloseBtn {
         background: none;
         border: none;
         font-size: 1.5rem;
         cursor: pointer;
         color: var(--color-text-primary);
+        line-height: 1;
+        padding: 0.25rem;
     }
+}
+
+.drawerTitleGroup {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    min-width: 0;
 }
 
 .tabs {
@@ -219,12 +229,12 @@
         padding-bottom: 0.5rem;
         border-bottom: 1px dashed fade(var(--color-black), 10%);
 
-        span:first-child {
+        > span:first-child {
             color: var(--color-card-text);
             font-weight: var(--font-weight-bold);
         }
 
-        span:last-child {
+        > span:last-child {
             color: var(--color-text-primary);
         }
     }
@@ -313,7 +323,8 @@
         border-radius: 6px;
     }
 
-    .commentActions {
+    .commentActions,
+    .replyBoxActions {
         display: flex;
         gap: 0.5rem;
         align-items: center;
@@ -418,8 +429,7 @@
     }
 
     .replyBoxActions {
-        display: flex;
-        gap: 0.5rem;
+        margin-top: 0.25rem;
     }
 }
 
@@ -570,6 +580,15 @@
     flex-wrap: wrap;
 }
 
+.verifiedIconWrap {
+    display: inline-flex;
+    align-items: center;
+}
+
+.hiddenTab {
+    display: none;
+}
+
 .verifiedIcon {
     color: var(--color-success);
     flex-shrink: 0;
@@ -668,8 +687,129 @@
     margin-bottom: 0.25rem;
 }
 
+.ledgerField {
+    display: flex;
+    flex: 1 1 160px;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-xs);
+}
+
+.ledgerSelect {
+    width: 100%;
+
+    > button {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
 .spinIcon {
     animation: adminUserSpin 1s linear infinite;
+}
+
+.ordersFilterBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    background-color: fade(var(--color-black), 8%);
+    border: 1px solid fade(var(--color-black), 8%);
+}
+
+.ordersFilterToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    font-size: var(--font-xs);
+    color: var(--color-card-text);
+    user-select: none;
+
+    input[type='checkbox'] {
+        accent-color: var(--color-title-hover);
+        cursor: pointer;
+        width: 15px;
+        height: 15px;
+    }
+}
+
+.accordionToggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    background: fade(var(--color-black), 8%);
+    border: 1px solid fade(var(--color-black), 10%);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    color: var(--color-card-text);
+    font-family: inherit;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+    margin-bottom: 0.75rem;
+    transition: background-color 0.2s;
+
+    &:hover {
+        background: fade(var(--color-black), 14%);
+    }
+}
+
+.orderLink {
+    color: var(--color-title-hover);
+    text-decoration: none;
+    transition: opacity 0.2s;
+
+    &:hover {
+        text-decoration: underline;
+        opacity: 0.9;
+    }
+}
+
+.itemsToggleBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid fade(var(--color-primary), 20%);
+    border-radius: 6px;
+    background: fade(var(--color-black), 8%);
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: var(--font-xs);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+
+    &:hover {
+        color: var(--color-card-text);
+        border-color: fade(var(--color-primary), 40%);
+    }
+}
+
+.compactCopyBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem;
+    border-radius: 6px;
+    border: 1px solid fade(var(--color-primary), 20%);
+    background: fade(var(--color-black), 8%);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+
+    &:hover {
+        color: var(--color-card-text);
+        border-color: fade(var(--color-primary), 45%);
+    }
 }
 
 @keyframes adminUserSpin {

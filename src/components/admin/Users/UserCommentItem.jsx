@@ -131,14 +131,6 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
                 </span>
             </div>
 
-            {/* ─── نام کاربر ──────────────────────────────────────────── */}
-            {comment.user?.username && (
-                <div className={`${styles.commentRelated} ${styles.commentMetaRow}`}>
-                    <span className={styles.commentMetaLabel}>کاربر:</span>
-                    <strong>{comment.user.username}</strong>
-                </div>
-            )}
-
             {/* ─── محتوای مرتبط ───────────────────────────────────────── */}
             {relatedLabel && (
                 <div className={styles.commentRelated}>{relatedLabel}</div>
@@ -208,7 +200,7 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
                 </button>
 
                 {/* حذف */}
-                {onDelete && (
+                {onDelete && comment.documentId && (
                     <button
                         className={styles.btnDelete}
                         onClick={handleDelete}

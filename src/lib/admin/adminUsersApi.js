@@ -229,6 +229,9 @@ export async function getUserDetails(userId, jwt) {
         const attrs = userRes.data ? (userRes.data.attributes || userRes.data) : (userRes.attributes || userRes);
         const dataWrap = userRes.data || userRes;
 
+        const legacyOrdersError = !ordersRes ? 'خطا در دریافت سفارش‌های قدیمی از سرور.' : null;
+        const commentsError = !commentsRes ? 'خطا در دریافت نظرات کاربر از سرور.' : null;
+
         const rawComments = commentsRes?.data || [];
         const commentsTotal = commentsRes?.meta?.pagination?.total ?? rawComments.length;
 
@@ -265,7 +268,7 @@ export async function getUserDetails(userId, jwt) {
                 const replyUserAttrs = rawReplyUser?.attributes || rawReplyUser;
                 return {
                     id: r.id,
-                    documentId: r.documentId || String(r.id),
+                    documentId: r.documentId || null,
                     content: rAttrs.content || '',
                     isApproved: Boolean(rAttrs.isApproved),
                     createdAt: rAttrs.createdAt || null,
@@ -275,7 +278,7 @@ export async function getUserDetails(userId, jwt) {
 
             return {
                 id: c.id,
-                documentId: c.documentId || String(c.id),
+                documentId: c.documentId || null,
                 content: cAttrs.content,
                 isApproved: cAttrs.isApproved || false,
                 createdAt: cAttrs.createdAt || null,
@@ -287,7 +290,7 @@ export async function getUserDetails(userId, jwt) {
             };
         });
 
-        const targetExternalId = dataWrap.documentId || String(dataWrap.id);
+        const targetExternalId = dataWrap.documentId || null;
 
         // ── استعلام موازی سفارش‌های بای‌مانی و نگاشت فصل‌های ثبت‌نام‌شده ────────
         const rawChapterIds = Array.isArray(attrs.enrolledChapters)
@@ -299,10 +302,15 @@ export async function getUserDetails(userId, jwt) {
         const hasChapterEnrollments = rawChapterIds.length > 0 || rawChapterIntegrationIds.length > 0;
 
         const [byeMoneyOutcome, coursesCatalogOutcome] = await Promise.all([
-            getAdminCourseOrders({ jwt, buyerExternalUserId: targetExternalId, page: 1, pageSize: 50 }).catch((err) => ({
-                success: false,
-                error: err?.message || 'خطا در ارتباط با سامانه مالی',
-            })),
+            targetExternalId
+                ? getAdminCourseOrders({ jwt, buyerExternalUserId: targetExternalId, page: 1, pageSize: 50 }).catch((err) => ({
+                      success: false,
+                      error: err?.message || 'خطا در ارتباط با سامانه مالی',
+                  }))
+                : Promise.resolve({
+                      success: false,
+                      error: 'شناسه یکتای کاربر برای استعلام سامانه مالی موجود نیست.',
+                  }),
             hasChapterEnrollments
                 ? adminFetch('/api/courses?fields[0]=id&fields[1]=title&fields[2]=slug&populate[chapters][fields][0]=id&populate[chapters][fields][1]=title&populate[chapters][fields][2]=integrationId&pagination[limit]=100', jwt).catch(() => null)
                 : Promise.resolve(null),
@@ -310,11 +318,13 @@ export async function getUserDetails(userId, jwt) {
 
         // ── پردازش سفارش‌های سامانه مالی (ByeMoney) ──────────────────────────
         let byeMoneyOrders = [];
+        let byeMoneyOrdersTotalCount = 0;
         let byeMoneyOrdersError = null;
         if (byeMoneyOutcome?.success && byeMoneyOutcome.data) {
             const rawByeMoneyOrders = Array.isArray(byeMoneyOutcome.data.items)
                 ? byeMoneyOutcome.data.items
                 : [];
+            byeMoneyOrdersTotalCount = Number(byeMoneyOutcome.data.totalCount ?? rawByeMoneyOrders.length);
             // برای نمایش اقلام هر سفارش (حداکثر ۲۰ سفارش اخیر با همزمانی کنترل‌شده)
             const ordersToEnrich = rawByeMoneyOrders.slice(0, 20);
             const detailsList = await mapWithConcurrency(ordersToEnrich, 6, async (row) => {
@@ -428,7 +438,9 @@ export async function getUserDetails(userId, jwt) {
             blocked: Boolean(attrs.blocked),
             createdAt: attrs.createdAt || null,
             byeMoneyOrders,
+            byeMoneyOrdersTotalCount,
             byeMoneyOrdersError,
+            legacyOrdersError,
             orders: (Array.isArray(ordersRes?.data) ? ordersRes.data : (Array.isArray(ordersRes) ? ordersRes : [])).map(o => {
                 const oAttrs = o.attributes || o;
                 const rawItems = o.items || oAttrs.items || [];
@@ -457,11 +469,77 @@ export async function getUserDetails(userId, jwt) {
             enrolledChapters,
             comments,
             commentsTotal,
+            commentsError,
         };
 
         return { user, error: false };
     } catch (e) {
         console.error('[getUserDetails] error:', e);
         return { user: null, error: true };
+    }
+}
+
+const LEDGER_QUERY_KEYS = ['userExternalId', 'type', 'direction', 'page', 'pageSize'];
+
+function ledgerErrorMessage(status, json) {
+    if (status === 401) return 'نشست شما منقضی شده است. لطفاً دوباره وارد شوید.';
+    if (status === 403) return 'دسترسی مشاهدهٔ گردش نور برای این حساب فعال نیست.';
+    if (status === 400) return 'فیلتر انتخاب‌شده معتبر نیست.';
+    if (typeof json?.error === 'string' && json.error.trim()) return json.error;
+    return 'دریافت گردش نور ناموفق بود.';
+}
+
+/**
+ * گردش دفترکل یک کاربر از route سروری Next. مرورگر هرگز بای‌مانی را مستقیم صدا نمی‌زند (BND-07).
+ */
+export async function getAdminUserLedgerTransactions({
+    userExternalId,
+    type,
+    direction,
+    page,
+    pageSize,
+    signal,
+} = {}) {
+    const params = new URLSearchParams();
+    const values = { userExternalId, type, direction, page, pageSize };
+    for (const key of LEDGER_QUERY_KEYS) {
+        const value = values[key];
+        if (value !== undefined && value !== null && value !== '') {
+            params.set(key, String(value));
+        }
+    }
+
+    const empty = {
+        success: false,
+        items: [],
+        page: Number(page) || 1,
+        pageSize: Number(pageSize) || 20,
+        totalCount: 0,
+    };
+
+    try {
+        const response = await fetch(`/api/admin/ledger/transactions?${params.toString()}`, {
+            cache: 'no-store',
+            signal,
+        });
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            return {
+                ...empty,
+                status: response.status,
+                error: ledgerErrorMessage(response.status, json),
+            };
+        }
+        return {
+            success: true,
+            status: response.status,
+            items: Array.isArray(json.items) ? json.items : [],
+            page: Number(json.page ?? page ?? 1),
+            pageSize: Number(json.pageSize ?? pageSize ?? 20),
+            totalCount: Number(json.totalCount ?? 0),
+        };
+    } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+        return { ...empty, status: 0, error: 'خطا در ارتباط با سرور.' };
     }
 }
