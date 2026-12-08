@@ -409,13 +409,22 @@
         background: rgba(245, 158, 11, 0.08);
         border-color: rgba(245, 158, 11, 0.3);
 
-        .rejectionHeader svg { color: #f59e0b; }
-        .rejectionHeader strong { color: #f59e0b; }
+        .rejectionHeader svg {
+            color: #f59e0b;
+        }
+
+        .rejectionHeader strong {
+            color: #f59e0b;
+        }
+
         .rejectionReason {
             background: rgba(245, 158, 11, 0.1);
             border-right-color: #f59e0b;
         }
-        .rejectionReasonLabel { color: #f59e0b; }
+
+        .rejectionReasonLabel {
+            color: #f59e0b;
+        }
     }
 
     @include respond(md) {
@@ -921,3 +930,24 @@
     }
 }
 
+.viewReceiptBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: fade(var(--color-primary), 15%);
+    border: 1px solid fade(var(--color-primary), 35%);
+    color: var(--color-text-primary);
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+
+    &:hover {
+        background: fade(var(--color-primary), 25%);
+        color: var(--color-title-hover);
+        border-color: var(--color-title-hover);
+    }
+}

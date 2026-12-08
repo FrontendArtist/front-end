@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import GradientBorderCard from '@/components/ui/GradientBorderCard/GradientBorderCard';
 import { useAccountOrders } from '@/hooks/useAccountOrders';
 import styles from './OrdersList.module.scss';
 
@@ -107,8 +106,12 @@ export default function OrdersList({ limit }) {
 
     const displayedOrders = limit ? orders.slice(0, limit) : orders;
 
+    const HeadingTag = limit ? 'h2' : 'h1';
+    const headingText = limit ? 'سفارش‌های اخیر' : 'تاریخچه سفارشات';
+
     if (!displayedOrders || displayedOrders.length === 0) {
         return (
+<<<<<<< HEAD
             <div className={styles.orders__empty}>
                 <div className={styles.orders__emptyIcon}>
                     <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -116,6 +119,29 @@ export default function OrdersList({ limit }) {
                         <circle cx="20" cy="21" r="1" />
                         <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
                     </svg>
+=======
+            <div className={styles.orders}>
+                {!limit && <HeadingTag className={styles.orders__title}>{headingText}</HeadingTag>}
+                {byemoneyWarning && (
+                    <div className={styles.orders__warning}>
+                        <span>⚠️</span>
+                        <span>امکان دریافت خریدهای جدید از سامانه مالی وجود ندارد؛ در حال حاضر فقط سفارش‌های استراپی نمایش داده می‌شوند.</span>
+                    </div>
+                )}
+                <div className={styles.orders__empty}>
+                    <div className={styles.orders__emptyIcon}>
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="9" cy="21" r="1" />
+                            <circle cx="20" cy="21" r="1" />
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                        </svg>
+                    </div>
+                    <h2 className={styles.orders__emptyTitle}>سفارشی ثبت نشده است</h2>
+                    <p className={styles.orders__emptyDesc}>شما تاکنون هیچ دوره‌ای ثبت نام نکرده‌اید یا سفارشی نداشته‌اید.</p>
+                    <Link href="/courses" className={styles.orders__shopBtn}>
+                        مشاهده دوره‌ها
+                    </Link>
+>>>>>>> 6fa25a0 (یکپارچه‌سازی استایل، تایپوگرافی و ظاهر کارت‌های تمام صفحات پروفایل)
                 </div>
                 <h2 className={styles.orders__emptyTitle}>سفارشی ثبت نشده است</h2>
                 <p className={styles.orders__emptyDesc}>شما تاکنون هیچ دوره‌ای ثبت نام نکرده‌اید یا سفارشی نداشته‌اید.</p>
@@ -128,9 +154,9 @@ export default function OrdersList({ limit }) {
 
     return (
         <div className={styles.orders}>
-            <h2 className={styles.orders__title}>
-                {limit ? 'سفارش‌های اخیر' : 'تاریخچه سفارشات'}
-            </h2>
+            <HeadingTag className={styles.orders__title}>
+                {headingText}
+            </HeadingTag>
 
             <div className={styles.orders__list}>
                 {displayedOrders.map((orderData) => {
@@ -140,13 +166,13 @@ export default function OrdersList({ limit }) {
                     const items = Array.isArray(order.items) ? order.items : [];
 
                     return (
-                        <GradientBorderCard gradient={'horizontal-rtl'} key={id} className={styles.orders__cardWrapper} contentClassName={styles.orders__card} enableHover={false}>
+                        <article key={orderData.documentId || orderData.id} className={styles.orders__card}>
                             <div className={styles.orders__header}>
                                 <div className={styles.orders__headerInfo}>
                                     <span className={styles.orders__id}>سفارش #{id}</span>
                                     <span className={styles.orders__date}>{formatDate(order.createdAt)}</span>
                                 </div>
-                                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                <div className={styles.orders__badges}>
                                     <CombinedStatusBadge order={order} />
                                 </div>
                             </div>
@@ -163,7 +189,7 @@ export default function OrdersList({ limit }) {
                                 {(order.traceNo || order.trackingNumber || order.refNum) && (
                                     <div className={styles.orders__detailItem}>
                                         <span className={styles.orders__label}>کد پیگیری:</span>
-                                        <span className={styles.orders__value} dir="ltr" style={{ fontWeight: 'bold' }}>
+                                        <span className={styles.orders__value} dir="ltr">
                                             {order.traceNo || order.trackingNumber || order.refNum}
                                         </span>
                                     </div>
@@ -179,7 +205,7 @@ export default function OrdersList({ limit }) {
                                         : 'مشاهده جزئیات'}
                                 </Link>
                             </div>
-                        </GradientBorderCard>
+                        </article>
                     );
                 })}
             </div>
