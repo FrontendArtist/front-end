@@ -84,53 +84,81 @@ function ItemRow({ item, view, showItemPhysicalStatus }) {
             ? 'رایگان'
             : formatNoor(item.price);
 
+    const hasRefundInfo = (fullyCancelled || partlyCancelled) && refundParts.length > 0;
+    const hasDeliveryBadge = isProduct && !fullyCancelled && !itemReturnBadge && showItemPhysicalStatus && physicalLabel;
+    const hasCourseStatus = !isProduct && view.isPaid && item.deliveryStatus;
+    const hasStatusRow = Boolean(
+        fullyCancelled
+        || partlyCancelled
+        || hasRefundInfo
+        || closedRefunded
+        || (isProduct && !fullyCancelled && itemReturnBadge)
+        || hasDeliveryBadge
+        || hasCourseStatus
+    );
+    const hasTracking = isProduct && Boolean(item.trackingCode || trackingHref);
+
     return (
         <li className={styles.item}>
             <span className={styles.itemIcon}>{isProduct ? <ProductIcon /> : <CourseIcon />}</span>
-            <div className={styles.itemBody}>
+            <div className={styles.itemMain}>
                 <span className={styles.itemTitle}>{item.title || '—'}</span>
-                <div className={styles.itemTags}>
+                <div className={styles.itemMeta}>
                     <span className={styles.tag}>{typeLabel}</span>
                     {isProduct && qty > 1 && item.unitPrice != null && (
                         <span className={styles.itemHint}>{qty.toLocaleString('fa-IR')} × {formatNoor(item.unitPrice)}</span>
                     )}
-                    {fullyCancelled && (
-                        <span className={`${styles.pill} ${styles.danger}`} data-testid="physical-item-cancelled">لغو شد</span>
+                </div>
+            </div>
+            {(hasStatusRow || hasTracking) && (
+                <div className={styles.itemDetails}>
+                    {hasStatusRow && (
+                        <div className={styles.itemTags}>
+                            {fullyCancelled && (
+                                <span className={`${styles.pill} ${styles.danger}`} data-testid="physical-item-cancelled">لغو شد</span>
+                            )}
+                            {partlyCancelled && (
+                                <span className={`${styles.pill} ${styles.warning}`}>
+                                    {cancelledQty.toLocaleString('fa-IR')} از {qty.toLocaleString('fa-IR')} عدد لغو شد
+                                </span>
+                            )}
+                            {hasRefundInfo && (
+                                <span className={styles.itemHint} data-testid="physical-item-refunded">
+                                    برگشتی: {refundParts.join(' + ')}
+                                </span>
+                            )}
+                            {closedRefunded && (
+                                <span className={styles.itemHint} data-testid="closed-parcel-refund">
+                                    برگشت نور
+                                    {closedRefundAmountText && <>: {closedRefundAmountText}</>}
+                                    {closedRefundedAt && <> — {closedRefundedAt}</>}
+                                </span>
+                            )}
+                            {isProduct && !fullyCancelled && itemReturnBadge && (
+                                <span className={`${styles.pill} ${itemReturnBadge.cls}`} data-testid="physical-return-badge">
+                                    {itemReturnBadge.label}
+                                </span>
+                            )}
+                            {hasDeliveryBadge && (
+                                <span className={`${styles.pill} ${item.physicalDeliveryStatus === 'Delivered' ? styles.success : styles.info}`} data-testid="physical-delivery-status">
+                                    {physicalLabel}
+                                </span>
+                            )}
+                            {hasCourseStatus && (
+                                <span className={`${styles.pill} ${item.deliveryStatus === 'Delivered' ? styles.success : styles.warning}`} data-testid="course-delivery-status">
+                                    {item.deliveryStatus === 'Delivered' ? 'فعال شد' : 'در حال فعال‌سازی'}
+                                </span>
+                            )}
+                        </div>
                     )}
-                    {partlyCancelled && (
-                        <span className={`${styles.pill} ${styles.warning}`}>
-                            {cancelledQty.toLocaleString('fa-IR')} از {qty.toLocaleString('fa-IR')} عدد لغو شد
-                        </span>
-                    )}
-                    {(fullyCancelled || partlyCancelled) && refundParts.length > 0 && (
-                        <span className={styles.itemHint} data-testid="physical-item-refunded">
-                            برگشتی: {refundParts.join(' + ')}
-                        </span>
-                    )}
-                    {closedRefunded && (
-                        <span className={styles.itemHint} data-testid="closed-parcel-refund">
-                            برگشت نور
-                            {closedRefundAmountText && <>: {closedRefundAmountText}</>}
-                            {closedRefundedAt && <> — {closedRefundedAt}</>}
-                        </span>
-                    )}
-                    {isProduct && !fullyCancelled && itemReturnBadge && (
-                        <span className={`${styles.pill} ${itemReturnBadge.cls}`} data-testid="physical-return-badge">
-                            {itemReturnBadge.label}
-                        </span>
-                    )}
-                    {isProduct && !fullyCancelled && !itemReturnBadge && showItemPhysicalStatus && physicalLabel && (
-                        <span className={`${styles.pill} ${item.physicalDeliveryStatus === 'Delivered' ? styles.success : styles.info}`} data-testid="physical-delivery-status">
-                            {physicalLabel}
-                        </span>
-                    )}
-                    {isProduct && (item.trackingCode || trackingHref) && (
-                        <span className={styles.trackingCode} data-testid="physical-tracking-code">
+                    {hasTracking && (
+                        <div className={styles.trackingCode} data-testid="physical-tracking-code">
                             {item.trackingCode && (
-                                <>
-                                    کد رهگیری: <bdi dir="ltr">{item.trackingCode}</bdi>
+                                <span className={styles.trackingRow}>
+                                    <span className={styles.trackingLabel}>کد رهگیری:</span>
+                                    <bdi dir="ltr" className={styles.trackingNumber}>{item.trackingCode}</bdi>
                                     <CopyButton text={item.trackingCode} label="کد رهگیری" />
-                                </>
+                                </span>
                             )}
                             {trackingHref && (
                                 <a
@@ -148,15 +176,10 @@ function ItemRow({ item, view, showItemPhysicalStatus }) {
                                     ارسال: {formatOrderDate(item.shippedAtUtc)}
                                 </span>
                             )}
-                        </span>
-                    )}
-                    {!isProduct && view.isPaid && item.deliveryStatus && (
-                        <span className={`${styles.pill} ${item.deliveryStatus === 'Delivered' ? styles.success : styles.warning}`} data-testid="course-delivery-status">
-                            {item.deliveryStatus === 'Delivered' ? 'فعال شد' : 'در حال فعال‌سازی'}
-                        </span>
+                        </div>
                     )}
                 </div>
-            </div>
+            )}
             <span className={`${styles.itemPrice} ${fullyCancelled ? styles.struck : ''}`}>{itemPriceText}</span>
         </li>
     );

@@ -14,6 +14,8 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+    min-width: 0;
+    max-width: 100%;
 
     @include respond(md) {
         padding: 16px;
@@ -95,6 +97,7 @@ summary.cardTitle {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
 }
 
@@ -105,8 +108,10 @@ summary.cardTitle {
     color: var(--color-text-primary);
     font-weight: normal;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
+    min-width: 0;
 }
 
 .summaryMain {
@@ -208,9 +213,12 @@ summary.cardTitle {
 
     >div {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         font-size: var(--font-sm);
+        min-width: 0;
+        max-width: 100%;
     }
 
     dt {
@@ -221,10 +229,13 @@ summary.cardTitle {
     dd {
         margin: 0;
         display: inline-flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         color: var(--color-text-primary);
         font-weight: var(--font-weight-medium);
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 }
 
@@ -239,7 +250,8 @@ summary.cardTitle {
 .breakdownRow {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 6px 12px;
     padding: 8px 0;
     font-size: var(--font-sm);
     color: var(--color-card-text);
@@ -262,34 +274,70 @@ summary.cardTitle {
 }
 
 .item {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px 14px;
+    padding: 14px 16px;
     background: fade(var(--color-bg-primary-overlay), 40%);
     border: 1px solid fade(var(--color-primary), 10%);
     border-radius: 10px;
+    min-width: 0;
+
+    @include respond(md) {
+        grid-template-columns: 38px minmax(0, 1fr);
+        gap: 10px 12px;
+        padding: 12px;
+    }
 }
 
 .itemIcon {
+    grid-column: 1;
+    grid-row: 1;
     width: 42px;
     height: 42px;
     border-radius: 8px;
-    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--color-text-primary);
     background: fade(var(--color-primary), 8%);
     border: 1px solid fade(var(--color-primary), 15%);
+
+    @include respond(md) {
+        width: 38px;
+        height: 38px;
+    }
 }
 
-.itemBody {
-    flex: 1;
+.itemMain {
+    grid-column: 2;
+    grid-row: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 6px;
+}
+
+.itemMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+}
+
+.itemDetails {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    @include respond(md) {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
 }
 
 .itemTitle {
@@ -297,6 +345,7 @@ summary.cardTitle {
     font-weight: var(--font-weight-medium);
     color: var(--color-text-primary);
     line-height: 1.7;
+    overflow-wrap: anywhere;
 }
 
 .itemTags {
@@ -322,11 +371,26 @@ summary.cardTitle {
 }
 
 .itemPrice {
-    flex-shrink: 0;
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-text-primary);
     white-space: nowrap;
+
+    @include respond(md) {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        justify-self: stretch;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding-top: 8px;
+        border-top: 1px dashed fade(var(--color-primary), 18%);
+        font-weight: var(--font-weight-bold);
+        white-space: normal;
+    }
 }
 
 .struck {
@@ -480,12 +544,18 @@ summary.cardTitle {
         flex: 0 0 64px;
         color: var(--color-card-text);
         opacity: 0.75;
+
+        @include respond(md) {
+            flex: none;
+        }
     }
 
     dd {
         margin: 0;
         color: var(--color-text-primary);
         line-height: 1.9;
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 }
 
@@ -524,11 +594,40 @@ p.notice {
 
 // کد رهگیری هر قلم کالا (SHIP-TRACKING)
 .trackingCode {
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 6px 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: fade(var(--color-primary), 5%);
+    border: 1px solid fade(var(--color-primary), 14%);
     font-size: var(--font-xs);
     color: var(--color-text-secondary, var(--color-text-primary));
+    max-width: 100%;
+    min-width: 0;
+}
+
+.trackingRow {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.trackingLabel {
+    color: var(--color-card-text);
+    opacity: 0.85;
+    white-space: nowrap;
+}
+
+.trackingNumber {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .trackingLink {
@@ -594,7 +693,7 @@ p.notice {
 // ─── تلاش‌های پرداخت ─────────────────────────────────────────────────────────
 .attempt {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 12px;
     padding: 10px 14px;
@@ -604,7 +703,8 @@ p.notice {
     color: var(--color-text-primary);
 
     @include respond(md) {
-        grid-template-columns: 1fr auto;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px 10px;
     }
 }
 
@@ -612,6 +712,11 @@ p.notice {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
+
+    bdi {
+        overflow-wrap: anywhere;
+    }
 }
 
 .footnote {
