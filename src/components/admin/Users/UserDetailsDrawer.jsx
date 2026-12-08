@@ -1,19 +1,44 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, X, XCircle } from 'lucide-react';
+import {
+    BookOpen,
+    Check,
+    CheckCircle2,
+    ChevronDown,
+    ChevronUp,
+    Coins,
+    Copy,
+    MessageSquare,
+    Phone,
+    ShoppingBag,
+    User,
+    XCircle,
+} from 'lucide-react';
 import styles from './Users.module.scss';
 import shared from '../Shared/AdminShared.module.scss';
+import drawerStyles from '../Shared/AdminDrawer.module.scss';
 import UserCommentItem from './UserCommentItem';
 import AdminBadge from '../Shared/AdminBadge';
 import AdminButton from '../Shared/AdminButton';
 import AdminSelect from '../Shared/AdminSelect';
+import { AdminErrorState, AdminSkeleton } from '../Shared/AdminStates';
+import AdminDrawer, {
+    AdminDrawerActionButton,
+    AdminDrawerAlert,
+    AdminDrawerCard,
+    AdminDrawerEmpty,
+    AdminDrawerField,
+    AdminDrawerFields,
+    AdminDrawerProfile,
+} from '../Shared/AdminDrawer';
 
 import { fetchUserDetails } from '@/lib/client/admin/usersClient';
 import { getAdminUserLedgerTransactions } from '@/lib/admin/adminUsersApi';
 import { formatPersianDateSafe } from '@/lib/admin/formatPersianDate';
 import { getFinancialStatusConfig } from '@/lib/admin/orderTracking';
+import { ROLE_MAP } from '@/utils/enumMappers';
 
 const formatNumber = (val) => new Intl.NumberFormat('fa-IR').format(Number(val) || 0);
 
@@ -122,6 +147,13 @@ function shortReference(value) {
     return tail.replace(/-/g, '').slice(0, 8).toUpperCase();
 }
 
+function getRoleBadgeVariant(role) {
+    const normalized = String(role || '').trim().toLowerCase();
+    if (normalized === 'admin' || normalized === 'administrator') return 'error';
+    if (normalized === 'financial_manager' || normalized === 'financial manager') return 'info';
+    return 'default';
+}
+
 function UserLedgerTab({ userExternalId }) {
     const [direction, setDirection] = useState('');
     const [type, setType] = useState('');
@@ -202,8 +234,8 @@ function UserLedgerTab({ userExternalId }) {
     };
 
     return (
-        <div>
-            <div className={shared.toolbar}>
+        <div className={drawerStyles.stack}>
+            <div className={styles.ledgerToolbar}>
                 <div className={styles.ledgerField}>
                     <span>جهت</span>
                     <AdminSelect
@@ -226,20 +258,16 @@ function UserLedgerTab({ userExternalId }) {
                 </div>
             </div>
 
-            {loading && <div className={styles.loading}>در حال دریافت گردش نور...</div>}
+            {loading && <AdminSkeleton variant="cards" count={3} />}
 
-            {!loading && error && (
-                <div className={styles.drawerError} role="alert">{error}</div>
-            )}
+            {!loading && error && <AdminErrorState message={error} />}
 
             {!loading && !error && items.length === 0 && (
-                <div className={styles.purchaseSection}>
-                    <div className={styles.empty}>تراکنشی با این فیلتر ثبت نشده است.</div>
-                </div>
+                <AdminDrawerEmpty icon={Coins} message="تراکنشی با این فیلتر ثبت نشده است." />
             )}
 
             {!loading && !error && items.length > 0 && (
-                <div className={styles.purchaseSection}>
+                <div className={drawerStyles.stack}>
                     {items.map((item) => {
                         const amount = Number(item.amountNoor) || 0;
                         const gift = Number(item.giftAmountNoor) || 0;
@@ -250,20 +278,20 @@ function UserLedgerTab({ userExternalId }) {
                         ].filter(Boolean);
 
                         return (
-                            <div key={item.transactionId} className={styles.card}>
+                            <div key={item.transactionId} className={styles.subCard}>
                                 <div className={styles.cardHeader}>
                                     <div className={styles.inlineGroup}>
                                         <h4 className={styles.cardTitleReset}>{ledgerTypeLabel(item.type)}</h4>
                                         {methodBadge && <AdminBadge text={methodBadge} variant="warning" />}
                                     </div>
-                                    <span className={amountClass(amount)} dir="ltr">
+                                    <span className={`${styles.tabularValue} ${amountClass(amount)}`} dir="ltr">
                                         {`${amount > 0 ? '+' : amount < 0 ? '−' : ''}${formatLedgerNoor(amount)} نور`}
                                     </span>
                                 </div>
                                 {gift !== 0 && (
                                     <div className={styles.cardSubtext}>شامل {formatLedgerNoor(gift)} نور هدیه</div>
                                 )}
-                                <div className={styles.meta}>
+                                <div className={styles.cardMeta}>
                                     <span className={styles.cardDate}>{formatLedgerWhen(item.createdAtUtc)}</span>
                                     {references.length > 0 && (
                                         <div className={styles.inlineGroup}>
@@ -272,14 +300,17 @@ function UserLedgerTab({ userExternalId }) {
                                                 return (
                                                     <AdminButton
                                                         key={ref.key}
-                                                        variant="default"
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        icon={copiedKey === copyKey ? Check : Copy}
                                                         onClick={() => copyText(copyKey, ref.value)}
                                                         title={String(ref.value)}
                                                         aria-label={`کپی شناسه ${ref.label}`}
                                                     >
                                                         <span>{ref.label}</span>
-                                                        <span dir="ltr">{shortReference(ref.value)}</span>
-                                                        {copiedKey === copyKey ? <Check size={14} /> : <Copy size={14} />}
+                                                        <span dir="ltr" className={styles.tabularValue}>
+                                                            {shortReference(ref.value)}
+                                                        </span>
                                                     </AdminButton>
                                                 );
                                             })}
@@ -302,7 +333,7 @@ function UserLedgerTab({ userExternalId }) {
                     >
                         قبلی
                     </button>
-                    <span className={shared.pagination__info}>
+                    <span className={`${shared.pagination__info} ${styles.tabularValue}`}>
                         صفحه {formatNumber(page)} از {formatNumber(totalPages)} ({formatNumber(totalCount)} تراکنش)
                     </span>
                     <button
@@ -330,6 +361,7 @@ export default function UserDetailsDrawer({ userId, onClose }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [reloadTick, setReloadTick] = useState(0);
     const { copiedKey, copyText } = useCopyFeedback();
 
     if (trackedUserId !== userId) {
@@ -342,15 +374,9 @@ export default function UserDetailsDrawer({ userId, onClose }) {
         setExpandedOrders({});
     }
 
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                onClose?.();
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [onClose]);
+    const reloadDetails = useCallback(() => {
+        setReloadTick((prev) => prev + 1);
+    }, []);
 
     useEffect(() => {
         if (!userId) return undefined;
@@ -363,7 +389,7 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                 const data = await fetchUserDetails(userId);
                 if (!cancelled) setUser(data);
             } catch (err) {
-                if (!cancelled) setError(err.message);
+                if (!cancelled) setError(err.message || 'خطا در دریافت اطلاعات کاربر');
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -373,22 +399,19 @@ export default function UserDetailsDrawer({ userId, onClose }) {
         return () => {
             cancelled = true;
         };
-    }, [userId]);
+    }, [userId, reloadTick]);
 
-    // Handle Comment Update Locally without fetching all details again
     const handleCommentUpdated = (commentId, changes) => {
-        setUser(prev => ({
+        setUser((prev) => ({
             ...prev,
-            comments: prev.comments.map(c =>
-                c.id === commentId ? { ...c, ...changes } : c
-            )
+            comments: prev.comments.map((c) => (c.id === commentId ? { ...c, ...changes } : c)),
         }));
     };
 
     const handleCommentDeleted = (commentId) => {
-        setUser(prev => ({
+        setUser((prev) => ({
             ...prev,
-            comments: prev.comments.filter(c => c.id !== commentId),
+            comments: prev.comments.filter((c) => c.id !== commentId),
             commentsTotal: Math.max((prev.commentsTotal ?? prev.comments.length) - 1, 0),
         }));
     };
@@ -413,6 +436,10 @@ export default function UserDetailsDrawer({ userId, onClose }) {
 
     const hasLegacySection = allLegacyOrders.length > 0 || Boolean(user?.legacyOrdersError);
     const groupedChapters = groupEnrolledChapters(user?.enrolledChapters);
+    const activeEnrollmentsCount = (user?.courses?.length || 0) + (user?.enrolledChapters?.length || 0);
+    const purchasesBadgeCount = user
+        ? activeEnrollmentsCount + visibleByeMoneyOrders.length + visibleLegacyOrders.length
+        : 0;
 
     const toggleOrderItems = (orderId, defaultExpanded) => {
         setExpandedOrders((prev) => ({
@@ -421,88 +448,126 @@ export default function UserDetailsDrawer({ userId, onClose }) {
         }));
     };
 
+    const badges = !loading && user
+        ? [
+            {
+                key: 'status',
+                label: user.blocked ? 'مسدود' : 'فعال',
+                variant: user.blocked ? 'error' : 'success',
+            },
+            {
+                key: 'role',
+                label: ROLE_MAP[user.role] || user.role || 'نامشخص',
+                variant: getRoleBadgeVariant(user.role),
+            },
+            {
+                key: 'mobile',
+                label: user.isMobileVerified ? 'موبایل تأیید شده' : 'موبایل تأیید نشده',
+                variant: user.isMobileVerified ? 'success' : 'warning',
+            },
+        ]
+        : [];
+
+    const tabs = [
+        { key: 'info', label: 'اطلاعات', icon: User },
+        { key: 'purchases', label: 'خریدها', icon: ShoppingBag, count: purchasesBadgeCount },
+        { key: 'ledger', label: 'گردش نور', icon: Coins },
+        { key: 'comments', label: 'نظرات', icon: MessageSquare, count: commentsBadgeCount },
+    ];
+
+    const handleTabChange = (nextTab) => {
+        setActiveTab(nextTab);
+        if (nextTab === 'ledger') {
+            setHasOpenedLedger(true);
+        }
+    };
+
+    const hasValidPhone = Boolean(user?.phoneNumber && user.phoneNumber !== '—');
+    const hasValidEmail = Boolean(user?.email && user.email !== '—');
+    const hasValidUsername = Boolean(user?.username && user.username !== '—');
+
     return (
-        <div className={styles.drawerBackdrop} onClick={onClose} role="dialog" aria-modal="true">
-            <div className={styles.drawer} onClick={e => e.stopPropagation()}>
-                <div className={styles.drawerHeader}>
-                    <div className={styles.drawerTitleGroup}>
-                        <h2>{headerTitle}</h2>
-                        {!loading && user && (
-                            <AdminBadge
-                                text={user.blocked ? 'مسدود' : 'فعال'}
-                                variant={user.blocked ? 'error' : 'success'}
+        <AdminDrawer
+            isOpen
+            onClose={onClose}
+            eyebrow="پروفایل کاربر"
+            title={headerTitle}
+            actions={
+                user?.documentId ? (
+                    <AdminDrawerActionButton
+                        icon={copiedKey === 'doc-id' ? Check : Copy}
+                        label={copiedKey === 'doc-id' ? 'کپی شد' : 'کپی شناسه'}
+                        title="کپی شناسهٔ یکتای کاربر"
+                        onClick={() => copyText('doc-id', user.documentId)}
+                    />
+                ) : null
+            }
+            onRefresh={reloadDetails}
+            refreshing={loading}
+            badges={badges}
+            tabs={tabs}
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            tabsAriaLabel="بخش‌های پروفایل کاربر"
+            loading={loading}
+            loadingLabel="در حال دریافت اطلاعات کاربر"
+            error={!loading && (error || !user) ? (error || 'اطلاعات کاربر در دسترس نیست.') : null}
+            onRetry={reloadDetails}
+        >
+            {user && (
+                <>
+                    {/* TAB: INFO */}
+                    {activeTab === 'info' && (
+                        <div className={drawerStyles.stack}>
+                            <AdminDrawerProfile
+                                icon={User}
+                                name={fullName || user.username || 'کاربر'}
+                                ariaLabel="خلاصه کاربر"
+                                subtitle={
+                                    hasValidPhone ? (
+                                        <>
+                                            <Phone size={12} aria-hidden="true" />
+                                            <span>{user.phoneNumber}</span>
+                                        </>
+                                    ) : hasValidUsername ? (
+                                        `@${user.username}`
+                                    ) : null
+                                }
+                                trailing={
+                                    <AdminBadge
+                                        text={user.blocked ? 'مسدود' : 'فعال'}
+                                        variant={user.blocked ? 'error' : 'success'}
+                                    />
+                                }
                             />
-                        )}
-                    </div>
-                    <button
-                        type="button"
-                        className={styles.drawerCloseBtn}
-                        onClick={onClose}
-                        aria-label="بستن"
-                    >
-                        <X size={18} aria-hidden="true" />
-                    </button>
-                </div>
 
-                <div className={styles.tabs}>
-                    <button
-                        className={`${styles.tabBtn} ${activeTab === 'info' ? styles['tabBtn--active'] : ''}`}
-                        onClick={() => setActiveTab('info')}
-                    >
-                        اطلاعات
-                    </button>
-                    <button
-                        className={`${styles.tabBtn} ${activeTab === 'purchases' ? styles['tabBtn--active'] : ''}`}
-                        onClick={() => setActiveTab('purchases')}
-                    >
-                        خریدها
-                    </button>
-                    <button
-                        className={`${styles.tabBtn} ${activeTab === 'ledger' ? styles['tabBtn--active'] : ''}`}
-                        onClick={() => {
-                            setActiveTab('ledger');
-                            setHasOpenedLedger(true);
-                        }}
-                    >
-                        گردش نور
-                    </button>
-                    <button
-                        className={`${styles.tabBtn} ${activeTab === 'comments' ? styles['tabBtn--active'] : ''}`}
-                        onClick={() => setActiveTab('comments')}
-                    >
-                        نظرات
-                        {commentsBadgeCount > 0 && ` (${formatNumber(commentsBadgeCount)})`}
-                    </button>
-                </div>
+                            <AdminDrawerCard title="مشخصات حساب" ariaLabel="مشخصات حساب">
+                                <AdminDrawerFields>
+                                    <AdminDrawerField label="نام و نام خانوادگی">
+                                        {fullName || '—'}
+                                    </AdminDrawerField>
 
-                <div className={styles.drawerContent}>
-                    {loading && <div className={styles.loading}>در حال بارگذاری اطلاعات...</div>}
-
-                    {error && (
-                        <div className={styles.drawerError} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <AlertTriangle size={16} aria-hidden="true" />
-                            <span>{error}</span>
-                        </div>
-                    )}
-
-                    {!loading && !error && user && (
-                        <>
-                            {/* TAB: INFO */}
-                            {activeTab === 'info' && (
-                                <div className={styles.infoGrid}>
-                                    <div className={styles.infoRow}>
-                                        <span>نام و نام خانوادگی:</span>
-                                        <span>{fullName || '—'}</span>
-                                    </div>
-                                    <div className={styles.infoRow}>
-                                        <span>نام کاربری:</span>
-                                        <span>{user.username}</span>
-                                    </div>
-                                    <div className={styles.infoRow}>
-                                        <span>ایمیل:</span>
+                                    <AdminDrawerField label="نام کاربری" ltr={hasValidUsername}>
                                         <span className={styles.inlineGroup}>
-                                            <span dir="ltr">{user.email}</span>
-                                            {user.email && user.email !== '—' && (
+                                            <span>{user.username || '—'}</span>
+                                            {hasValidUsername && (
+                                                <button
+                                                    type="button"
+                                                    className={styles.compactCopyBtn}
+                                                    onClick={() => copyText('info-username', user.username)}
+                                                    aria-label="کپی نام کاربری"
+                                                    title="کپی نام کاربری"
+                                                >
+                                                    {copiedKey === 'info-username' ? <Check size={13} /> : <Copy size={13} />}
+                                                </button>
+                                            )}
+                                        </span>
+                                    </AdminDrawerField>
+
+                                    <AdminDrawerField label="ایمیل" ltr={hasValidEmail}>
+                                        <span className={styles.inlineGroup}>
+                                            <span>{user.email || '—'}</span>
+                                            {hasValidEmail && (
                                                 <button
                                                     type="button"
                                                     className={styles.compactCopyBtn}
@@ -510,16 +575,16 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                                                     aria-label="کپی ایمیل"
                                                     title="کپی ایمیل"
                                                 >
-                                                    {copiedKey === 'info-email' ? <Check size={14} /> : <Copy size={14} />}
+                                                    {copiedKey === 'info-email' ? <Check size={13} /> : <Copy size={13} />}
                                                 </button>
                                             )}
                                         </span>
-                                    </div>
-                                    <div className={styles.infoRow}>
-                                        <span>شماره موبایل:</span>
+                                    </AdminDrawerField>
+
+                                    <AdminDrawerField label="شماره موبایل" ltr={hasValidPhone}>
                                         <span className={styles.inlineGroup}>
-                                            <span dir="ltr">{user.phoneNumber}</span>
-                                            {user.phoneNumber && user.phoneNumber !== '—' && (
+                                            <span>{user.phoneNumber || '—'}</span>
+                                            {hasValidPhone && (
                                                 <>
                                                     <button
                                                         type="button"
@@ -528,7 +593,7 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                                                         aria-label="کپی شماره موبایل"
                                                         title="کپی شماره موبایل"
                                                     >
-                                                        {copiedKey === 'info-phone' ? <Check size={14} /> : <Copy size={14} />}
+                                                        {copiedKey === 'info-phone' ? <Check size={13} /> : <Copy size={13} />}
                                                     </button>
                                                     {user.isMobileVerified ? (
                                                         <span className={styles.verifiedIconWrap} title="موبایل تأیید شده">
@@ -550,302 +615,321 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                                                 </>
                                             )}
                                         </span>
-                                    </div>
-                                    <div className={styles.infoRow}>
-                                        <span>نقش:</span>
-                                        <span><AdminBadge text={user.role || 'نامشخص'} /></span>
-                                    </div>
-                                    <div className={styles.infoRow}>
-                                        <span>وضعیت حساب:</span>
+                                    </AdminDrawerField>
+
+                                    <AdminDrawerField label="نقش">
+                                        <AdminBadge status={user.role || 'نامشخص'} />
+                                    </AdminDrawerField>
+
+                                    <AdminDrawerField label="وضعیت حساب">
                                         <span className={user.blocked ? styles.statusBlocked : styles.statusActive}>
                                             {user.blocked ? 'مسدود' : 'فعال'}
                                         </span>
+                                    </AdminDrawerField>
+
+                                    <AdminDrawerField label="تاریخ عضویت" fullWidth>
+                                        {formatPersianDateSafe(user.createdAt, { dateStyle: 'long', timeStyle: 'short' })}
+                                    </AdminDrawerField>
+                                </AdminDrawerFields>
+                            </AdminDrawerCard>
+                        </div>
+                    )}
+
+                    {/* TAB: PURCHASES */}
+                    {activeTab === 'purchases' && (
+                        <div className={drawerStyles.stack}>
+                            {/* دسترسی‌های فعال دوره‌ها و فصل‌ها */}
+                            <AdminDrawerCard
+                                title="دسترسی‌های فعال دوره‌ها و فصل‌ها"
+                                icon={BookOpen}
+                                actions={
+                                    <AdminBadge
+                                        text={`${formatNumber(activeEnrollmentsCount)} مورد`}
+                                        variant="default"
+                                    />
+                                }
+                            >
+                                {activeEnrollmentsCount > 0 ? (
+                                    <div className={styles.cardList}>
+                                        {user.courses?.map((c) => (
+                                            <div key={`course-${c.id}`} className={styles.subCard}>
+                                                <div className={styles.cardMeta}>
+                                                    <h4 className={styles.cardTitleReset}>{c.title}</h4>
+                                                    <AdminBadge text="دوره کامل" variant="success" />
+                                                </div>
+                                            </div>
+                                        ))}
+                                        {groupedChapters.map((group) => (
+                                            <div key={`course-chapters-${group.courseTitle}`} className={styles.subCard}>
+                                                <div className={styles.cardMeta}>
+                                                    <h4 className={styles.cardTitleReset}>{group.courseTitle}</h4>
+                                                    <AdminBadge
+                                                        text={`${formatNumber(group.chapters.length)} فصل`}
+                                                        variant="warning"
+                                                    />
+                                                </div>
+                                                <ul className={styles.cardItemsList}>
+                                                    {group.chapters.map((ch) => (
+                                                        <li key={`chapter-${ch.id}-${ch.integrationId || ''}`}>
+                                                            {ch.title}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        ))}
                                     </div>
-                                    <div className={styles.infoRow}>
-                                        <span>تاریخ عضویت:</span>
-                                        <span>{formatPersianDateSafe(user.createdAt, { dateStyle: 'long', timeStyle: 'short' })}</span>
-                                    </div>
+                                ) : (
+                                    <AdminDrawerEmpty
+                                        icon={BookOpen}
+                                        message="هیچ دوره یا فصلی فعال نشده است."
+                                    />
+                                )}
+                            </AdminDrawerCard>
+
+                            {(allByeMoneyOrders.length > 0 || allLegacyOrders.length > 0) && (
+                                <div className={styles.ordersFilterBar}>
+                                    <label className={styles.ordersFilterToggle}>
+                                        <input
+                                            type="checkbox"
+                                            checked={showHiddenOrders}
+                                            onChange={(e) => setShowHiddenOrders(e.target.checked)}
+                                        />
+                                        <span>
+                                            نمایش سفارش‌های ناموفق و لغوشده
+                                            {hiddenOrdersCount > 0 && ` (${formatNumber(hiddenOrdersCount)})`}
+                                        </span>
+                                    </label>
                                 </div>
                             )}
 
-                            {/* TAB: PURCHASES */}
-                            {activeTab === 'purchases' && (
-                                <div>
-                                    {/* دسترسی‌های فعال دوره‌ها و فصل‌ها */}
-                                    <div className={styles.purchaseSection}>
-                                        <h3>
-                                            دسترسی‌های فعال دوره‌ها و فصل‌ها (
-                                            {formatNumber((user.courses?.length || 0) + (user.enrolledChapters?.length || 0))}
-                                            )
-                                        </h3>
-                                        {user.courses?.length > 0 || user.enrolledChapters?.length > 0 ? (
-                                            <>
-                                                {user.courses?.map(c => (
-                                                    <div key={`course-${c.id}`} className={styles.card}>
-                                                        <div className={styles.meta}>
-                                                            <h4 className={styles.cardTitleReset}>{c.title}</h4>
-                                                            <AdminBadge text="دوره کامل" variant="success" />
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                                {groupedChapters.map((group) => (
-                                                    <div key={`course-chapters-${group.courseTitle}`} className={styles.card}>
-                                                        <div className={styles.meta}>
-                                                            <h4 className={styles.cardTitleReset}>{group.courseTitle}</h4>
-                                                            <AdminBadge
-                                                                text={`${formatNumber(group.chapters.length)} فصل`}
-                                                                variant="warning"
-                                                            />
-                                                        </div>
-                                                        <ul className={styles.cardItemsList}>
-                                                            {group.chapters.map((ch) => (
-                                                                <li key={`chapter-${ch.id}-${ch.integrationId || ''}`}>
-                                                                    {ch.title}
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    </div>
-                                                ))}
-                                            </>
-                                        ) : (
-                                            <div className={styles.empty}>هیچ دوره یا فصلی فعال نشده است.</div>
+                            {/* سفارش‌های سامانه مالی (ByeMoney) */}
+                            <div className={styles.accordionSection}>
+                                <button
+                                    type="button"
+                                    className={styles.accordionToggle}
+                                    onClick={() => setByeMoneyOrdersOpen((prev) => !prev)}
+                                    aria-expanded={byeMoneyOrdersOpen}
+                                >
+                                    <span>
+                                        سفارش‌های سامانه مالی ({formatNumber(visibleByeMoneyOrders.length)})
+                                    </span>
+                                    {byeMoneyOrdersOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                </button>
+
+                                {byeMoneyOrdersOpen && (
+                                    <div className={styles.accordionContent}>
+                                        {user.byeMoneyOrdersError && (
+                                            <AdminDrawerAlert variant="error">
+                                                {user.byeMoneyOrdersError}
+                                            </AdminDrawerAlert>
                                         )}
-                                    </div>
-
-                                    {(allByeMoneyOrders.length > 0 || allLegacyOrders.length > 0) && (
-                                        <div className={styles.ordersFilterBar}>
-                                            <label className={styles.ordersFilterToggle}>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={showHiddenOrders}
-                                                    onChange={(e) => setShowHiddenOrders(e.target.checked)}
-                                                />
-                                                <span>
-                                                    نمایش سفارش‌های ناموفق و لغوشده
-                                                    {hiddenOrdersCount > 0 && ` (${formatNumber(hiddenOrdersCount)})`}
-                                                </span>
-                                            </label>
-                                        </div>
-                                    )}
-
-                                    {/* سفارش‌های سامانه مالی (ByeMoney) */}
-                                    <div className={styles.purchaseSection}>
-                                        <button
-                                            type="button"
-                                            className={styles.accordionToggle}
-                                            onClick={() => setByeMoneyOrdersOpen((prev) => !prev)}
-                                            aria-expanded={byeMoneyOrdersOpen}
-                                        >
-                                            <span>
-                                                سفارش‌های سامانه مالی ({formatNumber(visibleByeMoneyOrders.length)})
-                                            </span>
-                                            {byeMoneyOrdersOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                                        </button>
-
-                                        {byeMoneyOrdersOpen && (
-                                            <>
-                                                {user.byeMoneyOrdersError && (
-                                                    <div className={styles.refreshNotice} role="alert" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                        <AlertTriangle size={14} aria-hidden="true" />
-                                                        <span>{user.byeMoneyOrdersError}</span>
-                                                    </div>
-                                                )}
-                                                {user.byeMoneyOrdersTotalCount > allByeMoneyOrders.length && (
-                                                    <div className={styles.refreshNotice}>
-                                                        <span>
-                                                            نمایش {formatNumber(allByeMoneyOrders.length)} سفارش اخیر از {formatNumber(user.byeMoneyOrdersTotalCount)} سفارش
-                                                        </span>
-                                                    </div>
-                                                )}
-                                                {visibleByeMoneyOrders.length > 0 ? (
-                                                    visibleByeMoneyOrders.map((o, idx) => {
-                                                        const finCfg = getFinancialStatusConfig(o.financialStatus);
-                                                        const defaultExpanded = idx === 0;
-                                                        const isItemsExpanded = expandedOrders[o.orderId] ?? defaultExpanded;
-                                                        const orderQuery = encodeURIComponent(o.shortOrderNumber || o.orderId);
-                                                        return (
-                                                            <div key={o.orderId} className={styles.card}>
-                                                                <div className={styles.cardHeader}>
-                                                                    <h4>
-                                                                        <Link
-                                                                            href={`/admin/orders?tab=all&q=${orderQuery}`}
-                                                                            className={styles.orderLink}
-                                                                            onClick={onClose}
-                                                                        >
-                                                                            سفارش #{o.shortOrderNumber || o.orderId}
-                                                                        </Link>
-                                                                    </h4>
-                                                                    <span className={styles.cardDate}>
-                                                                        {formatPersianDateSafe(o.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
-                                                                    </span>
-                                                                </div>
-                                                                <div className={styles.meta}>
-                                                                    <AdminBadge text={finCfg.label} variant={finCfg.variant} />
-                                                                    <span>{formatNumber(o.totalPrice)} {o.currency || 'نور'}</span>
-                                                                </div>
-                                                                {Number(o.refundedAmountInNoor) > 0 && (
-                                                                    <div className={styles.cardSubtext}>
-                                                                        مبلغ برگشت‌خورده: {formatNumber(o.refundedAmountInNoor)} {o.currency || 'نور'}
-                                                                    </div>
-                                                                )}
-                                                                {o.items?.length > 0 ? (
-                                                                    <>
-                                                                        <button
-                                                                            type="button"
-                                                                            className={styles.itemsToggleBtn}
-                                                                            onClick={() => toggleOrderItems(o.orderId, defaultExpanded)}
-                                                                            aria-expanded={isItemsExpanded}
-                                                                        >
-                                                                            {isItemsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                                                                            <span>
-                                                                                {isItemsExpanded
-                                                                                    ? 'بستن اقلام'
-                                                                                    : `مشاهده اقلام (${formatNumber(o.items.length)})`}
-                                                                            </span>
-                                                                        </button>
-                                                                        {isItemsExpanded && (
-                                                                            <ul className={styles.cardItemsList}>
-                                                                                {o.items.map((it) => (
-                                                                                    <li key={it.id}>
-                                                                                        {it.title}
-                                                                                        {it.quantity > 1 && ` (×${formatNumber(it.quantity)})`}
-                                                                                        {it.amountInNoor !== null && it.amountInNoor !== undefined && (
-                                                                                            <span className={styles.mutedText}> — {formatNumber(it.amountInNoor)} نور</span>
-                                                                                        )}
-                                                                                    </li>
-                                                                                ))}
-                                                                            </ul>
-                                                                        )}
-                                                                    </>
-                                                                ) : o.itemCount > 0 ? (
-                                                                    <div className={styles.cardSubtext}>
-                                                                        {formatNumber(o.itemCount)} آیتم
-                                                                    </div>
-                                                                ) : null}
+                                        {user.byeMoneyOrdersTotalCount > allByeMoneyOrders.length && (
+                                            <AdminDrawerAlert variant="info">
+                                                نمایش {formatNumber(allByeMoneyOrders.length)} سفارش اخیر از{' '}
+                                                {formatNumber(user.byeMoneyOrdersTotalCount)} سفارش
+                                            </AdminDrawerAlert>
+                                        )}
+                                        {visibleByeMoneyOrders.length > 0 ? (
+                                            visibleByeMoneyOrders.map((o, idx) => {
+                                                const finCfg = getFinancialStatusConfig(o.financialStatus);
+                                                const defaultExpanded = idx === 0;
+                                                const isItemsExpanded = expandedOrders[o.orderId] ?? defaultExpanded;
+                                                const orderQuery = encodeURIComponent(o.shortOrderNumber || o.orderId);
+                                                return (
+                                                    <div key={o.orderId} className={styles.subCard}>
+                                                        <div className={styles.cardHeader}>
+                                                            <h4>
+                                                                <Link
+                                                                    href={`/admin/orders?tab=all&q=${orderQuery}`}
+                                                                    className={styles.orderLink}
+                                                                    onClick={onClose}
+                                                                >
+                                                                    سفارش #{o.shortOrderNumber || o.orderId}
+                                                                </Link>
+                                                            </h4>
+                                                            <span className={styles.cardDate}>
+                                                                {formatPersianDateSafe(o.createdAt, {
+                                                                    dateStyle: 'medium',
+                                                                    timeStyle: 'short',
+                                                                })}
+                                                            </span>
+                                                        </div>
+                                                        <div className={styles.cardMeta}>
+                                                            <AdminBadge text={finCfg.label} variant={finCfg.variant} />
+                                                            <span className={styles.tabularValue}>
+                                                                {formatNumber(o.totalPrice)} {o.currency || 'نور'}
+                                                            </span>
+                                                        </div>
+                                                        {Number(o.refundedAmountInNoor) > 0 && (
+                                                            <div className={styles.cardSubtext}>
+                                                                مبلغ برگشت‌خورده: {formatNumber(o.refundedAmountInNoor)}{' '}
+                                                                {o.currency || 'نور'}
                                                             </div>
-                                                        );
-                                                    })
-                                                ) : !user.byeMoneyOrdersError ? (
-                                                    <div className={styles.empty}>
-                                                        {allByeMoneyOrders.length > 0 && !showHiddenOrders
-                                                            ? 'سفارش موفقی در سامانه مالی ثبت نشده است.'
-                                                            : 'هیچ سفارشی در سامانه مالی ثبت نشده است.'}
-                                                    </div>
-                                                ) : null}
-                                            </>
-                                        )}
-                                    </div>
-
-                                    {/* سفارش‌های قدیمی فروشگاه (Strapi) */}
-                                    {hasLegacySection && (
-                                        <div className={styles.purchaseSection}>
-                                            <button
-                                                type="button"
-                                                className={styles.accordionToggle}
-                                                onClick={() => setLegacyOrdersOpen((prev) => !prev)}
-                                                aria-expanded={legacyOrdersOpen}
-                                            >
-                                                <span>
-                                                    سفارشات قدیمی فروشگاه ({formatNumber(visibleLegacyOrders.length)})
-                                                </span>
-                                                {legacyOrdersOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                                            </button>
-
-                                            {legacyOrdersOpen && (
-                                                <>
-                                                    {user.legacyOrdersError && (
-                                                        <div className={styles.refreshNotice} role="alert" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                            <AlertTriangle size={14} aria-hidden="true" />
-                                                            <span>{user.legacyOrdersError}</span>
-                                                        </div>
-                                                    )}
-                                                    {visibleLegacyOrders.length > 0 ? (
-                                                        visibleLegacyOrders.map(o => (
-                                                            <div key={o.id} className={styles.card}>
-                                                                <div className={styles.cardHeader}>
-                                                                    <h4>سفارش #{o.id}</h4>
-                                                                    <span className={styles.cardDate}>
-                                                                        {formatPersianDateSafe(o.createdAt, { dateStyle: 'medium' })}
+                                                        )}
+                                                        {o.items?.length > 0 ? (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    className={styles.itemsToggleBtn}
+                                                                    onClick={() => toggleOrderItems(o.orderId, defaultExpanded)}
+                                                                    aria-expanded={isItemsExpanded}
+                                                                >
+                                                                    {isItemsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                                                    <span>
+                                                                        {isItemsExpanded
+                                                                            ? 'بستن اقلام'
+                                                                            : `مشاهده اقلام (${formatNumber(o.items.length)})`}
                                                                     </span>
-                                                                </div>
-                                                                <div className={styles.meta}>
-                                                                    <div className={styles.inlineGroup}>
-                                                                        <AdminBadge status={o.paymentStatus} />
-                                                                        {o.orderStatus && (
-                                                                            <AdminBadge text={o.orderStatus} variant="default" />
-                                                                        )}
-                                                                    </div>
-                                                                    <span>{formatNumber(o.totalPrice)} {o.currency || 'تومان'}</span>
-                                                                </div>
-                                                                {o.items?.length > 0 && (
+                                                                </button>
+                                                                {isItemsExpanded && (
                                                                     <ul className={styles.cardItemsList}>
                                                                         {o.items.map((it) => (
                                                                             <li key={it.id}>
                                                                                 {it.title}
                                                                                 {it.quantity > 1 && ` (×${formatNumber(it.quantity)})`}
+                                                                                {it.amountInNoor !== null && it.amountInNoor !== undefined && (
+                                                                                    <span className={styles.mutedText}>
+                                                                                        {' '}
+                                                                                        — {formatNumber(it.amountInNoor)} نور
+                                                                                    </span>
+                                                                                )}
                                                                             </li>
                                                                         ))}
                                                                     </ul>
                                                                 )}
+                                                            </>
+                                                        ) : o.itemCount > 0 ? (
+                                                            <div className={styles.cardSubtext}>
+                                                                {formatNumber(o.itemCount)} آیتم
                                                             </div>
-                                                        ))
-                                                    ) : !user.legacyOrdersError ? (
-                                                        <div className={styles.empty}>
-                                                            سفارش فعالی در سفارشات قدیمی وجود ندارد.
-                                                        </div>
-                                                    ) : null}
-                                                </>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* TAB: COMMENTS */}
-                            {activeTab === 'comments' && (
-                                <div>
-                                    {user.commentsError && (
-                                        <div className={styles.refreshNotice} role="alert" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                            <AlertTriangle size={14} aria-hidden="true" />
-                                            <span>{user.commentsError}</span>
-                                        </div>
-                                    )}
-                                    {user.commentsTotal > (user.comments?.length || 0) && (
-                                        <div className={styles.refreshNotice}>
-                                            <span>
-                                                نمایش {formatNumber(user.comments.length)} نظر آخر از {formatNumber(user.commentsTotal)} نظر
-                                            </span>
-                                        </div>
-                                    )}
-                                    {user.comments?.length > 0 ? (
-                                        user.comments.map(comment => (
-                                            <UserCommentItem
-                                                key={comment.id}
-                                                comment={comment}
-                                                onUpdate={(changes) => handleCommentUpdated(comment.id, changes)}
-                                                onDelete={() => handleCommentDeleted(comment.id)}
+                                                        ) : null}
+                                                    </div>
+                                                );
+                                            })
+                                        ) : !user.byeMoneyOrdersError ? (
+                                            <AdminDrawerEmpty
+                                                icon={ShoppingBag}
+                                                message={
+                                                    allByeMoneyOrders.length > 0 && !showHiddenOrders
+                                                        ? 'سفارش موفقی در سامانه مالی ثبت نشده است.'
+                                                        : 'هیچ سفارشی در سامانه مالی ثبت نشده است.'
+                                                }
                                             />
-                                        ))
-                                    ) : !user.commentsError ? (
-                                        <div className={styles.purchaseSection}>
-                                            <div className={styles.empty}>این کاربر هیچ نظری ثبت نکرده است.</div>
-                                        </div>
-                                    ) : null}
-                                </div>
-                            )}
+                                        ) : null}
+                                    </div>
+                                )}
+                            </div>
 
-                            {hasOpenedLedger && (
-                                <div className={activeTab === 'ledger' ? undefined : styles.hiddenTab}>
-                                    <UserLedgerTab
-                                        key={user.documentId || userId}
-                                        userExternalId={user.documentId}
-                                    />
+                            {/* سفارش‌های قدیمی فروشگاه (Strapi) */}
+                            {hasLegacySection && (
+                                <div className={styles.accordionSection}>
+                                    <button
+                                        type="button"
+                                        className={styles.accordionToggle}
+                                        onClick={() => setLegacyOrdersOpen((prev) => !prev)}
+                                        aria-expanded={legacyOrdersOpen}
+                                    >
+                                        <span>
+                                            سفارشات قدیمی فروشگاه ({formatNumber(visibleLegacyOrders.length)})
+                                        </span>
+                                        {legacyOrdersOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                    </button>
+
+                                    {legacyOrdersOpen && (
+                                        <div className={styles.accordionContent}>
+                                            {user.legacyOrdersError && (
+                                                <AdminDrawerAlert variant="error">
+                                                    {user.legacyOrdersError}
+                                                </AdminDrawerAlert>
+                                            )}
+                                            {visibleLegacyOrders.length > 0 ? (
+                                                visibleLegacyOrders.map((o) => (
+                                                    <div key={o.id} className={styles.subCard}>
+                                                        <div className={styles.cardHeader}>
+                                                            <h4>سفارش #{o.id}</h4>
+                                                            <span className={styles.cardDate}>
+                                                                {formatPersianDateSafe(o.createdAt, { dateStyle: 'medium' })}
+                                                            </span>
+                                                        </div>
+                                                        <div className={styles.cardMeta}>
+                                                            <div className={styles.inlineGroup}>
+                                                                <AdminBadge status={o.paymentStatus} />
+                                                                {o.orderStatus && (
+                                                                    <AdminBadge text={o.orderStatus} variant="default" />
+                                                                )}
+                                                            </div>
+                                                            <span className={styles.tabularValue}>
+                                                                {formatNumber(o.totalPrice)} {o.currency || 'تومان'}
+                                                            </span>
+                                                        </div>
+                                                        {o.items?.length > 0 && (
+                                                            <ul className={styles.cardItemsList}>
+                                                                {o.items.map((it) => (
+                                                                    <li key={it.id}>
+                                                                        {it.title}
+                                                                        {it.quantity > 1 && ` (×${formatNumber(it.quantity)})`}
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </div>
+                                                ))
+                                            ) : !user.legacyOrdersError ? (
+                                                <AdminDrawerEmpty
+                                                    icon={ShoppingBag}
+                                                    message="سفارش فعالی در سفارشات قدیمی وجود ندارد."
+                                                />
+                                            ) : null}
+                                        </div>
+                                    )}
                                 </div>
                             )}
-                        </>
+                        </div>
                     )}
-                </div>
-            </div>
-        </div>
+
+                    {/* TAB: COMMENTS */}
+                    {activeTab === 'comments' && (
+                        <div className={drawerStyles.stack}>
+                            {user.commentsError && (
+                                <AdminDrawerAlert variant="error">
+                                    {user.commentsError}
+                                </AdminDrawerAlert>
+                            )}
+                            {user.commentsTotal > (user.comments?.length || 0) && (
+                                <AdminDrawerAlert variant="info">
+                                    نمایش {formatNumber(user.comments.length)} نظر آخر از{' '}
+                                    {formatNumber(user.commentsTotal)} نظر
+                                </AdminDrawerAlert>
+                            )}
+                            {user.comments?.length > 0 ? (
+                                user.comments.map((comment) => (
+                                    <UserCommentItem
+                                        key={comment.id}
+                                        comment={comment}
+                                        onUpdate={(changes) => handleCommentUpdated(comment.id, changes)}
+                                        onDelete={() => handleCommentDeleted(comment.id)}
+                                    />
+                                ))
+                            ) : !user.commentsError ? (
+                                <AdminDrawerEmpty
+                                    icon={MessageSquare}
+                                    message="این کاربر هیچ نظری ثبت نکرده است."
+                                />
+                            ) : null}
+                        </div>
+                    )}
+
+                    {/* TAB: LEDGER */}
+                    {hasOpenedLedger && (
+                        <div className={activeTab === 'ledger' ? undefined : styles.hiddenTab}>
+                            <UserLedgerTab
+                                key={user.documentId || userId}
+                                userExternalId={user.documentId}
+                            />
+                        </div>
+                    )}
+                </>
+            )}
+        </AdminDrawer>
     );
 }

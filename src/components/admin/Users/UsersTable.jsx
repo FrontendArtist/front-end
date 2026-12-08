@@ -7,6 +7,7 @@ import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTa
 import AdminBadge from '../Shared/AdminBadge';
 import AdminButton from '../Shared/AdminButton';
 import { AdminTabs } from '../Shared/AdminTabs';
+import { AdminEmptyState } from '../Shared/AdminStates';
 import AdminLazyLoad from '../Shared/AdminLazyLoad';
 import { useAdminLazyLoad } from '../Shared/useAdminLazyLoad';
 import { fetchAdminUsers } from '@/lib/client/admin/usersClient';
@@ -19,14 +20,14 @@ import AdminAssistedTopUpModal from './AdminAssistedTopUpModal/AdminAssistedTopU
 import AdminNoorGiftModal from './AdminNoorGiftModal/AdminNoorGiftModal';
 import CreateUserModal from './CreateUserModal/CreateUserModal';
 import CreateNoorWithdrawalModal from '@/components/admin/NoorWithdrawals/CreateNoorWithdrawalModal';
-import { UserPlus, Banknote, Gift, X, AlertCircle, Eye, CreditCard, Filter } from 'lucide-react';
+import { UserPlus, Banknote, Gift, X, AlertCircle, Eye, CreditCard, Users } from 'lucide-react';
+import styles from './Users.module.scss';
 
 const ROLE_OPTIONS = [
     { value: 'all', label: 'همه نقش‌ها' },
     { value: 'user', label: 'کاربر عادی' },
     { value: 'admin', label: 'مدیر سیستم' },
 ];
-import styles from './Users.module.scss';
 
 function LightCell({ user }) {
     const isGiftKnown =
@@ -58,7 +59,7 @@ function LightCell({ user }) {
             <div className={`${styles.giftRow} ${hasGift ? styles['giftRow--active'] : styles['giftRow--empty']}`}>
                 <span className={styles.giftLabel}>هدیه:</span>
                 <span className={styles.giftValue}>
-                    {hasGift && <Gift size={12} className={styles.giftIcon} />}
+                    {hasGift && <Gift size={12} className={styles.giftIcon} aria-hidden="true" />}
                     {giftFormatted}
                 </span>
             </div>
@@ -136,7 +137,7 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                     setConversionRate(res.rialPerNoor);
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
 
         return () => {
             isMounted = false;
@@ -302,60 +303,60 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
         'نقش',
         'موجودی نور (عادی / هدیه)',
         'تاریخ عضویت',
-        'عملیات'
+        'عملیات',
     ];
 
     return (
         <AdminTableContainer>
             {refreshNotice && (
-                <div className={styles.refreshNotice}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                <div className={styles.refreshNotice} role="status">
+                    <div className={styles.noticeContent}>
+                        <AlertCircle size={16} className={styles.noticeIcon} aria-hidden="true" />
                         <span>{refreshNotice}</span>
                     </div>
                     <button
                         type="button"
                         onClick={() => setRefreshNotice(null)}
-                        style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                        className={styles.noticeCloseBtn}
                         aria-label="بستن اعلان"
                     >
-                        <X size={14} />
+                        <X size={14} aria-hidden="true" />
                     </button>
                 </div>
             )}
 
             {searchError && (
-                <div className={styles.refreshNotice}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                <div className={`${styles.refreshNotice} ${styles['refreshNotice--error']}`} role="alert">
+                    <div className={styles.noticeContent}>
+                        <AlertCircle size={16} className={styles.noticeIcon} aria-hidden="true" />
                         <span>{searchError}</span>
                     </div>
                     <button
                         type="button"
                         onClick={() => setSearchError(null)}
-                        style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                        className={styles.noticeCloseBtn}
                         aria-label="بستن خطا"
                     >
-                        <X size={14} />
+                        <X size={14} aria-hidden="true" />
                     </button>
                 </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--admin-gap)', marginBottom: 'var(--admin-gap)' }}>
-                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--admin-muted)' }}>
+            <div className={styles.tableTopBar}>
+                <span className={styles.tableSummary}>
                     {isSearching
                         ? 'در حال جستجو...'
                         : `نمایش ${new Intl.NumberFormat('fa-IR').format(usersList.length)} از ${new Intl.NumberFormat('fa-IR').format(totalUsers ?? usersList.length)} کاربر`}
                 </span>
 
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--admin-gap)' }}>
+                <div className={styles.tableTopActions}>
                     {selectedDocIds.size > 0 && (
                         <AdminButton
-                            variant="default"
+                            variant="secondary"
+                            icon={X}
                             onClick={handleClearSelection}
                             title="لغو انتخاب تمام کاربران"
                         >
-                            <X size={14} />
                             لغو انتخاب ({new Intl.NumberFormat('fa-IR').format(selectedDocIds.size)})
                         </AdminButton>
                     )}
@@ -363,25 +364,25 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                     <Can permission={ADMIN_PERMISSIONS.NOOR_GIFT}>
                         <AdminButton
                             variant="secondary"
+                            icon={Gift}
                             onClick={handleOpenBulkGiftModal}
                             title="ثبت هدیه نور گروهی"
                         >
-                            <Gift size={16} />
                             اهدای نور گروهی {selectedDocIds.size > 0 ? `(${new Intl.NumberFormat('fa-IR').format(selectedDocIds.size)})` : ''}
                         </AdminButton>
                     </Can>
 
                     <AdminButton
                         variant="primary"
+                        icon={UserPlus}
                         onClick={() => setShowCreateUserModal(true)}
                     >
-                        <UserPlus size={16} />
                         افزودن کاربر جدید
                     </AdminButton>
                 </div>
             </div>
 
-            <AdminToolbar>
+            <AdminToolbar className={styles.usersToolbar}>
                 <AdminTabs
                     tabs={ROLE_OPTIONS.map((opt) => ({ id: opt.value, label: opt.label }))}
                     activeTab={roleFilter}
@@ -414,68 +415,76 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                                     onChange={() => handleToggleUser(user.documentId)}
                                 />
                             </td>
-                            <td>{index + 1}</td>
-                            <td>
-                                <div className={styles.usernameText}>
-                                    {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.username || '—'}
-                                </div>
-                                {Boolean(user.firstName || user.lastName) && user.username && user.username !== user.phoneNumber && (
-                                    <div className={styles.userFullNameText} style={{ direction: 'ltr', textAlign: 'right' }}>
-                                        @{user.username}
-                                    </div>
-                                )}
+                            <td className={styles.tabularCell}>
+                                {new Intl.NumberFormat('fa-IR').format(index + 1)}
                             </td>
-                            <td>{user.phoneNumber}</td>
+                            <td>
+                                <div className={styles.userIdentityCell}>
+                                    <div className={styles.usernameText}>
+                                        {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.username || '—'}
+                                    </div>
+                                    {Boolean(user.firstName || user.lastName) && user.username && user.username !== user.phoneNumber && (
+                                        <div className={styles.userHandleText} dir="ltr">
+                                            @{user.username}
+                                        </div>
+                                    )}
+                                </div>
+                            </td>
+                            <td className={styles.phoneCell} dir="ltr">
+                                {user.phoneNumber || '—'}
+                            </td>
                             <td>
                                 <AdminBadge status={user.role} />
                             </td>
                             <td>
                                 <LightCell user={user} />
                             </td>
-                            <td>{new Intl.DateTimeFormat('fa-IR').format(new Date(user.createdAt))}</td>
+                            <td className={styles.tabularCell}>
+                                {new Intl.DateTimeFormat('fa-IR').format(new Date(user.createdAt))}
+                            </td>
                             <td>
                                 <div className={styles.actionBtnsWrap}>
                                     <AdminButton
                                         onClick={() => setSelectedUserId(user.id)}
-                                        variant="default"
+                                        variant="secondary"
+                                        size="sm"
+                                        icon={Eye}
                                         title="مشاهده پروفایل کاربر"
-                                        className={styles.compactBtn}
                                     >
-                                        <Eye size={14} />
                                         مشاهده
                                     </AdminButton>
                                     <Can permission={ADMIN_PERMISSIONS.NOOR_GIFT}>
                                         <AdminButton
                                             onClick={() => handleOpenSingleGiftModal(user)}
-                                            variant="default"
+                                            variant="secondary"
+                                            size="sm"
+                                            icon={Gift}
                                             title="ثبت هدیه نور برای این کاربر"
-                                            className={styles.compactBtn}
                                             disabled={!user.documentId}
                                         >
-                                            <Gift size={14} />
                                             هدیه نور
                                         </AdminButton>
                                     </Can>
                                     <Can permission={ADMIN_PERMISSIONS.NOOR_WITHDRAW}>
                                         <AdminButton
                                             onClick={() => setWithdrawalUser(user)}
-                                            variant="default"
+                                            variant="secondary"
+                                            size="sm"
+                                            icon={Banknote}
                                             title="ثبت خروج نور برای این کاربر"
-                                            className={styles.compactBtn}
                                             disabled={!user.documentId}
                                         >
-                                            <Banknote size={14} />
                                             خروج نور
                                         </AdminButton>
                                     </Can>
                                     <Can permission={ADMIN_PERMISSIONS.TOPUP_REVIEW}>
                                         <AdminButton
                                             onClick={() => setAssistedTopUpUser(user)}
-                                            variant="edit"
+                                            variant="secondary"
+                                            size="sm"
+                                            icon={CreditCard}
                                             title="ثبت شارژ کارت‌به‌کارت به‌نیابت از کاربر"
-                                            className={styles.compactBtn}
                                         >
-                                            <CreditCard size={14} />
                                             شارژ حساب
                                         </AdminButton>
                                     </Can>
@@ -486,7 +495,11 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                 ) : (
                     <tr>
                         <td colSpan="8" className={styles.emptyTableCell}>
-                            کاربری یافت نشد.
+                            <AdminEmptyState
+                                icon={Users}
+                                title="کاربری یافت نشد"
+                                description="با تغییر عبارت جستجو یا فیلتر نقش دوباره امتحان کنید."
+                            />
                         </td>
                     </tr>
                 )}

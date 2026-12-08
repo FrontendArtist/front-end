@@ -11,10 +11,11 @@
  */
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { Check, X, MessageSquare, ExternalLink, Send, Loader2, Trash2 } from 'lucide-react';
+import { Check, X, MessageSquare, ExternalLink, Send, Trash2 } from 'lucide-react';
 import styles from './Users.module.scss';
 import AdminBadge from '../Shared/AdminBadge';
+import AdminButton from '../Shared/AdminButton';
+import { AdminTextarea } from '../Shared/AdminField';
 import AdminConfirmDialog from '../Shared/AdminConfirmDialog';
 import { useAdminToast, AdminToastViewport } from '../Shared/AdminToast';
 import { updateCommentStatus, replyToComment, deleteComment } from '@/lib/client/admin/commentsClient';
@@ -152,7 +153,7 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
                                 <strong>{reply.authorName || 'ادمین'}</strong>
                                 <span>{formatPersianDateSafe(reply.createdAt, { dateStyle: 'medium' })}</span>
                             </div>
-                            <div>{reply.content}</div>
+                            <div className={styles.replyItemBody}>{reply.content}</div>
                         </div>
                     ))}
                 </div>
@@ -160,85 +161,78 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
 
             {/* ─── دکمه‌های عملیات ─────────────────────────────────────── */}
             <div className={styles.commentActions}>
-                {/* تأیید */}
                 {!localApproved && (
-                    <button
-                        className={styles.btnApprove}
-                        disabled={approving || deleting}
+                    <AdminButton
+                        variant="success"
+                        size="sm"
+                        icon={Check}
+                        loading={approving}
+                        disabled={deleting}
                         onClick={() => handleToggleApprove(true)}
                         title="تأیید کامنت"
                     >
-                        {approving
-                            ? <Loader2 size={14} className={styles.spinIcon} />
-                            : <Check size={14} />
-                        }
                         تأیید
-                    </button>
+                    </AdminButton>
                 )}
 
-                {/* رد / پنهان کردن */}
                 {localApproved && (
-                    <button
-                        className={styles.btnReject}
-                        disabled={approving || deleting}
+                    <AdminButton
+                        variant="danger"
+                        size="sm"
+                        icon={X}
+                        loading={approving}
+                        disabled={deleting}
                         onClick={() => handleToggleApprove(false)}
                         title="پنهان کردن کامنت"
                     >
-                        {approving
-                            ? <Loader2 size={14} className={styles.spinIcon} />
-                            : <X size={14} />
-                        }
                         رد
-                    </button>
+                    </AdminButton>
                 )}
 
-                {/* پاسخ */}
-                <button
-                    className={`${styles.btnAction} ${styles.btnReply}`}
+                <AdminButton
+                    variant="secondary"
+                    size="sm"
+                    icon={MessageSquare}
                     onClick={() => setReplying((v) => !v)}
                     disabled={deleting}
                     title="پاسخ دادن"
                 >
-                    <MessageSquare size={14} />
                     پاسخ
-                </button>
+                </AdminButton>
 
-                {/* حذف */}
                 {onDelete && comment.documentId && (
-                    <button
-                        className={styles.btnDelete}
+                    <AdminButton
+                        variant="danger"
+                        size="sm"
+                        icon={Trash2}
+                        loading={deleting}
+                        disabled={approving}
                         onClick={() => setConfirmOpen(true)}
-                        disabled={deleting || approving}
                         title="حذف کامنت"
                     >
-                        {deleting
-                            ? <Loader2 size={14} className={styles.spinIcon} />
-                            : <Trash2 size={14} />
-                        }
                         حذف
-                    </button>
+                    </AdminButton>
                 )}
 
-                {/* مشاهده در سایت */}
                 {liveLink && (
-                    <Link
+                    <AdminButton
+                        variant="ghost"
+                        size="sm"
                         href={liveLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`${styles.btnAction} ${styles.btnLive}`}
+                        icon={ExternalLink}
                         title="مشاهده در سایت"
                     >
-                        <ExternalLink size={14} />
                         مشاهده در سایت
-                    </Link>
+                    </AdminButton>
                 )}
             </div>
 
             {/* ─── باکس پاسخ inline ────────────────────────────────────── */}
             {replying && (
                 <div className={styles.replyBox}>
-                    <textarea
-                        className={styles.replyTextarea}
+                    <AdminTextarea
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="پاسخ ادمین را بنویسید..."
@@ -246,24 +240,27 @@ export default function UserCommentItem({ comment, onUpdate, onDelete }) {
                         disabled={replyLoading}
                     />
                     <div className={styles.replyBoxActions}>
-                        <button
-                            className={styles.btnApprove}
+                        <AdminButton
+                            variant="success"
+                            size="sm"
+                            icon={Send}
+                            loading={replyLoading}
+                            disabled={!replyText.trim()}
                             onClick={handleReply}
-                            disabled={replyLoading || !replyText.trim()}
                         >
-                            {replyLoading
-                                ? <Loader2 size={14} className={styles.spinIcon} />
-                                : <Send size={14} />
-                            }
                             ارسال پاسخ
-                        </button>
-                        <button
-                            className={styles.btnAction}
-                            onClick={() => { setReplying(false); setReplyText(''); }}
+                        </AdminButton>
+                        <AdminButton
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                setReplying(false);
+                                setReplyText('');
+                            }}
                             disabled={replyLoading}
                         >
                             انصراف
-                        </button>
+                        </AdminButton>
                     </div>
                 </div>
             )}

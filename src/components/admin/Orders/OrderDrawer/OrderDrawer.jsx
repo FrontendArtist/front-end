@@ -11,11 +11,19 @@
  * فقط‌مشاهده است جز وضعیت ارسال و لغو کالا (TASK-ADMIN-ORDER-OPS-REVIEW).
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import {
-    X, Copy, Link2, RefreshCw, User, Phone, Receipt, Package, History, MapPin, AlertTriangle, ChevronLeft,
+    Copy, Link2, User, Phone, Receipt, Package, History, MapPin, AlertTriangle, ChevronLeft,
 } from 'lucide-react';
+import AdminDrawer, {
+    AdminDrawerActionButton,
+    AdminDrawerCard,
+    AdminDrawerField,
+    AdminDrawerFields,
+    AdminDrawerIconButton,
+    AdminDrawerProfile,
+} from '@/components/admin/Shared/AdminDrawer';
+import drawerStyles from '@/components/admin/Shared/AdminDrawer.module.scss';
 import {
     useOrderTracking, OrderItemsList, OrderWarnings, Timeline, formatTime,
 } from '../ByeMoneyOrderPanel';
@@ -49,15 +57,6 @@ async function copyText(text) {
     }
 }
 
-function Field({ label, children, ltr = false }) {
-    return (
-        <div className={styles.field}>
-            <dt>{label}</dt>
-            <dd dir={ltr ? 'ltr' : undefined}>{children}</dd>
-        </div>
-    );
-}
-
 function AmountRow({ label, value, tone }) {
     return (
         <div className={`${styles.amounts__row} ${tone ? styles[`amounts__row--${tone}`] : ''}`}>
@@ -83,7 +82,7 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
     const alertStatus = carrierAlertStatusOf(detail.items);
 
     return (
-        <div className={styles.stack}>
+        <div className={drawerStyles.stack}>
             {restockPending && (
                 <button type="button" className={styles.inlineAlert} onClick={onGoItems}>
                     <AlertTriangle size={16} aria-hidden="true" />
@@ -94,39 +93,37 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                 </button>
             )}
 
-            <section className={styles.card} aria-label="خریدار">
-                <div className={styles.buyer}>
-                    <span className={styles.buyer__avatar} aria-hidden="true"><User size={18} /></span>
-                    <div className={styles.buyer__info}>
-                        <strong>{buyerName}</strong>
-                        {order.buyerPhone && (
-                            <span className={styles.buyer__phone} dir="ltr">
-                                <Phone size={12} aria-hidden="true" /> {order.buyerPhone}
-                            </span>
-                        )}
-                    </div>
-                </div>
-            </section>
+            <AdminDrawerProfile
+                icon={User}
+                name={buyerName}
+                ariaLabel="خریدار"
+                subtitle={order.buyerPhone ? (
+                    <>
+                        <Phone size={12} aria-hidden="true" /> {order.buyerPhone}
+                    </>
+                ) : null}
+            />
 
-            <section className={styles.card} aria-label="مشخصات سفارش">
-                <dl className={styles.fields}>
-                    <Field label="تاریخ ثبت">{formatTime(detail.createdAtUtc)}</Field>
-                    {isPaid && receipt?.purchasedAtUtc && <Field label="زمان پرداخت">{formatTime(receipt.purchasedAtUtc)}</Field>}
-                    <Field label="نوع">{SOURCE_LABELS[detail.sourceType] || detail.sourceType || '—'}</Field>
-                    <Field label="تعداد اقلام">{fa(detail.items?.length ?? detail.itemCount)}</Field>
+            <AdminDrawerCard ariaLabel="مشخصات سفارش">
+                <AdminDrawerFields>
+                    <AdminDrawerField label="تاریخ ثبت">{formatTime(detail.createdAtUtc)}</AdminDrawerField>
+                    {isPaid && receipt?.purchasedAtUtc && (
+                        <AdminDrawerField label="زمان پرداخت">{formatTime(receipt.purchasedAtUtc)}</AdminDrawerField>
+                    )}
+                    <AdminDrawerField label="نوع">{SOURCE_LABELS[detail.sourceType] || detail.sourceType || '—'}</AdminDrawerField>
+                    <AdminDrawerField label="تعداد اقلام">{fa(detail.items?.length ?? detail.itemCount)}</AdminDrawerField>
                     {adminOrigin && (
-                        <Field label="ثبت دستی توسط">{adminOrigin.adminName || adminOrigin.adminExternalUserId}</Field>
+                        <AdminDrawerField label="ثبت دستی توسط">{adminOrigin.adminName || adminOrigin.adminExternalUserId}</AdminDrawerField>
                     )}
-                    {adminOrigin?.freeReason && <Field label="علت رایگان">{adminOrigin.freeReason}</Field>}
+                    {adminOrigin?.freeReason && <AdminDrawerField label="علت رایگان">{adminOrigin.freeReason}</AdminDrawerField>}
                     {alertStatus !== 'None' && (
-                        <Field label="هشدار مرسوله">{CARRIER_ALERT_STATUS_LABELS[alertStatus] || alertStatus}</Field>
+                        <AdminDrawerField label="هشدار مرسوله">{CARRIER_ALERT_STATUS_LABELS[alertStatus] || alertStatus}</AdminDrawerField>
                     )}
-                    {receipt?.couponCode && <Field label="کد تخفیف" ltr>{receipt.couponCode}</Field>}
-                </dl>
-            </section>
+                    {receipt?.couponCode && <AdminDrawerField label="کد تخفیف" ltr>{receipt.couponCode}</AdminDrawerField>}
+                </AdminDrawerFields>
+            </AdminDrawerCard>
 
-            <section className={styles.card} aria-label="مبلغ">
-                <h3 className={styles.card__title}>مبلغ</h3>
+            <AdminDrawerCard title="مبلغ" ariaLabel="مبلغ">
                 <div className={styles.amounts} data-testid="order-receipt">
                     {summary && <AmountRow label="جمع قیمت اقلام" value={`${fa(summary.originalTotalInNoor)} نور`} />}
                     {discount > 0 && <AmountRow label="تخفیف" value={`− ${fa(discount)} نور`} tone="muted" />}
@@ -144,7 +141,7 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                         </>
                     )}
                 </div>
-            </section>
+            </AdminDrawerCard>
         </div>
     );
 }
@@ -153,7 +150,7 @@ function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onR
     const { order: detail, shippingAddress, shippingOrigin } = data;
     const originName = shippingOriginText(shippingOrigin);
     return (
-        <div className={styles.stack}>
+        <div className={drawerStyles.stack}>
             {detail.cartId && (
                 <PendingRestockNotice cartId={detail.cartId} items={detail.items} onCleared={onRestockCleared} />
             )}
@@ -169,8 +166,7 @@ function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onR
                 onRefundRecorded={onRefundRecorded}
             />
             {shippingAddress && (
-                <section className={styles.card} data-testid="shipping-address" aria-label="آدرس تحویل">
-                    <h3 className={styles.card__title}><MapPin size={15} aria-hidden="true" /> آدرس تحویل</h3>
+                <AdminDrawerCard title="آدرس تحویل" icon={MapPin} data-testid="shipping-address">
                     <div className={styles.address__who}>
                         <span className={styles.address__name}>{shippingAddress.recipientName}</span>
                         {shippingAddress.recipientPhone && (
@@ -186,22 +182,13 @@ function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onR
                         <p className={styles.address__postal}>کد پستی: <span dir="ltr">{shippingAddress.postalCode}</span></p>
                     )}
                     {originName && <p className={styles.address__line} data-testid="shipping-origin">مبدأ ارسال: {originName}</p>}
-                </section>
+                </AdminDrawerCard>
             )}
             {!shippingAddress && originName && (
-                <section className={styles.card} data-testid="shipping-origin" aria-label="مبدأ ارسال">
-                    <h3 className={styles.card__title}>مبدأ ارسال</h3>
+                <AdminDrawerCard title="مبدأ ارسال" data-testid="shipping-origin">
                     <p className={styles.address__line}>{originName}</p>
-                </section>
+                </AdminDrawerCard>
             )}
-        </div>
-    );
-}
-
-function DrawerSkeleton() {
-    return (
-        <div className={styles.skeleton} aria-busy="true" aria-label="در حال دریافت جزئیات سفارش">
-            <span /><span /><span className={styles['skeleton--short']} /><span />
         </div>
     );
 }
@@ -213,25 +200,8 @@ function DrawerSkeleton() {
  */
 export default function OrderDrawer({ order, restockPending = false, onClose, onToast, onChanged, onRestockCleared, onCarrierResolved, onCarrierAlertResolved, onRefundRecorded, shareUrl }) {
     const [tab, setTab] = useState('summary');
-    const [mounted, setMounted] = useState(false);
-    const closeRef = useRef(null);
     const { state, reload, setItemDeliveryStatus } = useOrderTracking(order);
     const notify = (msg, tone) => onToast && onToast(msg, tone);
-
-    useEffect(() => setMounted(true), []);
-
-    // Esc بستن، قفل اسکرول صفحه و فوکوس روی دکمهٔ بستن
-    useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-        document.addEventListener('keydown', onKey);
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        closeRef.current?.focus();
-        return () => {
-            document.removeEventListener('keydown', onKey);
-            document.body.style.overflow = prev;
-        };
-    }, [onClose]);
 
     // سفارش دیگری باز شد: از تب خلاصه شروع شود
     useEffect(() => setTab('summary'), [order.orderId]);
@@ -265,123 +235,101 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
         : carrierAlertStatusOf(detail?.items);
     const carrierAlertBadge = getCarrierAlertBadge(carrierAlertStatus);
 
-    if (!mounted) return null;
+    const badges = [
+        { key: 'fin', label: fin.label, variant: fin.variant, tooltip: fin.tooltip },
+        shipping && { key: 'shipping', ...shipping },
+        carrierBadge && { key: 'carrier', ...carrierBadge },
+        carrierAlertBadge && { key: 'carrierAlert', ...carrierAlertBadge },
+        restockPending && { key: 'restock', label: 'موجودی برنگشته', variant: 'warning', tooltip: RESTOCK_BADGE_TOOLTIP },
+    ].filter(Boolean);
 
-    return createPortal(
-        <div className={styles.backdrop} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="order-drawer-title">
-                <header className={styles.header}>
-                    <div className={styles.header__top}>
-                        <div className={styles.header__titles}>
-                            <span className={styles.header__eyebrow}>جزئیات سفارش</span>
-                            <h2 id="order-drawer-title" className={styles.header__title} dir="ltr">
-                                <button
-                                    type="button"
-                                    className={styles.shortCodeBtn}
-                                    title="کپی کد کوتاه سفارش"
-                                    aria-label="کپی کد کوتاه سفارش"
-                                    onClick={async () => notify((await copyText(`#${shortOrderNumber(order.orderId)}`)) ? 'کد کوتاه سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}
-                                >
-                                    <span>#{shortOrderNumber(order.orderId)}</span>
-                                    <Copy size={13} aria-hidden="true" />
-                                </button>
-                            </h2>
-                        </div>
-                        <div className={styles.header__actions}>
-                            <button type="button" className={styles.copyFullBtn} title="کپی شناسه کامل" aria-label="کپی شناسه کامل"
-                                onClick={async () => notify((await copyText(order.orderId)) ? 'شناسه کامل سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}>
-                                <Copy size={14} aria-hidden="true" />
-                                <span>کپی شناسه کامل</span>
-                            </button>
-                            {shareUrl && (
-                                <button type="button" className={styles.iconBtn} title="کپی لینک این سفارش" aria-label="کپی لینک این سفارش"
-                                    onClick={async () => notify((await copyText(shareUrl)) ? 'لینک سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}>
-                                    <Link2 size={16} />
-                                </button>
-                            )}
-                            <button type="button" className={styles.iconBtn} title="دریافت دوباره از سرور" aria-label="تازه‌سازی"
-                                onClick={reload} disabled={state.loading}>
-                                <RefreshCw size={16} className={state.loading ? styles.spin : undefined} />
-                            </button>
-                            <button type="button" ref={closeRef} className={`${styles.iconBtn} ${styles['iconBtn--close']}`}
-                                onClick={onClose} aria-label="بستن جزئیات">
-                                <X size={18} />
-                            </button>
-                        </div>
-                    </div>
-                    <div className={styles.header__badges}>
-                        {[
-                            { key: 'fin', label: fin.label, variant: fin.variant, tooltip: fin.tooltip },
-                            shipping && { key: 'shipping', ...shipping },
-                            carrierBadge && { key: 'carrier', ...carrierBadge },
-                            carrierAlertBadge && { key: 'carrierAlert', ...carrierAlertBadge },
-                            restockPending && { key: 'restock', label: 'موجودی برنگشته', variant: 'warning', tooltip: RESTOCK_BADGE_TOOLTIP },
-                        ].filter(Boolean).map((item) => (
-                            <span
-                                key={item.key}
-                                className={`${styles.statusItem} ${styles[`statusItem--${item.variant}`] || ''}`}
-                                title={item.tooltip || item.label}
-                            >
-                                <span className={styles.statusItem__dot} aria-hidden="true" />
-                                <span>{item.label}</span>
-                            </span>
-                        ))}
-                    </div>
+    const tabs = TABS.map(({ key, label, icon }) => ({
+        key,
+        label,
+        icon,
+        count: key === 'items' ? detail?.items?.length : key === 'timeline' ? data?.timeline?.length : null,
+    }));
 
-                    <nav className={styles.tabs} role="tablist" aria-label="بخش‌های جزئیات سفارش">
-                        {TABS.map(({ key, label, icon: Icon }) => {
-                            const count = key === 'items' ? detail?.items?.length : key === 'timeline' ? data?.timeline?.length : null;
-                            return (
-                                <button key={key} type="button" role="tab" aria-selected={tab === key}
-                                    className={`${styles.tab} ${tab === key ? styles['tab--active'] : ''}`}
-                                    onClick={() => setTab(key)}>
-                                    <Icon size={15} aria-hidden="true" />
-                                    <span>{label}</span>
-                                    {count > 0 && <span className={styles.tab__count}>{fa(count)}</span>}
-                                </button>
-                            );
-                        })}
-                    </nav>
-                </header>
-
-                <div className={styles.body} role="tabpanel">
-                    {state.loading && <DrawerSkeleton />}
-
-                    {!state.loading && (state.error || !data) && (
-                        <div className={styles.errorBox} role="alert">
-                            <AlertTriangle size={20} aria-hidden="true" />
-                            <p>{state.error || 'جزئیات سفارش در دسترس نیست.'}</p>
-                            <button type="button" className={styles.retryBtn} onClick={reload}>تلاش مجدد</button>
-                        </div>
+    return (
+        <AdminDrawer
+            isOpen
+            onClose={onClose}
+            eyebrow="جزئیات سفارش"
+            titleDir="ltr"
+            titleClassName={styles.monoTitle}
+            title={(
+                <button
+                    type="button"
+                    className={styles.shortCodeBtn}
+                    title="کپی کد کوتاه سفارش"
+                    aria-label="کپی کد کوتاه سفارش"
+                    onClick={async () => notify((await copyText(`#${shortOrderNumber(order.orderId)}`)) ? 'کد کوتاه سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}
+                >
+                    <span>#{shortOrderNumber(order.orderId)}</span>
+                    <Copy size={13} aria-hidden="true" />
+                </button>
+            )}
+            actions={(
+                <>
+                    <AdminDrawerActionButton
+                        icon={Copy}
+                        label="کپی شناسه کامل"
+                        onClick={async () => notify((await copyText(order.orderId)) ? 'شناسه کامل سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}
+                    />
+                    {shareUrl && (
+                        <AdminDrawerIconButton
+                            icon={Link2}
+                            label="کپی لینک این سفارش"
+                            onClick={async () => notify((await copyText(shareUrl)) ? 'لینک سفارش کپی شد.' : 'کپی ناموفق بود.', 'success')}
+                        />
                     )}
-
-                    {!state.loading && data && (
-                        <>
-                            <OrderWarnings warnings={data.warnings} />
-                            {tab === 'summary' && (
-                                <SummaryTab order={order} data={data} isPaid={isPaid} restockPending={restockPending}
-                                    onGoItems={() => setTab('items')} />
-                            )}
-                            {tab === 'items' && (
-                                <ItemsTab data={data} isPaid={isPaid} onReload={() => { handleReload(); notify('لغو کالا ثبت شد.'); }}
-                                    onShippingChanged={handleReload}
-                                    onItemStatus={handleItemStatus}
-                                    onCarrierResolved={handleCarrierResolved}
-                                    onCarrierAlertResolved={handleCarrierAlertResolved}
-                                    onRefundReload={() => reload({ keepVisible: true })}
-                                    onRefundRecorded={onRefundRecorded}
-                                    onRestockCleared={() => { onRestockCleared && onRestockCleared(); notify('برگشت موجودی ثبت شد.'); }} />
-                            )}
-                            {tab === 'timeline' && (
-                                <div className={styles.card}>
-                                    <Timeline events={data.timeline || []} visibleCount={Infinity} />
-                                </div>
-                            )}
-                        </>
+                </>
+            )}
+            onRefresh={reload}
+            refreshing={state.loading}
+            badges={badges}
+            tabs={tabs}
+            activeTab={tab}
+            onTabChange={setTab}
+            tabsAriaLabel="بخش‌های جزئیات سفارش"
+            loading={state.loading}
+            loadingLabel="در حال دریافت جزئیات سفارش"
+            error={!state.loading && (state.error || !data) ? (state.error || 'جزئیات سفارش در دسترس نیست.') : null}
+            onRetry={reload}
+        >
+            {data && (
+                <>
+                    <OrderWarnings warnings={data.warnings} />
+                    {tab === 'summary' && (
+                        <SummaryTab
+                            order={order}
+                            data={data}
+                            isPaid={isPaid}
+                            restockPending={restockPending}
+                            onGoItems={() => setTab('items')}
+                        />
                     )}
-                </div>
-            </aside>
-        </div>,
-        document.body
+                    {tab === 'items' && (
+                        <ItemsTab
+                            data={data}
+                            isPaid={isPaid}
+                            onReload={() => { handleReload(); notify('لغو کالا ثبت شد.'); }}
+                            onShippingChanged={handleReload}
+                            onItemStatus={handleItemStatus}
+                            onCarrierResolved={handleCarrierResolved}
+                            onCarrierAlertResolved={handleCarrierAlertResolved}
+                            onRefundReload={() => reload({ keepVisible: true })}
+                            onRefundRecorded={onRefundRecorded}
+                            onRestockCleared={() => { onRestockCleared && onRestockCleared(); notify('برگشت موجودی ثبت شد.'); }}
+                        />
+                    )}
+                    {tab === 'timeline' && (
+                        <AdminDrawerCard>
+                            <Timeline events={data.timeline || []} visibleCount={Infinity} />
+                        </AdminDrawerCard>
+                    )}
+                </>
+            )}
+        </AdminDrawer>
     );
 }
