@@ -409,13 +409,22 @@
         background: rgba(245, 158, 11, 0.08);
         border-color: rgba(245, 158, 11, 0.3);
 
-        .rejectionHeader svg { color: #f59e0b; }
-        .rejectionHeader strong { color: #f59e0b; }
+        .rejectionHeader svg {
+            color: #f59e0b;
+        }
+
+        .rejectionHeader strong {
+            color: #f59e0b;
+        }
+
         .rejectionReason {
             background: rgba(245, 158, 11, 0.1);
             border-right-color: #f59e0b;
         }
-        .rejectionReasonLabel { color: #f59e0b; }
+
+        .rejectionReasonLabel {
+            color: #f59e0b;
+        }
     }
 
     @include respond(md) {

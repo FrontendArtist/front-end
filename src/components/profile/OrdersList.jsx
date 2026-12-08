@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import GradientBorderCard from '@/components/ui/GradientBorderCard/GradientBorderCard';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
 import { useAccountOrders } from '@/hooks/useAccountOrders';
 import { formatPriceWithCurrency } from '@/lib/formatters';
@@ -90,13 +89,13 @@ export default function OrdersList({ limit }) {
             );
             if (!hasCourseItem) {
                 return (
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div className={styles.orders__badges}>
                         <span className={`${styles.orders__badge} ${styles.orders__badgeDanger}`}>سفارش لغو شد</span>
                     </div>
                 );
             }
             return (
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className={styles.orders__badges}>
                     <span className={`${styles.orders__badge} ${styles.orders__badgeSuccess}`}>پرداخت شده ✓</span>
                     <span className={`${styles.orders__badge} ${styles.orders__badgeWarning}`}>کالای فیزیکی لغو شد</span>
                 </div>
@@ -113,7 +112,7 @@ export default function OrdersList({ limit }) {
                 : (deliveryMap[delStatus] ?? { label: delStatus || 'وضعیت تحویل نامشخص', cls: styles.orders__badgeDefault });
 
         return (
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className={styles.orders__badges}>
                 <span className={`${styles.orders__badge} ${finEntry.cls}`}>{finEntry.label}</span>
                 {showDeliveryBadge && (
                     <span className={`${styles.orders__badge} ${delEntry.cls}`}>{delEntry.label}</span>
@@ -144,7 +143,7 @@ export default function OrdersList({ limit }) {
         if (isOnline && isPaid) {
             if (hasDeliveryProgress) {
                 return (
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div className={styles.orders__badges}>
                         <span className={`${styles.orders__badge} ${styles.orders__badgeSuccess}`}>پرداخت آنلاین موفق ✓</span>
                         <StatusBadge status={oStatus} />
                     </div>
@@ -172,7 +171,7 @@ export default function OrdersList({ limit }) {
         if (isCardToCard) {
             if (hasDeliveryProgress) {
                 return (
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div className={styles.orders__badges}>
                         <PaymentStatusBadge status={pStatus || 'paid'} />
                         <StatusBadge status={oStatus} />
                     </div>
@@ -211,22 +210,15 @@ export default function OrdersList({ limit }) {
 
     const displayedOrders = limit ? orders.slice(0, limit) : orders;
 
+    const HeadingTag = limit ? 'h2' : 'h1';
+    const headingText = limit ? 'سفارش‌های اخیر' : 'تاریخچه سفارشات';
+
     if (!displayedOrders || displayedOrders.length === 0) {
         return (
             <div className={styles.orders}>
+                {!limit && <HeadingTag className={styles.orders__title}>{headingText}</HeadingTag>}
                 {byemoneyWarning && (
-                    <div style={{
-                        backgroundColor: 'rgba(234, 179, 8, 0.1)',
-                        border: '1px solid rgba(234, 179, 8, 0.3)',
-                        color: '#facc15',
-                        padding: '12px 16px',
-                        borderRadius: '8px',
-                        marginBottom: '20px',
-                        fontSize: '0.9rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px'
-                    }}>
+                    <div className={styles.orders__warning}>
                         <span>⚠️</span>
                         <span>امکان دریافت خریدهای جدید از سامانه مالی وجود ندارد؛ در حال حاضر فقط سفارش‌های استراپی نمایش داده می‌شوند.</span>
                     </div>
@@ -251,23 +243,12 @@ export default function OrdersList({ limit }) {
 
     return (
         <div className={styles.orders}>
-            <h2 className={styles.orders__title}>
-                {limit ? 'سفارش‌های اخیر' : 'تاریخچه سفارشات'}
-            </h2>
+            <HeadingTag className={styles.orders__title}>
+                {headingText}
+            </HeadingTag>
 
             {byemoneyWarning && (
-                <div style={{
-                    backgroundColor: 'rgba(234, 179, 8, 0.1)',
-                    border: '1px solid rgba(234, 179, 8, 0.3)',
-                    color: '#facc15',
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    marginBottom: '20px',
-                    fontSize: '0.9rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                }}>
+                <div className={styles.orders__warning}>
                     <span>⚠️</span>
                     <span>امکان دریافت خریدهای جدید از سامانه مالی وجود ندارد؛ در حال حاضر فقط سفارش‌های استراپی نمایش داده می‌شوند.</span>
                 </div>
@@ -302,13 +283,13 @@ export default function OrdersList({ limit }) {
                         !isOrderFailedOrCanceled;
 
                     return (
-                        <GradientBorderCard gradient={'horizontal-rtl'} key={orderData.documentId || orderData.id} className={styles.orders__cardWrapper} contentClassName={styles.orders__card} enableHover={false}>
+                        <article key={orderData.documentId || orderData.id} className={styles.orders__card}>
                             <div className={styles.orders__header}>
                                 <div className={styles.orders__headerInfo}>
                                     <span className={styles.orders__id}>سفارش #{id}</span>
                                     <span className={styles.orders__date}>{formatDate(order.createdAt)}</span>
                                 </div>
-                                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                <div className={styles.orders__badges}>
                                     <CombinedStatusBadge order={order} />
                                 </div>
                             </div>
@@ -339,7 +320,7 @@ export default function OrdersList({ limit }) {
                                 {(order.traceNo || order.trackingNumber || order.refNum) && (
                                     <div className={styles.orders__detailItem}>
                                         <span className={styles.orders__label}>کد پیگیری:</span>
-                                        <span className={styles.orders__value} dir="ltr" style={{ fontWeight: 'bold' }}>
+                                        <span className={styles.orders__value} dir="ltr">
                                             {order.traceNo || order.trackingNumber || order.refNum}
                                         </span>
                                     </div>
@@ -353,7 +334,7 @@ export default function OrdersList({ limit }) {
                                     {canUploadReceipt ? 'آپلود فیش پرداخت' : 'مشاهده جزئیات'}
                                 </Link>
                             </div>
-                        </GradientBorderCard>
+                        </article>
                     );
                 })}
             </div>

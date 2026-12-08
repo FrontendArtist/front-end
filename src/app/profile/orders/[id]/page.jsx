@@ -234,8 +234,8 @@ export default function OrderDetailPage() {
     const renderOrderPrice = (amount) =>
         isNoorCurrency ? <PriceWithHint price={amount} size="sm" /> : formatTomanPrice(amount);
 
-    const failureReason = order.rejectionReason 
-        || extractFromNotes(order.notes, '❌ پرداخت ناموفق در درگاه:') 
+    const failureReason = order.rejectionReason
+        || extractFromNotes(order.notes, '❌ پرداخت ناموفق در درگاه:')
         || extractFromNotes(order.notes, '❌ عدم تایید تراکنش توسط بانک:');
 
     // استخراج فیلدهای پرداخت آنلاین با fallback از notes

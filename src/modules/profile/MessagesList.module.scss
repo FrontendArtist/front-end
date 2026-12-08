@@ -3,28 +3,32 @@
 .messagesList {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 16px;
 
     &__item {
         width: 100%;
         text-align: right;
         background: var(--gradient-card-horizontal-rtl);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
         border: none;
-        border-radius: var(--border-radius);
-        padding: 1.25rem 1.5rem;
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card-strong);
+        padding: 20px 24px;
         cursor: pointer;
-        transition: all 0.25s ease;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 12px;
 
         &:hover {
+            border-color: fade(var(--color-primary), 35%);
             transform: translateY(-2px);
-            box-shadow: 0 4px 12px fade(var(--color-black), 8%);
+            box-shadow: 0 10px 28px fade(var(--color-black), 30%);
         }
 
         @include respond(md) {
-            padding: 1rem 1.25rem;
+            padding: 16px;
         }
     }
 
@@ -32,50 +36,59 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 12px;
     }
 
     &__subject {
         font-size: var(--font-md);
         font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-md);
         color: var(--color-text-primary);
         margin: 0;
         flex: 1;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__badge {
         flex-shrink: 0;
-        display: inline-block;
-        padding: 0.2rem 0.65rem;
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 12px;
         border-radius: 999px;
         font-size: var(--font-xs);
-        font-weight: var(--font-weight-bold);
+        font-weight: var(--font-weight-medium);
+        line-height: var(--line-height-sm);
+        white-space: nowrap;
 
         &--open {
             background: fade(var(--color-warning-amber), 15%);
-            color: var(--color-warning-amber-dark);
-            border: 1px solid fade(var(--color-warning-amber), 30%);
+            color: var(--color-warning);
+            border: 1px solid fade(var(--color-warning-amber), 35%);
         }
 
         &--closed {
-            background: fade(var(--color-success), 12%);
-            color: var(--color-success-dark);
-            border: 1px solid fade(var(--color-success), 25%);
+            background: fade(var(--color-success), 15%);
+            color: var(--color-success);
+            border: 1px solid fade(var(--color-success), 35%);
         }
 
         &--pending {
-            background: fade(var(--color-primary), 10%);
+            background: fade(var(--color-primary), 12%);
             color: var(--color-text-primary);
-            border: 1px solid fade(var(--color-primary), 20%);
+            border: 1px solid fade(var(--color-primary), 25%);
         }
     }
 
     &__excerpt {
         font-size: var(--font-sm);
         color: var(--color-card-text);
-        line-height: var(--line-height-sm);
+        line-height: var(--line-height-md);
         margin: 0;
         display: -webkit-box;
         -webkit-line-clamp: 1;
@@ -88,18 +101,18 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-top: 0.25rem;
+        margin-top: 4px;
     }
 
     &__date {
         font-size: var(--font-xs);
-        color: var(--color-card-text);
+        color: var(--color-text-secondary);
     }
 
     &__replyIndicator {
         display: flex;
         align-items: center;
-        gap: 0.3rem;
+        gap: 6px;
         font-size: var(--font-xs);
         color: var(--color-success);
         font-weight: var(--font-weight-medium);
@@ -109,7 +122,7 @@
         }
 
         &--none {
-            color: var(--color-card-text);
+            color: var(--color-text-secondary);
         }
     }
 }

@@ -10,7 +10,6 @@
     -webkit-backdrop-filter: blur(20px);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card-strong);
-    border: 1px solid fade(var(--color-primary), 15%);
     padding: 22px 26px;
     display: flex;
     flex-direction: column;
@@ -47,17 +46,45 @@ summary.cardTitle {
 }
 
 // ─── رنگ وضعیت (مشترک بین نشان و نوار کناری خلاصه) ──────────────────────────
-.success { --tone: var(--color-success); }
-.warning { --tone: var(--color-warning); }
-.danger { --tone: var(--color-error); }
-.info { --tone: var(--color-blue-light-93); }
-.default { --tone: var(--color-card-text); }
+.success {
+    --tone: var(--color-success);
+}
 
-.tone_success { --tone: var(--color-success); }
-.tone_warning { --tone: var(--color-warning); }
-.tone_danger { --tone: var(--color-error); }
-.tone_info { --tone: var(--color-blue-light-93); }
-.tone_default { --tone: var(--color-card-text); }
+.warning {
+    --tone: var(--color-warning);
+}
+
+.danger {
+    --tone: var(--color-error);
+}
+
+.info {
+    --tone: var(--color-blue-light-93);
+}
+
+.default {
+    --tone: var(--color-card-text);
+}
+
+.tone_success {
+    --tone: var(--color-success);
+}
+
+.tone_warning {
+    --tone: var(--color-warning);
+}
+
+.tone_danger {
+    --tone: var(--color-error);
+}
+
+.tone_info {
+    --tone: var(--color-blue-light-93);
+}
+
+.tone_default {
+    --tone: var(--color-card-text);
+}
 
 // ─── خلاصه ───────────────────────────────────────────────────────────────────
 .summary {
@@ -179,7 +206,7 @@ summary.cardTitle {
     padding-top: 14px;
     border-top: 1px solid fade(var(--color-primary), 12%);
 
-    > div {
+    >div {
         display: flex;
         align-items: center;
         gap: 8px;
@@ -438,7 +465,7 @@ summary.cardTitle {
     border-radius: 10px;
     background: fade(var(--color-bg-primary-overlay), 40%);
 
-    > div {
+    >div {
         display: flex;
         gap: 10px;
         font-size: var(--font-sm);

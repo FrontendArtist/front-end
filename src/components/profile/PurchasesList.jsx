@@ -41,7 +41,7 @@ export default function PurchasesList() {
                     setProfileCourses(data.courses);
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
     }, [userId]);
 
     // واکشی پروفایل برای اطمینان از دریافت تازه‌ترین لیست دوره‌ها (شامل خریدهای انجام‌شده با نور)
@@ -90,7 +90,7 @@ export default function PurchasesList() {
                     setCourseCatalog(json.data);
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
         return () => {
             isMounted = false;
         };
