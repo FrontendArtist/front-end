@@ -23,6 +23,7 @@ export const ADMIN_PERMISSIONS = {
     PURCHASES_VIEW: 'Purchases.View',
     PURCHASES_SETTLE: 'Purchases.Settle',
     NOOR_WITHDRAW: 'Noor.Withdraw',
+    REPORTS_FINANCIAL_VIEW: 'Reports.Financial.View',
 };
 
 /**
@@ -35,6 +36,7 @@ export const ROUTE_PERMISSIONS = {
     '/admin/orders': null,
     '/admin/orders/new': [ADMIN_PERMISSIONS.COURSES_MANAGE],
     '/admin/orders/settlements': [ADMIN_PERMISSIONS.PURCHASES_VIEW],
+    '/admin/reports/sales-profit': [ADMIN_PERMISSIONS.REPORTS_FINANCIAL_VIEW],
     '/admin/orders/legacy': null,
     '/admin/gateway-reviews': [ADMIN_PERMISSIONS.TOPUP_REVIEW],
     '/admin/noor-withdrawals': [ADMIN_PERMISSIONS.NOOR_WITHDRAW],

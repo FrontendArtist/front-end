@@ -39,6 +39,7 @@ import {
     ShieldAlert,      // Gateway reviews icon
     Compass,          // Salek guide mascot icon
     Banknote,         // Noor withdrawals icon
+    TrendingUp,       // Sales profit reports icon
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { useCartStore } from '@/store/useCartStore';
@@ -66,6 +67,7 @@ const NAV_LINKS = [
         icon: ShoppingCart,
         children: [
             { href: '/admin/orders/settlements', label: 'تسویه مالی', icon: Scale },
+            { href: '/admin/reports/sales-profit', label: 'گزارش سود فروش', icon: TrendingUp },
             { href: '/admin/gateway-reviews', label: 'رسیدگی پرداخت‌ها', icon: ShieldAlert },
             { href: '/admin/orders/legacy', label: 'سفارش‌های قدیمی', icon: History },
         ],

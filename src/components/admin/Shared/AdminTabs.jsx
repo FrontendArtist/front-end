@@ -22,6 +22,7 @@ export function AdminTabs({
                         role="tab"
                         aria-selected={isActive}
                         className={`${styles.tab} ${isActive ? styles['tab--active'] : ''}`.trim()}
+                        title={tab.hint || undefined}
                         onClick={() => onChange && onChange(tab.id)}
                     >
                         <span>{tab.label}</span>

@@ -1,0 +1,327 @@
+@use '@/styles/base/mixins' as *;
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* ── Top Info Banner (Always Visible) ─────────────────────────────────────── */
+.infoBanner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--admin-radius);
+    border: 1px solid color-mix(in srgb, var(--color-warning-amber) 35%, transparent);
+    background-color: color-mix(in srgb, var(--color-warning-amber) 10%, var(--admin-surface));
+    color: var(--color-card-text);
+    font-size: var(--font-sm);
+    line-height: var(--line-height-md);
+
+    &__icon {
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: var(--color-warning-amber);
+    }
+}
+
+/* ── Summary Strip ────────────────────────────────────────────────────────── */
+.summaryStrip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.875rem;
+}
+
+.summaryCard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.875rem 1.125rem;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface);
+
+    &__label {
+        font-size: var(--font-xs);
+        font-weight: var(--font-weight-medium);
+        color: var(--admin-muted);
+    }
+
+    &__value {
+        font-size: var(--font-xl);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__valueMuted {
+        color: var(--admin-muted);
+    }
+
+    &__valueNegative {
+        color: var(--color-error);
+    }
+}
+
+/* ── Filters Bar ──────────────────────────────────────────────────────────── */
+.filtersBar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface);
+}
+
+.dateFilters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.875rem;
+
+    @include respond(md) {
+        width: 100%;
+    }
+}
+
+.dateField {
+    min-width: 180px;
+
+    @include respond(md) {
+        flex: 1 1 160px;
+        min-width: 0;
+    }
+}
+
+.shamsiHint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.25rem;
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.searchGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    flex: 1 1 280px;
+    justify-content: flex-end;
+
+    @include respond(md) {
+        width: 100%;
+        justify-content: stretch;
+    }
+}
+
+.pageSizeField {
+    width: 110px;
+}
+
+/* ── Table Cell Helpers ───────────────────────────────────────────────────── */
+.summaryPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    min-width: 0;
+}
+
+.incompleteNote,
+.logisticsNote {
+    margin: 0;
+    font-size: var(--font-xs);
+    line-height: var(--line-height-md);
+    color: var(--admin-muted);
+}
+
+.logisticsNote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.incompleteHint {
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+}
+
+.tableWrap {
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+    background-color: var(--admin-surface);
+    max-width: 100%;
+    min-width: 0;
+    overflow: auto;
+
+    :global(table) {
+        border-spacing: 0;
+        width: max-content;
+        min-width: 100%;
+    }
+
+    :global(table th),
+    :global(table td) {
+        padding: 8px 10px;
+    }
+
+    :global(table th) {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background-color: var(--admin-surface);
+    }
+
+    :global(table td) {
+        border-radius: 0;
+        border-top: none;
+        border-right: none;
+        border-left: none;
+    }
+
+    :global(table th:first-child),
+    :global(table td:first-child) {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+        background-color: var(--admin-surface);
+    }
+
+    :global(table th:first-child) {
+        z-index: 3;
+    }
+}
+
+.tipHeader {
+    cursor: help;
+    white-space: nowrap;
+}
+
+.primaryCell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 240px;
+    overflow: hidden;
+}
+
+.primaryTitle {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+}
+
+.metaRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.codePill {
+    font-family: monospace;
+    font-size: var(--font-xs);
+    color: var(--color-text-primary);
+    background-color: var(--admin-surface-subtle);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius-sm);
+    padding: 1px 6px;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.numCell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.numValue {
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: right;
+}
+
+.numValuePositive {
+    color: var(--color-success-light);
+}
+
+.numValueNegative {
+    color: var(--color-error);
+    font-weight: var(--font-weight-bold);
+}
+
+.numMuted {
+    color: var(--admin-muted);
+    font-size: var(--font-sm);
+}
+
+.numSub {
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: right;
+}
+
+.statusCell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    min-width: 165px;
+}
+
+.missingTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.missingTag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--admin-radius-pill);
+    font-size: var(--font-xs);
+    background-color: color-mix(in srgb, var(--color-warning-amber) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning-amber) 35%, transparent);
+    color: var(--color-warning);
+}
+
+.paginationBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--admin-line);
+}
+
+.paginationInfo {
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    font-variant-numeric: tabular-nums;
+}

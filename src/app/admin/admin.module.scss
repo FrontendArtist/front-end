@@ -32,6 +32,7 @@
      * flex: 1 ensures it stretches to fill the viewport width.
      */
         flex: 1;
+        min-width: 0;
         padding: 40px;
         overflow-y: auto;
 
