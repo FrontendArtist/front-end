@@ -92,6 +92,40 @@ describe('CreateNoorWithdrawalModal', () => {
         expect(await screen.findByText(/از موجودی نور عادی کاربر/)).toBeInTheDocument();
     });
 
+    test('نور هدیه از موجودی قابل خروج کسر می‌شود و فقط نور عادی نمایش داده می‌شود', async () => {
+        const base = responder;
+        responder = (url, init) => (url.includes('batch-balances')
+            ? { status: 200, body: { success: true, balances: { 'doc-1': 10 }, giftBalances: { 'doc-1': 7 } } }
+            : base(url, init));
+        render(withPerms(<CreateNoorWithdrawalModal user={USER} onClose={jest.fn()} />));
+        const balanceLabel = await screen.findByText(/موجودی نور عادی قابل خروج/);
+        expect(balanceLabel.parentElement).toHaveTextContent('۳ نور');
+        fill(/مبلغ واریز/, '۵۰۰۰۰۰');
+        expect(await screen.findByText(/از موجودی نور عادی کاربر \(۳\) بیشتر است/)).toBeInTheDocument();
+    });
+
+    test('وقتی تمام موجودی کاربر نور هدیه است موجودی قابل خروج صفر نشان داده می‌شود', async () => {
+        const base = responder;
+        responder = (url, init) => (url.includes('batch-balances')
+            ? { status: 200, body: { success: true, balances: { 'doc-1': 5 }, giftBalances: { 'doc-1': 5 } } }
+            : base(url, init));
+        render(withPerms(<CreateNoorWithdrawalModal user={USER} onClose={jest.fn()} />));
+        const balanceLabel = await screen.findByText(/موجودی نور عادی قابل خروج/);
+        expect(balanceLabel.parentElement).toHaveTextContent('۰ نور');
+    });
+
+    test('تفریق اعشاری نور هدیه خطای ممیز شناور ندارد و هشدار نادرست نمی‌دهد', async () => {
+        const base = responder;
+        responder = (url, init) => (url.includes('batch-balances')
+            ? { status: 200, body: { success: true, balances: { 'doc-1': 0.3 }, giftBalances: { 'doc-1': 0.2 } } }
+            : base(url, init));
+        render(withPerms(<CreateNoorWithdrawalModal user={USER} onClose={jest.fn()} />));
+        const balanceLabel = await screen.findByText(/موجودی نور عادی قابل خروج/);
+        expect(balanceLabel.parentElement).toHaveTextContent('۰٫۱ نور');
+        fill(/مبلغ واریز/, '۱۰۰۰۰');
+        expect(screen.queryByText(/بیشتر است/)).not.toBeInTheDocument();
+    });
+
     test('بدون نرخ یا موجودی فرم کار می‌کند و پیام جایگزین نشان می‌دهد', async () => {
         const base = responder;
         responder = (url, init) => (url.includes('conversion-rate') || url.includes('batch-balances')

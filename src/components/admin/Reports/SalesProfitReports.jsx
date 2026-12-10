@@ -7,23 +7,22 @@
  * داده‌ها از routeهای سروری Next دریافت می‌شوند؛ مقادیر null هرگز صفر نمایش داده نمی‌شوند.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calendar, Info, RotateCcw } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ChevronDown, ChevronUp, Info, RotateCcw, Ticket } from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
-import { AdminFilterChips, AdminTabs } from '@/components/admin/Shared/AdminTabs';
+import { AdminTabs } from '@/components/admin/Shared/AdminTabs';
 import { AdminPagination, AdminTable, AdminTableContainer, AdminToolbar } from '@/components/admin/Shared/AdminTable';
 import AdminSearch from '@/components/admin/Shared/AdminSearch';
-import AdminBadge from '@/components/admin/Shared/AdminBadge';
 import AdminButton from '@/components/admin/Shared/AdminButton';
-import AdminField, { AdminInput } from '@/components/admin/Shared/AdminField';
 import AdminSelect from '@/components/admin/Shared/AdminSelect';
 import AdminForbidden from '@/components/admin/Shared/AdminForbidden';
 import { AdminEmptyState, AdminErrorState, AdminSkeleton } from '@/components/admin/Shared/AdminStates';
-import { DEFAULT_REPORT_PRESET, REPORT_PRESETS, presetRange } from './shamsiReportRange';
+import ShamsiDatePicker from '@/components/ui/ShamsiDatePicker/ShamsiDatePicker';
+import { formatShamsiDate } from '@/lib/shamsiCalendar';
+import { DEFAULT_REPORT_PRESET, presetRange } from './shamsiReportRange';
 import styles from './SalesProfitReports.module.scss';
 
-const TEHRAN_TZ = 'Asia/Tehran';
 const DEFAULT_SCOPE_ID = 'TARHE_ELAHI';
 const PAGE_SIZE_OPTIONS = [
     { value: '20', label: '۲۰ ردیف' },
@@ -31,17 +30,19 @@ const PAGE_SIZE_OPTIONS = [
     { value: '100', label: '۱۰۰ ردیف' },
 ];
 
-const MISSING_COMPONENT_LABELS = {
-    SupplyCost: 'نبود قیمت خرید',
-    ReferenceRate: 'نبود نرخ نور',
-    GiftAllocation: 'نبود سهم هدیه',
-};
-
 const TABS = [
-    { id: 'summary', label: 'خلاصه', hint: 'جمع کل بازه و جمع هر کالا' },
-    { id: 'orders', label: 'سفارش‌ها', hint: 'سود هر سفارش، قبل از هزینه ارسال' },
-    { id: 'lines', label: 'ردیف کالا', hint: 'هر قلم خرید، نه جمع یک کالا' },
+    { id: 'summary', label: 'نمای کلی', hint: 'جمع کل بازه و جمع هر کالا' },
+    { id: 'orders', label: 'سود سفارش‌ها', hint: 'کوپن، هدیه و سود هر سفارش' },
+    { id: 'lines', label: 'جزئیات کالاها', hint: 'هر قلم خرید، با تخفیف خود کالا' },
 ];
+
+const MISSING_HINTS = {
+    SupplyCost: 'بهای خرید این قلم ثبت نشده است.',
+    ReferenceRate: 'نرخ نور این خرید ثبت نشده است.',
+    GiftAllocation: 'سهم هدیه این خرید ثبت نشده است.',
+    SalesIrr: 'معادل تومانی فروش، به‌خاطر نبود نرخ نور، حساب نشده است.',
+    Packaging: 'بسته‌بندی این سفارش ثبت نشده است.',
+};
 
 function formatFaNumber(value) {
     if (value === null || value === undefined || value === '') return null;
@@ -55,26 +56,16 @@ function formatFaNumber(value) {
     };
 }
 
-function formatShamsiDate(isoOrYmd, withTime = false) {
-    if (!isoOrYmd) return '—';
-    const d = /^\d{4}-\d{2}-\d{2}$/.test(isoOrYmd)
-        ? new Date(`${isoOrYmd}T12:00:00+03:30`)
-        : new Date(isoOrYmd);
-    if (Number.isNaN(d.getTime())) return '—';
-    const datePart = d.toLocaleDateString('fa-IR', {
-        timeZone: TEHRAN_TZ,
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-    });
-    if (!withTime) return datePart;
-    const timePart = d.toLocaleTimeString('fa-IR', {
-        timeZone: TEHRAN_TZ,
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-    });
-    return `${datePart} — ${timePart}`;
+function normalizeSearchText(value) {
+    if (!value) return '';
+    return String(value)
+        .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+        .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+        .replace(/ي/g, 'ی')
+        .replace(/ك/g, 'ک')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toLowerCase();
 }
 
 function localDateToUtcIso(ymd, endOfDay = false) {
@@ -89,9 +80,61 @@ function shortId(id) {
     return String(id).split(':').pop().slice(0, 8).toUpperCase();
 }
 
-function MoneyCell({ value, subValue, subUnit = 'ریال', highlightSign = false }) {
+function discountOrZero(value) {
+    return value === null || value === undefined || value === '' ? 0 : value;
+}
+
+function tomanFromIrr(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const num = Number(value);
+    return Number.isNaN(num) ? null : num / 10;
+}
+
+function missingHint(codes, fallback) {
+    const list = Array.isArray(codes) ? codes : [];
+    if (list.length === 0) return fallback || null;
+    return list.map((code) => MISSING_HINTS[code] || code).join(' ');
+}
+
+function MissingMark({ hint }) {
+    if (!hint) return null;
+    return (
+        <span className={styles.missingMark} title={hint}>
+            <AlertTriangle size={14} aria-label={hint} />
+        </span>
+    );
+}
+
+function asRates(value) {
+    if (Array.isArray(value)) return value;
+    if (value === null || value === undefined || value === '') return [];
+    return [value];
+}
+
+function RateCell({ rates }) {
+    const list = asRates(rates).filter((rate) => Number(rate) > 0);
+    if (list.length === 0) {
+        return (
+            <div className={styles.numCell}>
+                <span className={styles.numMuted}>
+                    —
+                    <MissingMark hint={MISSING_HINTS.ReferenceRate} />
+                </span>
+            </div>
+        );
+    }
+    const text = list.map((rate) => formatFaNumber(rate)?.text).filter(Boolean).join('، ');
+    return (
+        <div className={styles.rateCell} title="نرخ نور در زمان ثبت سفارش، به ریال برای هر نور">
+            <span className={styles.rateValue}>{text}</span>
+        </div>
+    );
+}
+
+function MoneyCell({ value, subValue, subUnit = 'تومان', highlightSign = false, missing }) {
     const formatted = formatFaNumber(value);
     const subFormatted = formatFaNumber(subValue);
+    const showSub = subValue !== undefined && formatted?.isPositive;
 
     return (
         <div className={styles.numCell}>
@@ -108,11 +151,15 @@ function MoneyCell({ value, subValue, subUnit = 'ریال', highlightSign = fals
                     {formatted.text}
                 </span>
             ) : (
-                <span className={styles.numMuted}>—</span>
+                <span className={styles.numMuted}>
+                    —
+                    <MissingMark hint={missing} />
+                </span>
             )}
-            {subValue !== undefined && (
+            {showSub && (
                 <span className={`${styles.numSub} ${subFormatted?.isNegative ? styles.numValueNegative : ''}`.trim()}>
                     {subFormatted ? `${subFormatted.text} ${subUnit}` : '—'}
+                    {!subFormatted && <MissingMark hint={missing} />}
                 </span>
             )}
         </div>
@@ -134,187 +181,216 @@ function shorten(text, max = 28) {
     return `${value.slice(0, max).trimEnd()}…`;
 }
 
-function shortToken(value, max = 12) {
-    if (!value) return '—';
-    const text = String(value);
-    if (text.length <= max) return text;
-    return `${text.slice(0, max)}…`;
-}
-
-function CompletenessBadges({
-    status,
-    missingComponents,
-    hasZeroShipping,
-    isAdminFreeOrder,
+function KpiCard({
+    label,
+    hint,
+    value,
+    unit = 'تومان',
+    subtitle,
+    emptyHint,
+    missing,
+    highlight = false,
 }) {
-    const missingList = Array.isArray(missingComponents) ? missingComponents : [];
-    const missingTooltip = missingList
-        .map((code) => MISSING_COMPONENT_LABELS[code] || code)
-        .join('، ');
+    const formatted = formatFaNumber(value);
+    const valueClass = [
+        styles.kpiCard__value,
+        !formatted ? styles.kpiCard__valueMuted : '',
+        formatted?.isNegative ? styles.kpiCard__valueNegative : '',
+        highlight && formatted?.isPositive ? styles.kpiCard__valuePositive : '',
+    ]
+        .filter(Boolean)
+        .join(' ');
 
     return (
-        <div className={styles.statusCell}>
-            {status === 'CalculatedBeforeLogistics' ? (
-                <span title="محاسبه‌شده؛ هزینه پستکس هنوز در سود نیست">
-                    <AdminBadge variant="success" label="کامل" />
+        <div className={`${styles.kpiCard} ${highlight ? styles['kpiCard--highlight'] : ''}`.trim()}>
+            <span className={styles.kpiCard__label} title={hint}>
+                {label}
+            </span>
+            <div className={styles.kpiCard__figure}>
+                <span className={valueClass} title={!formatted ? emptyHint : undefined}>
+                    {formatted ? formatted.text : '—'}
+                    {!formatted && <MissingMark hint={missing} />}
                 </span>
-            ) : status === 'Incomplete' ? (
-                <span title={missingTooltip || 'اطلاعات ناقص'}>
-                    <AdminBadge variant="warning" label="ناقص" />
-                </span>
-            ) : (
-                <span title={status || undefined}>
-                    <AdminBadge variant="default" label={shorten(status, 16)} />
-                </span>
-            )}
-
-            {hasZeroShipping === true && (
-                <span title="مبلغ ارسال ثبت‌شده روی سبد صفر است">
-                    <AdminBadge variant="default" label="ارسال صفر" />
-                </span>
-            )}
-
-            {isAdminFreeOrder === true && (
-                <span title="سفارش رایگان ثبت‌شده توسط ادمین">
-                    <AdminBadge variant="info" label="رایگان ادمین" />
-                </span>
+                {formatted && unit && <span className={styles.kpiCard__unit}>{unit}</span>}
+            </div>
+            {subtitle !== undefined && (
+                <span className={styles.kpiCard__sub}>{subtitle}</span>
             )}
         </div>
     );
 }
 
-function SummaryAmount({ value, emptyHint }) {
-    const formatted = formatFaNumber(value);
-    if (!formatted) {
-        return (
-            <span
-                className={`${styles.summaryCard__value} ${styles.summaryCard__valueMuted}`}
-                title={emptyHint}
-            >
-                —
-            </span>
-        );
-    }
-
-    return (
-        <span
-            className={`${styles.summaryCard__value} ${
-                formatted.isNegative ? styles.summaryCard__valueNegative : ''
-            }`.trim()}
-        >
-            {formatted.text}
-        </span>
-    );
-}
-
-function LogisticsFigure({ value }) {
-    const formatted = formatFaNumber(value);
-    if (!formatted) return <span className={styles.numMuted}>—</span>;
-    return (
-        <span className={formatted.isNegative ? styles.numValueNegative : undefined}>
-            {formatted.text} نور
-        </span>
-    );
-}
-
-const SUMMARY_CARDS = [
-    { key: 'orderCount', label: 'سفارش‌ها', hint: 'تعداد سفارش‌های فیزیکی این بازه' },
-    {
-        key: 'incompleteOrderCount',
-        label: 'ناقص',
-        hint: 'سفارش‌هایی که به‌خاطر نبود قیمت خرید، نرخ نور یا سهم هدیه در جمع مبلغ‌ها نیستند',
-    },
-    { key: 'netItemsSalesInNoor', label: 'فروش نور', hint: 'فروش خالص سفارش‌های کامل، به نور' },
-    { key: 'netItemsSalesInIrr', label: 'فروش ریال', hint: 'همان فروش سفارش‌های کامل، به ریال' },
-    { key: 'totalCogsInIrr', label: 'بهای خرید', hint: 'هزینه تأمین سفارش‌های کامل، به ریال' },
-    {
-        key: 'itemsProfitBeforeGiftInIrr',
-        label: 'سود کالا (قبل از هدیه)',
-        hint: 'جمع سود کالای سفارش‌های کامل، پیش از کسر هدیه و بدون هزینه ارسال',
-    },
-    {
-        key: 'contributionAfterGiftInIrr',
-        label: 'سود پس از هدیه',
-        hint: 'همان سفارش‌های کامل پس از کسر معادل ریالی هدیه؛ هنوز بدون هزینه ارسال',
-    },
-];
-
-function SummaryPanel({ data, headers }) {
+function SummaryPanel({ data, headers, searchText, onSelectProduct }) {
     const products = Array.isArray(data?.products) ? data.products : [];
-    const incomplete = typeof data?.incompleteOrderCount === 'number' ? data.incompleteOrderCount : 0;
-    const incompleteText = formatFaNumber(incomplete);
-    const emptyHint = incomplete > 0
-        ? 'سفارش کاملی در این بازه نیست؛ مبلغ ناقص صفر نشده است'
-        : 'در این بازه سفارشی برای جمع نیست';
+    const normalizedSearch = normalizeSearchText(searchText);
+    const filteredProducts = useMemo(() => {
+        if (!normalizedSearch) return products;
+        return products.filter((item) => {
+            const title = normalizeSearchText(item.productTitle);
+            const code = normalizeSearchText(item.externalProductId);
+            return title.includes(normalizedSearch) || code.includes(normalizedSearch);
+        });
+    }, [normalizedSearch, products]);
+    const orderCount = formatFaNumber(data?.orderCount);
+    const shippingNoor = formatFaNumber(data?.netShippingRevenueInNoor);
+    const packagingNoor = formatFaNumber(data?.packagingReceivedInNoor);
+    const itemDiscountNoor = formatFaNumber(data?.totalItemDiscountInNoor);
+    const excludedCount = typeof data?.incompleteOrderCount === 'number' ? data.incompleteOrderCount : 0;
+    const excludedCountText = formatFaNumber(excludedCount);
+    const excludedSales = formatFaNumber(data?.excludedOrdersNetSalesInNoor);
+    const unrecordedPackaging = typeof data?.packagingUnrecordedOrderCount === 'number'
+        ? data.packagingUnrecordedOrderCount
+        : 0;
+    const unrecordedText = formatFaNumber(unrecordedPackaging);
+    const hasCompleteOrder = Number(data?.completeOrderCount) > 0;
+    const gap = (value, hint) => (hasCompleteOrder && (value === null || value === undefined) ? hint : null);
+
+    const emptyHint = 'در این بازه سفارش کاملی برای جمع نیست';
 
     return (
         <div className={styles.summaryPanel}>
-            <div className={styles.summaryStrip}>
-                {SUMMARY_CARDS.map((card) => (
-                    <div className={styles.summaryCard} key={card.key}>
-                        <span className={styles.summaryCard__label} title={card.hint}>
-                            {card.label}
-                        </span>
-                        <SummaryAmount value={data?.[card.key]} emptyHint={emptyHint} />
-                    </div>
-                ))}
+            {excludedCount > 0 && (
+                <div className={`${styles.infoBanner} ${styles.warningBanner}`} role="status" aria-label="سفارش‌های خارج از جمع">
+                    <AlertTriangle size={14} className={styles.infoBanner__icon} aria-hidden="true" />
+                    <span>
+                        {excludedCountText ? excludedCountText.text : excludedCount} سفارش به‌خاطر نبود قیمت خرید، نرخ نور یا سهم هدیه در کارت‌های جمع نیست.
+                        {excludedSales ? ` فروش این سفارش‌ها ${excludedSales.text} نور است و در جدول کالا آمده است.` : ''}
+                    </span>
+                </div>
+            )}
+            <div className={styles.kpiGrid}>
+                <KpiCard
+                    label="فروش کل"
+                    hint="فروش خالص کالا پس از لغو، به نور. نور هدیه داخل این فروش است و در سود ناخالص جدا کم می‌شود."
+                    value={data?.netItemsSalesInNoor}
+                    unit="نور"
+                    emptyHint={emptyHint}
+                />
+                <KpiCard
+                    label="بهای خرید"
+                    hint="هزینه تأمین خالص، به تومان. قیمت خرید کالا به ریال ذخیره شده و اینجا بر ده تقسیم می‌شود."
+                    value={tomanFromIrr(data?.totalCogsInIrr)}
+                    emptyHint={emptyHint}
+                    missing={gap(data?.totalCogsInIrr, MISSING_HINTS.SupplyCost)}
+                />
+                <KpiCard
+                    label="تخفیف کوپن"
+                    hint="کوپن سطح سفارش، پس از لغو. از فروش دوباره کم نمی‌شود."
+                    value={data?.totalCouponDiscountInNoor}
+                    unit="نور"
+                    emptyHint={emptyHint}
+                    subtitle={
+                        data?.totalCouponDiscountInNoor != null && itemDiscountNoor
+                            ? `تخفیف کالا ${itemDiscountNoor.text} نور`
+                            : undefined
+                    }
+                />
+                <KpiCard
+                    label="نور هدیه"
+                    hint="نور هدیهٔ مصرف‌شده روی کالا. این مقدار از سود ناخالص کالا کم شده و درآمد حساب نمی‌شود."
+                    value={data?.netGiftConsumedInNoor}
+                    unit="نور"
+                    emptyHint={emptyHint}
+                    missing={gap(data?.netGiftConsumedInNoor, MISSING_HINTS.GiftAllocation)}
+                />
+                <KpiCard
+                    label="سود ناخالص کالا"
+                    hint="فروش نور عادی پس از کسر هدیه، منهای بهای خرید با نرخ همان سفارش. ارسال و بسته‌بندی داخل این عدد نیست."
+                    value={data?.itemsProfitInNoor}
+                    unit="نور"
+                    subtitle="بدون ارسال و بسته‌بندی"
+                    emptyHint={emptyHint}
+                    missing={gap(data?.itemsProfitInNoor, MISSING_HINTS.ReferenceRate)}
+                    highlight
+                />
             </div>
 
-            {incomplete > 0 && (
-                <p className={styles.incompleteNote}>
-                    مبلغ کارت‌ها فقط از سفارش‌های کامل است. {incompleteText?.text} سفارش ناقص در جمع نیامده.
-                </p>
-            )}
-
-            <p className={styles.logisticsNote}>
-                جمع ارسال و بسته‌بندی دریافتی (خارج از سود):
-                {' '}
-                ارسال <LogisticsFigure value={data?.netShippingRevenueInNoor} />
-                <span aria-hidden="true"> · </span>
-                بسته‌بندی <LogisticsFigure value={data?.packagingReceivedInNoor} />
-            </p>
+            <div className={styles.logisticsStack} role="status" aria-label="آمار تکمیلی بازه">
+                <div className={styles.logisticsRow}>
+                    <span>تعداد سفارش</span>
+                    <strong>{orderCount ? orderCount.text : '—'}</strong>
+                </div>
+                <div className={styles.logisticsRow}>
+                    <span>ارسال دریافتی از مشتری</span>
+                    <strong>{shippingNoor ? `${shippingNoor.text} نور` : '—'}</strong>
+                </div>
+                <div className={styles.logisticsRow}>
+                    <span>بسته‌بندی دریافتی از مشتری</span>
+                    <strong>{packagingNoor ? `${packagingNoor.text} نور` : '۰ نور'}</strong>
+                    <MissingMark
+                        hint={unrecordedPackaging > 0
+                            ? `بسته‌بندی ${unrecordedText?.text || unrecordedPackaging} سفارش ثبت نشده و در این جمع نیست.`
+                            : null}
+                    />
+                </div>
+            </div>
 
             {products.length === 0 ? (
                 <AdminEmptyState
                     title="کالایی در این بازه نیست"
                     description="با تغییر بازه می‌توانید جمع کالاها را ببینید."
                 />
+            ) : filteredProducts.length === 0 ? (
+                <AdminEmptyState
+                    title="کالایی با این نام یا شناسه یافت نشد"
+                    description="عبارت جستجو را تغییر دهید یا پاک کنید."
+                />
             ) : (
                 <div className={styles.tableWrap}>
                     <AdminTableContainer>
                         <AdminTable headers={headers}>
-                            {products.map((item) => {
-                                const incompleteLines = formatFaNumber(item.incompleteLineCount);
+                            {filteredProducts.map((item, index) => {
+                                const rowKey = item.externalProductId
+                                    ? `${item.externalProductId}-${index}`
+                                    : `product-${index}`;
+
                                 return (
-                                    <tr key={item.externalProductId}>
+                                    <tr
+                                        key={rowKey}
+                                        className={item.externalProductId ? styles.clickableRow : undefined}
+                                        onClick={() => item.externalProductId && onSelectProduct(item.externalProductId)}
+                                        title={item.externalProductId ? 'مشاهده ردیف‌های فروش این کالا' : undefined}
+                                    >
                                         <td>
                                             <div className={styles.primaryCell}>
                                                 <span className={styles.primaryTitle} title={item.productTitle || undefined}>
-                                                    {shorten(item.productTitle)}
+                                                    {shorten(item.productTitle, 36)}
                                                 </span>
-                                                <span className={styles.codePill} title={item.externalProductId || undefined}>
-                                                    {shortToken(item.externalProductId)}
+                                                <span
+                                                    className={styles.productCode}
+                                                    title={item.externalProductId || undefined}
+                                                >
+                                                    {item.externalProductId || '—'}
                                                 </span>
                                             </div>
                                         </td>
                                         <td>
-                                            <div className={styles.numCell}>
-                                                <MoneyCell value={item.netQuantity} />
-                                                {item.incompleteLineCount > 0 && (
-                                                    <span
-                                                        className={styles.incompleteHint}
-                                                        title="این ردیف‌ها بهای خرید یا نرخ نور ندارند و در سود کالا نیامده‌اند"
-                                                    >
-                                                        {incompleteLines?.text} ناقص
-                                                    </span>
-                                                )}
-                                            </div>
+                                            <RateCell rates={item.referenceRialPerNoorRates} />
                                         </td>
-                                        <td><MoneyCell value={item.netSalesInNoor} /></td>
-                                        <td><MoneyCell value={item.netSalesInIrr} /></td>
-                                        <td><MoneyCell value={item.cogsInIrr} /></td>
+                                        <td><MoneyCell value={item.netQuantity} /></td>
                                         <td>
-                                            <MoneyCell value={item.profitBeforeGiftInIrr} highlightSign />
+                                            <MoneyCell value={item.netSalesInNoor} />
+                                        </td>
+                                        <td>
+                                            <MoneyCell
+                                                value={tomanFromIrr(item.cogsInIrr)}
+                                                missing={item.cogsInIrr == null ? MISSING_HINTS.SupplyCost : null}
+                                            />
+                                        </td>
+                                        <td>
+                                            <MoneyCell
+                                                value={discountOrZero(item.netItemDiscountInNoor)}
+                                                subUnit="نور"
+                                            />
+                                        </td>
+                                        <td>
+                                            <MoneyCell
+                                                value={item.profitInNoor}
+                                                highlightSign
+                                                missing={item.profitInNoor == null
+                                                    ? 'قیمت خرید، نرخ نور یا سهم هدیه برای سود این کالا کامل نیست.'
+                                                    : null}
+                                            />
                                         </td>
                                     </tr>
                                 );
@@ -332,18 +408,22 @@ export default function SalesProfitReports() {
     const hasAccess = !isLoaded || hasPermission(ADMIN_PERMISSIONS.REPORTS_FINANCIAL_VIEW);
 
     const [activeTab, setActiveTab] = useState('summary');
-    const [preset, setPreset] = useState(DEFAULT_REPORT_PRESET);
     const [fromDate, setFromDate] = useState('');
     const [toDate, setToDate] = useState('');
-    const [productSearchInput, setProductSearchInput] = useState('');
-    const [externalProductId, setExternalProductId] = useState('');
+    const [summarySearch, setSummarySearch] = useState('');
+    const [linesSearchInput, setLinesSearchInput] = useState('');
+    const [linesFilter, setLinesFilter] = useState({ mode: 'none', value: '' });
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
-
+    const searchDebounceRef = useRef(null);
+    const [expandedLineIds, setExpandedLineIds] = useState({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [forbidden, setForbidden] = useState(false);
     const [reportData, setReportData] = useState(null);
+
+    const linesFilterMode = activeTab === 'lines' ? linesFilter.mode : 'none';
+    const linesFilterValue = activeTab === 'lines' ? linesFilter.value : '';
 
     const fetchReport = useCallback(async (signal) => {
         if (!hasAccess) return;
@@ -356,9 +436,15 @@ export default function SalesProfitReports() {
             setReportData(null);
             return;
         }
-        const fromUtcMs = Date.parse(localDateToUtcIso(fromDate, false));
-        const toUtcMs = Date.parse(localDateToUtcIso(toDate, true));
-        if (toUtcMs - fromUtcMs > 370 * 24 * 60 * 60 * 1000) {
+        const fromUtc = localDateToUtcIso(fromDate, false);
+        const toUtc = localDateToUtcIso(toDate, true);
+        if (!fromUtc || !toUtc) {
+            setLoading(false);
+            setError('بازه تاریخ واردشده معتبر نیست.');
+            setReportData(null);
+            return;
+        }
+        if (Date.parse(toUtc) - Date.parse(fromUtc) > 370 * 24 * 60 * 60 * 1000) {
             setLoading(false);
             setError('بازه حداکثر ۳۷۰ روز است. یک سال شمسی در همین حد جا می‌شود؛ دورهٔ بلندتر را بخش‌بخش ببینید.');
             setReportData(null);
@@ -375,13 +461,15 @@ export default function SalesProfitReports() {
             params.set('PageSize', String(pageSize));
         }
 
-        const fromUtc = localDateToUtcIso(fromDate, false);
-        const toUtc = localDateToUtcIso(toDate, true);
-        if (fromUtc) params.set('FromUtc', fromUtc);
-        if (toUtc) params.set('ToUtc', toUtc);
+        params.set('FromUtc', fromUtc);
+        params.set('ToUtc', toUtc);
 
-        if (activeTab === 'lines' && externalProductId.trim()) {
-            params.set('ExternalProductId', externalProductId.trim());
+        if (linesFilterValue) {
+            if (linesFilterMode === 'exact') {
+                params.set('ExternalProductId', linesFilterValue);
+            } else if (linesFilterMode === 'search') {
+                params.set('Search', linesFilterValue);
+            }
         }
 
         const endpoint =
@@ -418,11 +506,16 @@ export default function SalesProfitReports() {
         } finally {
             setLoading(false);
         }
-    }, [activeTab, externalProductId, fromDate, hasAccess, page, pageSize, toDate]);
+    }, [activeTab, fromDate, hasAccess, linesFilter.mode, linesFilter.value, page, pageSize, toDate]);
+
+    useEffect(() => () => {
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+        }
+    }, []);
 
     useEffect(() => {
         const range = presetRange(DEFAULT_REPORT_PRESET);
-        setPreset(DEFAULT_REPORT_PRESET);
         setFromDate(range.fromDate);
         setToDate(range.toDate);
     }, []);
@@ -435,33 +528,89 @@ export default function SalesProfitReports() {
 
     const handleTabChange = (nextTab) => {
         if (nextTab === activeTab) return;
+        setReportData(null);
+        setExpandedLineIds({});
+        setLoading(true);
+        setError('');
         setActiveTab(nextTab);
         setPage(1);
-    };
-
-    const applyPreset = (nextPreset) => {
-        const range = presetRange(nextPreset);
-        setPreset(nextPreset);
-        setFromDate(range.fromDate);
-        setToDate(range.toDate);
-        setPage(1);
+        if (nextTab === 'summary') {
+            setSummarySearch('');
+        }
     };
 
     const handleResetFilters = () => {
-        applyPreset(DEFAULT_REPORT_PRESET);
-        setProductSearchInput('');
-        setExternalProductId('');
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+        }
+        const range = presetRange(DEFAULT_REPORT_PRESET);
+        setFromDate(range.fromDate);
+        setToDate(range.toDate);
+        setSummarySearch('');
+        setLinesSearchInput('');
+        setLinesFilter({ mode: 'none', value: '' });
+        setPage(1);
+    };
+
+    const handleSearchInputChange = (e) => {
+        const nextValue = e.target.value;
+        if (activeTab === 'summary') {
+            setSummarySearch(nextValue);
+            return;
+        }
+        setLinesSearchInput(nextValue);
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+        }
+        searchDebounceRef.current = setTimeout(() => {
+            const trimmed = nextValue.trim();
+            setLinesFilter(trimmed ? { mode: 'search', value: trimmed } : { mode: 'none', value: '' });
+            setPage(1);
+        }, 350);
     };
 
     const handleSearchSubmit = () => {
-        setExternalProductId(productSearchInput.trim());
+        if (activeTab === 'summary') return;
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+        }
+        const trimmed = linesSearchInput.trim();
+        setLinesFilter(trimmed ? { mode: 'search', value: trimmed } : { mode: 'none', value: '' });
         setPage(1);
     };
 
     const handleSearchClear = () => {
-        setProductSearchInput('');
-        setExternalProductId('');
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+        }
+        if (activeTab === 'summary') {
+            setSummarySearch('');
+            return;
+        }
+        setLinesSearchInput('');
+        setLinesFilter({ mode: 'none', value: '' });
         setPage(1);
+    };
+
+    const handleSelectProduct = (productId) => {
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+        }
+        setReportData(null);
+        setExpandedLineIds({});
+        setLoading(true);
+        setError('');
+        setActiveTab('lines');
+        setLinesSearchInput(productId);
+        setLinesFilter({ mode: 'exact', value: productId });
+        setPage(1);
+    };
+
+    const toggleLineExpand = (rowKey) => {
+        setExpandedLineIds((prev) => ({
+            ...prev,
+            [rowKey]: !prev[rowKey],
+        }));
     };
 
     const items = useMemo(() => (Array.isArray(reportData?.items) ? reportData.items : []), [reportData]);
@@ -472,43 +621,45 @@ export default function SalesProfitReports() {
             : null;
     const totalPages = totalCount !== null ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1;
 
-    const detailHeaders = useMemo(
+    const orderHeaders = useMemo(
         () => [
-            TipHeader({ title: 'فروش نور', hint: 'فروش خالص کالا به نور، پس از تخفیف' }),
-            TipHeader({ title: 'فروش ریال', hint: 'همان فروش به ریال با نرخ مرجع' }),
-            TipHeader({ title: 'تخفیف', hint: 'جمع تخفیف قلم و کوپن، به نور' }),
-            TipHeader({ title: 'بهای خرید', hint: 'هزینه تأمین کالا به ریال' }),
-            TipHeader({ title: 'سود کالا', hint: 'سود کالا پیش از کسر هدیه و هزینه ارسال' }),
-            TipHeader({ title: 'هدیه', hint: 'نور هدیه مصرف‌شده؛ معادل ریال زیر عدد است' }),
-            TipHeader({ title: 'پس از هدیه', hint: 'سود کالا پس از کسر هدیه؛ هنوز بدون هزینه ارسال' }),
-            TipHeader({ title: 'ارسال', hint: 'مبلغ ارسال دریافتی از مشتری؛ داخل سود نیست' }),
-            TipHeader({ title: 'بسته‌بندی', hint: 'مبلغ بسته‌بندی دریافتی؛ داخل سود نیست' }),
-            'وضعیت',
+            'سفارش',
+            <TipHeader key="rate" title="نرخ نور (ریال)" hint="نرخ نور در زمان ثبت سفارش، به ریال برای هر نور" />,
+            <TipHeader key="sales" title="جمع فروش (نور)" hint="فروش خالص کالا پس از لغو. نور هدیه داخل فروش است و فقط از سود کم می‌شود" />,
+            <TipHeader key="cogs" title="بهای خرید (تومان)" hint="هزینه تأمین، ریال ذخیره‌شده تقسیم بر ده" />,
+            <TipHeader key="item-discount" title="تخفیف کالا (نور)" hint="تخفیف مستقیم خود کالا، پس از لغو" />,
+            <TipHeader key="coupon" title="کوپن (نور)" hint="کوپن سطح سفارش، پس از لغو. از فروش دوباره کم نمی‌شود" />,
+            <TipHeader key="gift" title="هدیه (نور)" hint="نور هدیهٔ مصرف‌شده. از سود ناخالص کالا کم شده و درآمد حساب نمی‌شود" />,
+            <TipHeader key="shipping" title="ارسال (نور)" hint="ارسال خالص دریافتی از مشتری، پس از برگشت. داخل سود کالا نیست" />,
+            <TipHeader key="packaging" title="بسته‌بندی (نور)" hint="مبلغ بسته‌بندی دریافتی از مشتری. داخل سود کالا نیست" />,
+            <TipHeader key="gross" title="سود ناخالص کالا (نور)" hint="فروش نور عادی پس از کسر هدیه، منهای بهای خرید با نرخ همین سفارش. ارسال و بسته‌بندی داخل آن نیست" />,
         ],
         [],
     );
 
-    const orderHeaders = useMemo(
-        () => ['سفارش', ...detailHeaders],
-        [detailHeaders],
-    );
-
     const lineHeaders = useMemo(
-        () => ['کالا', ...detailHeaders],
-        [detailHeaders],
+        () => [
+            '#',
+            'کالا / سفارش',
+            <TipHeader key="rate" title="نرخ نور (ریال)" hint="نرخ نور در زمان ثبت سفارش، به ریال برای هر نور" />,
+            <TipHeader key="qty" title="تعداد" hint="تعداد خالص پس از لغو" />,
+            <TipHeader key="sales" title="جمع فروش (نور)" hint="فروش خالص این قلم. نور هدیه داخل فروش است و فقط از سود کم می‌شود" />,
+            <TipHeader key="cogs" title="بهای خرید (تومان)" hint="هزینه تأمین همین قلم" />,
+            <TipHeader key="item-discount" title="تخفیف کالا (نور)" hint="تخفیف کاتالوگ خود این کالا، نه کوپن" />,
+            <TipHeader key="gross" title="سود ناخالص کالا (نور)" hint="فروش نور عادی پس از کسر هدیه، منهای بهای خرید با نرخ همین سفارش. ارسال و بسته‌بندی داخل آن نیست" />,
+        ],
+        [],
     );
 
     const productHeaders = useMemo(
         () => [
-            TipHeader({ title: 'کالا', hint: 'نام کامل و شناسه در راهنمای هر ردیف' }),
-            TipHeader({ title: 'تعداد', hint: 'تعداد خالص فروش در این بازه' }),
-            TipHeader({ title: 'فروش نور', hint: 'فروش خالص همه ردیف‌های این کالا، به نور' }),
-            TipHeader({ title: 'فروش ریال', hint: 'فقط ردیف‌هایی که نرخ نور و بهای خرید دارند' }),
-            TipHeader({ title: 'بهای خرید', hint: 'هزینه تأمین همان ردیف‌های قابل محاسبه، به ریال' }),
-            TipHeader({
-                title: 'سود کالا (قبل از هدیه)',
-                hint: 'فروش ریالی منهای بهای خرید. هدیه و هزینه ارسال در این ستون نیست و با کارت «سود پس از هدیه» یکی نیست.',
-            }),
+            <TipHeader key="product" title="کالا" hint="نام و شناسه کالا" />,
+            <TipHeader key="rate" title="نرخ سفارش (ریال)" hint="نرخ نور در زمان ثبت سفارش، به ریال برای هر نور" />,
+            <TipHeader key="qty" title="تعداد" hint="تعداد خالص فروش در این بازه" />,
+            <TipHeader key="sales" title="جمع فروش (نور)" hint="فروش خالص این کالا. نور هدیه داخل فروش است و فقط از سود کم می‌شود" />,
+            <TipHeader key="cogs" title="بهای خرید (تومان)" hint="هزینه تأمین ردیف‌های قابل محاسبه" />,
+            <TipHeader key="item-discount" title="تخفیف کالا (نور)" hint="تخفیف مستقیم خود کالا. کوپن و هدیه اینجا نیستند" />,
+            <TipHeader key="gross" title="سود ناخالص کالا (نور)" hint="جمع سود قلم‌هایی که قیمت خرید، نرخ و سهم هدیه دارند. هدیه کم شده و ارسال و بسته‌بندی داخل آن نیست" />,
         ],
         [],
     );
@@ -524,13 +675,14 @@ export default function SalesProfitReports() {
 
     const totalCountFormatted = formatFaNumber(totalCount);
     const zeroShippingFormatted = formatFaNumber(zeroShippingCount);
+    const searchValue = activeTab === 'summary' ? summarySearch : linesSearchInput;
 
     return (
         <div className={styles.root}>
             <div className={styles.infoBanner} role="note">
-                <Info size={18} className={styles.infoBanner__icon} aria-hidden="true" />
+                <Info size={14} className={styles.infoBanner__icon} aria-hidden="true" />
                 <span>
-                    هزینه واقعی ارسال پستکس هنوز ثبت نشده است؛ بنابراین سود نمایش‌داده‌شده قبل از کسر هزینه ارسال و بسته‌بندی است.
+                    سود نمایش‌داده‌شده سود ناخالص کالاست: فروش نور عادی پس از کسر هدیه، منهای بهای خرید. هزینه ارسال و بسته‌بندی، از جمله هزینه واقعی پستکس، در این عدد نیست.
                 </span>
             </div>
 
@@ -541,277 +693,63 @@ export default function SalesProfitReports() {
                     onChange={handleTabChange}
                     ariaLabel="بخش‌های گزارش سود فروش"
                 />
+
             </AdminToolbar>
 
-            {activeTab !== 'summary' && (
-                <div className={styles.summaryStrip}>
-                    <div className={styles.summaryCard}>
-                        <span className={styles.summaryCard__label}>
-                            {activeTab === 'orders' ? 'تعداد سفارش‌ها' : 'تعداد ردیف‌های فروش'}
-                        </span>
-                        <span
-                            className={`${styles.summaryCard__value} ${
-                                !totalCountFormatted ? styles.summaryCard__valueMuted : ''
-                            }`.trim()}
-                        >
-                            {totalCountFormatted ? totalCountFormatted.text : '—'}
-                        </span>
-                    </div>
-
-                    {activeTab === 'orders' && (
-                        <div className={styles.summaryCard}>
-                            <span className={styles.summaryCard__label} title="سبدهایی که مبلغ ارسال ثبت‌شده‌شان صفر است">
-                                ارسال صفر
-                            </span>
-                            <span
-                                className={`${styles.summaryCard__value} ${
-                                    !zeroShippingFormatted ? styles.summaryCard__valueMuted : ''
-                                }`.trim()}
-                            >
-                                {zeroShippingFormatted ? zeroShippingFormatted.text : '—'}
-                            </span>
-                        </div>
-                    )}
-                </div>
-            )}
-
             <div className={styles.filtersBar}>
-                <AdminFilterChips
-                    chips={REPORT_PRESETS.map((item) => ({
-                        id: item.id,
-                        label: item.label,
-                        active: preset === item.id,
-                        onClick: () => applyPreset(item.id),
-                    }))}
-                />
                 <div className={styles.dateFilters}>
                     <div className={styles.dateField}>
-                        <AdminField label="از تاریخ" htmlFor="sales-profit-from-date">
-                            <AdminInput
-                                id="sales-profit-from-date"
-                                type="date"
-                                value={fromDate}
-                                onChange={(e) => {
-                                    setFromDate(e.target.value);
-                                    setPreset(null);
-                                    setPage(1);
-                                }}
-                            />
-                        </AdminField>
-                        {fromDate && (
-                            <span className={styles.shamsiHint}>
-                                <Calendar size={12} aria-hidden="true" />
-                                {formatShamsiDate(fromDate)}
-                            </span>
-                        )}
-                    </div>
-
-                    <div className={styles.dateField}>
-                        <AdminField label="تا تاریخ" htmlFor="sales-profit-to-date">
-                            <AdminInput
-                                id="sales-profit-to-date"
-                                type="date"
-                                value={toDate}
-                                onChange={(e) => {
-                                    setToDate(e.target.value);
-                                    setPreset(null);
-                                    setPage(1);
-                                }}
-                            />
-                        </AdminField>
-                        {toDate && (
-                            <span className={styles.shamsiHint}>
-                                <Calendar size={12} aria-hidden="true" />
-                                {formatShamsiDate(toDate)}
-                            </span>
-                        )}
-                    </div>
-                </div>
-
-                <div className={styles.searchGroup}>
-                    {activeTab === 'lines' && (
-                        <AdminSearch
-                            value={productSearchInput}
-                            onChange={setProductSearchInput}
-                            onSubmit={handleSearchSubmit}
-                            onClear={handleSearchClear}
-                            placeholder="شناسه کالا (ExternalProductId)..."
-                            ariaLabel="جستجوی شناسه کالا"
+                        <label htmlFor="sales-profit-from-date" className={styles.dateLabel}>از:</label>
+                        <ShamsiDatePicker
+                            id="sales-profit-from-date"
+                            ariaLabel="از تاریخ"
+                            value={fromDate}
+                            align="start"
+                            maxDate={toDate || undefined}
+                            onChange={(nextDate) => {
+                                setFromDate(nextDate);
+                                setPage(1);
+                            }}
                         />
-                    )}
-
-                    {activeTab !== 'summary' && (
-                        <div className={styles.pageSizeField}>
-                            <AdminField label="تعداد در صفحه" htmlFor="sales-profit-page-size">
-                                <AdminSelect
-                                    id="sales-profit-page-size"
-                                    value={String(pageSize)}
-                                    options={PAGE_SIZE_OPTIONS}
-                                    onChange={(e) => {
-                                        setPageSize(Number(e.target.value) || 20);
-                                        setPage(1);
-                                    }}
-                                />
-                            </AdminField>
-                        </div>
-                    )}
-
-                    {(preset !== DEFAULT_REPORT_PRESET || externalProductId) && (
-                        <AdminButton
-                            variant="secondary"
-                            size="sm"
-                            icon={RotateCcw}
-                            onClick={handleResetFilters}
-                        >
-                            پاک کردن فیلترها
-                        </AdminButton>
-                    )}
+                    </div>
+                    <div className={styles.dateField}>
+                        <label htmlFor="sales-profit-to-date" className={styles.dateLabel}>تا:</label>
+                        <ShamsiDatePicker
+                            id="sales-profit-to-date"
+                            ariaLabel="تا تاریخ"
+                            value={toDate}
+                            align="end"
+                            minDate={fromDate || undefined}
+                            onChange={(nextDate) => {
+                                setToDate(nextDate);
+                                setPage(1);
+                            }}
+                        />
+                    </div>
                 </div>
-            </div>
-
-            {loading ? (
-                <AdminSkeleton variant="rows" count={6} />
-            ) : error ? (
-                <AdminErrorState message={error} onRetry={() => fetchReport()} />
-            ) : activeTab === 'summary' ? (
-                <SummaryPanel data={reportData} headers={productHeaders} />
-            ) : items.length === 0 ? (
-                <AdminEmptyState
-                    title="گزارشی یافت نشد"
-                    description="با فیلترهای انتخاب‌شده موردی برای نمایش وجود ندارد."
-                />
-            ) : (
-                <div className={styles.tableWrap}>
-                    <AdminTableContainer>
-                        {activeTab === 'orders' ? (
-                            <AdminTable headers={orderHeaders}>
-                                {items.map((item) => {
-                                    const itemCountFa = formatFaNumber(item.itemCount);
-                                    const netQtyFa = formatFaNumber(item.totalNetQuantity);
-                                    return (
-                                        <tr key={item.cartId}>
-                                            <td>
-                                                <div className={styles.primaryCell}>
-                                                    <div className={styles.metaRow}>
-                                                        <span className={styles.codePill} title={item.cartId}>
-                                                            {shortId(item.cartId)}
-                                                        </span>
-                                                        <span>{formatShamsiDate(item.purchasedAtUtc, true)}</span>
-                                                    </div>
-                                                    <div className={styles.metaRow}>
-                                                        <span>
-                                                            {itemCountFa ? `${itemCountFa.text} قلم` : '—'}
-                                                        </span>
-                                                        <span>
-                                                            {netQtyFa ? `${netQtyFa.text} عدد` : '—'}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td><MoneyCell value={item.netItemsSalesInNoor} /></td>
-                                            <td><MoneyCell value={item.netItemsSalesInIrr} /></td>
-                                            <td><MoneyCell value={item.totalDiscountInNoor} /></td>
-                                            <td><MoneyCell value={item.totalCogsInIrr} /></td>
-                                            <td>
-                                                <MoneyCell
-                                                    value={item.itemsProfitBeforeIncentivesInIrr}
-                                                    highlightSign
-                                                />
-                                            </td>
-                                            <td>
-                                                <MoneyCell
-                                                    value={item.netGiftConsumedInNoor}
-                                                    subValue={item.netGiftConsumedInIrr}
-                                                    subUnit="ریال"
-                                                />
-                                            </td>
-                                            <td>
-                                                <MoneyCell
-                                                    value={item.orderContributionAfterGiftInIrr}
-                                                    highlightSign
-                                                />
-                                            </td>
-                                            <td><MoneyCell value={item.netShippingRevenueInNoor} /></td>
-                                            <td><MoneyCell value={item.packagingAmountInNoor} /></td>
-                                            <td>
-                                                <CompletenessBadges
-                                                    status={item.profitCompletenessStatus}
-                                                    missingComponents={item.missingComponents}
-                                                    hasZeroShipping={item.hasPhysicalShipmentWithZeroShippingRevenue}
-                                                    isAdminFreeOrder={item.isAdminFreeOrder}
-                                                />
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </AdminTable>
-                        ) : (
-                            <AdminTable headers={lineHeaders}>
-                                {items.map((item) => {
-                                    const netQtyFa = formatFaNumber(item.netQuantity);
-                                    const qtyFa = formatFaNumber(item.quantity);
-                                    return (
-                                        <tr key={item.purchaseId}>
-                                            <td>
-                                                <div className={styles.primaryCell}>
-                                                    <span className={styles.primaryTitle} title={item.productTitle || undefined}>
-                                                        {shorten(item.productTitle)}
-                                                    </span>
-                                                    <div className={styles.metaRow}>
-                                                        <span className={styles.codePill} title={item.externalProductId || undefined}>
-                                                            {shortToken(item.externalProductId)}
-                                                        </span>
-                                                        <span className={styles.codePill} title={item.cartId}>
-                                                            {shortId(item.cartId)}
-                                                        </span>
-                                                    </div>
-                                                    <div className={styles.metaRow}>
-                                                        <span>{formatShamsiDate(item.purchasedAtUtc, true)}</span>
-                                                        <span>
-                                                            تعداد خالص: {netQtyFa ? netQtyFa.text : '—'}
-                                                            {qtyFa ? ` از ${qtyFa.text}` : ''}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td><MoneyCell value={item.netSalesInNoor} /></td>
-                                            <td><MoneyCell value={item.netSalesInIrr} /></td>
-                                            <td><MoneyCell value={item.totalDiscountInNoor} /></td>
-                                            <td><MoneyCell value={item.cogsInIrr} /></td>
-                                            <td>
-                                                <MoneyCell
-                                                    value={item.productProfitInIrr}
-                                                    highlightSign
-                                                />
-                                            </td>
-                                            <td>
-                                                <MoneyCell
-                                                    value={item.netGiftConsumedInNoor}
-                                                    subValue={item.netGiftConsumedInIrr}
-                                                    subUnit="ریال"
-                                                />
-                                            </td>
-                                            <td>
-                                                <MoneyCell
-                                                    value={item.itemContributionAfterGiftInIrr}
-                                                    highlightSign
-                                                />
-                                            </td>
-                                            <td><MoneyCell value={item.cartNetShippingRevenueInNoor} /></td>
-                                            <td><MoneyCell value={item.cartPackagingAmountInNoor} /></td>
-                                            <td>
-                                                <CompletenessBadges
-                                                    status={item.profitCompletenessStatus}
-                                                    missingComponents={item.missingComponents}
-                                                />
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </AdminTable>
-                        )}
-                    </AdminTableContainer>
-
+                {(activeTab === 'lines' || activeTab === 'summary') && (
+                    <AdminSearch
+                        className={styles.toolbarSearch}
+                        value={searchValue}
+                        onChange={handleSearchInputChange}
+                        onSubmit={handleSearchSubmit}
+                        onClear={handleSearchClear}
+                        placeholder="جستجو بر اساس شناسه یا نام کالا..."
+                    />
+                )}
+                {activeTab !== 'summary' && (
+                    <AdminSelect
+                        className={styles.toolbarPageSize}
+                        value={String(pageSize)}
+                        options={PAGE_SIZE_OPTIONS}
+                        ariaLabel="تعداد در صفحه"
+                        onChange={(nextValue) => {
+                            setPageSize(Number(nextValue) || 20);
+                            setPage(1);
+                        }}
+                    />
+                )}
+                {activeTab !== 'summary' && (
                     <div className={styles.paginationBar}>
                         <span className={styles.paginationInfo}>
                             صفحه {formatFaNumber(page)?.text || '۱'} از {formatFaNumber(totalPages)?.text || '۱'}
@@ -822,6 +760,288 @@ export default function SalesProfitReports() {
                             onPageChange={setPage}
                         />
                     </div>
+                )}
+                <AdminButton
+                    variant="secondary"
+                    size="sm"
+                    icon={RotateCcw}
+                    className={styles.resetFilterBtn}
+                    onClick={handleResetFilters}
+                >
+                    بازنشانی
+                </AdminButton>
+            </div>
+
+            {activeTab !== 'summary' && (
+                <div className={styles.inlineStatsBar}>
+                    <span className={styles.inlineStatChip}>
+                        <span>{activeTab === 'orders' ? 'تعداد سفارش‌ها:' : 'تعداد ردیف‌های فروش:'}</span>
+                        <strong>{totalCountFormatted ? totalCountFormatted.text : '—'}</strong>
+                    </span>
+
+                    {activeTab === 'orders' && (
+                        <span
+                            className={styles.inlineStatChip}
+                            title="هزینه ارسال دریافتی از مشتری صفر بوده است"
+                        >
+                            <span>ارسال رایگان:</span>
+                            <strong>{zeroShippingFormatted ? zeroShippingFormatted.text : '—'}</strong>
+                        </span>
+                    )}
+                </div>
+            )}
+
+            {loading ? (
+                <AdminSkeleton variant="rows" count={6} />
+            ) : error ? (
+                <AdminErrorState message={error} onRetry={() => fetchReport()} />
+            ) : activeTab === 'summary' ? (
+                <SummaryPanel
+                    data={reportData}
+                    headers={productHeaders}
+                    searchText={summarySearch}
+                    onSelectProduct={handleSelectProduct}
+                />
+            ) : items.length === 0 ? (
+                <AdminEmptyState
+                    title="گزارشی یافت نشد"
+                    description="با فیلترهای انتخاب‌شده موردی برای نمایش وجود ندارد."
+                />
+            ) : (
+                <div className={styles.tableWrap}>
+                    <AdminTableContainer>
+                        {activeTab === 'orders' ? (
+                            <AdminTable headers={orderHeaders}>
+                                {items.map((item, index) => {
+                                    const itemCountFa = formatFaNumber(item.itemCount);
+                                    const netQtyFa = formatFaNumber(item.totalNetQuantity);
+                                    const rowKey = item.cartId || `order-${index}`;
+                                    const hasZeroShipping = item.hasPhysicalShipmentWithZeroShippingRevenue === true;
+
+                                    return (
+                                        <tr key={rowKey}>
+                                            <td>
+                                                <div className={styles.orderCell}>
+                                                    <div className={styles.orderHeader}>
+                                                        <span className={styles.orderCode} title={item.cartId}>
+                                                            {shortId(item.cartId)}
+                                                        </span>
+                                                        {item.isAdminFreeOrder === true && (
+                                                            <span
+                                                                className={styles.adminFreeBadge}
+                                                                title="سفارش رایگان ثبت‌شده توسط ادمین"
+                                                            >
+                                                                رایگان ادمین
+                                                            </span>
+                                                        )}
+                                                        {item.couponCode && (
+                                                            <span
+                                                                className={styles.couponBadge}
+                                                                title={`کد تخفیف سفارش: ${item.couponCode}`}
+                                                            >
+                                                                <Ticket size={11} aria-hidden="true" />
+                                                                <span>{item.couponCode}</span>
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className={styles.orderDate}>
+                                                        {formatShamsiDate(item.purchasedAtUtc, true)}
+                                                    </div>
+                                                    <div
+                                                        className={styles.orderSummaryMeta}
+                                                        title="تعداد ردیف‌های کالا در سفارش و مجموع تعداد خالص پس از لغو"
+                                                    >
+                                                        <span>
+                                                            {itemCountFa ? `${itemCountFa.text} قلم کالا` : '—'}
+                                                        </span>
+                                                        <span className={styles.orderMetaDot} aria-hidden="true">·</span>
+                                                        <span>
+                                                            {netQtyFa ? `جمع ${netQtyFa.text} عدد` : '—'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <RateCell rates={item.referenceRialPerNoorRates} />
+                                            </td>
+                                            <td>
+                                                <MoneyCell value={item.netItemsSalesInNoor} />
+                                            </td>
+                                            <td>
+                                                <MoneyCell
+                                                    value={tomanFromIrr(item.totalCogsInIrr)}
+                                                    missing={missingHint(item.missingComponents, item.totalCogsInIrr == null ? MISSING_HINTS.SupplyCost : null)}
+                                                />
+                                            </td>
+                                            <td>
+                                                <MoneyCell
+                                                    value={discountOrZero(item.netItemDiscountInNoor)}
+                                                />
+                                            </td>
+                                            <td>
+                                                <MoneyCell
+                                                    value={discountOrZero(item.netCouponDiscountInNoor)}
+                                                />
+                                            </td>
+                                            <td>
+                                                <MoneyCell
+                                                    value={item.netGiftConsumedInNoor}
+                                                    missing={missingHint(item.missingComponents, item.netGiftConsumedInNoor == null ? MISSING_HINTS.GiftAllocation : null)}
+                                                />
+                                            </td>
+                                            <td>
+                                                <div className={styles.shippingCell}>
+                                                    <MoneyCell value={item.netShippingRevenueInNoor} />
+                                                    {hasZeroShipping && (
+                                                        <span className={styles.freeShippingBadge} title="هزینه ارسال دریافتی از مشتری صفر بوده است">
+                                                            ارسال رایگان
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <MoneyCell
+                                                    value={item.packagingAmountInNoor}
+                                                    missing={item.packagingAmountInNoor == null ? MISSING_HINTS.Packaging : null}
+                                                />
+                                            </td>
+                                            <td>
+                                                <MoneyCell
+                                                    value={item.itemsProfitInNoor}
+                                                    highlightSign
+                                                    missing={item.itemsProfitInNoor == null
+                                                        ? missingHint(item.missingComponents, 'سود این سفارش با داده‌های فعلی حساب نشده است.')
+                                                        : null}
+                                                />
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </AdminTable>
+                        ) : (
+                            <AdminTable headers={lineHeaders}>
+                                {items.map((item, index) => {
+                                    const rowNumber = formatFaNumber((page - 1) * pageSize + index + 1);
+                                    const netQtyFa = formatFaNumber(item.netQuantity);
+                                    const cancelledFa = formatFaNumber(item.cancelledQuantity);
+                                    const rowKey = item.purchaseId || `line-${index}`;
+                                    const isExpanded = Boolean(expandedLineIds[rowKey]);
+
+                                    return (
+                                        <Fragment key={rowKey}>
+                                            <tr>
+                                                <td className={styles.rowIndexCell}>
+                                                    {rowNumber ? rowNumber.text : '—'}
+                                                </td>
+                                                <td>
+                                                    <div className={styles.linePrimaryCell}>
+                                                        <div className={styles.primaryCell}>
+                                                            <span className={styles.primaryTitle} title={item.productTitle || undefined}>
+                                                                {shorten(item.productTitle, 38)}
+                                                            </span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            className={styles.expandBtn}
+                                                            onClick={() => toggleLineExpand(rowKey)}
+                                                            aria-expanded={isExpanded}
+                                                            aria-label={isExpanded ? 'بستن جزئیات ردیف' : 'نمایش جزئیات ردیف'}
+                                                            title={isExpanded ? 'بستن جزئیات' : 'مشاهده جزئیات کالا و سفارش'}
+                                                        >
+                                                            {isExpanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <RateCell rates={item.referenceRialPerNoor} />
+                                                </td>
+                                                <td>
+                                                    <div className={styles.numCell}>
+                                                        <span className={styles.numValue}>
+                                                            {netQtyFa ? netQtyFa.text : '—'}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <MoneyCell value={item.netSalesInNoor} />
+                                                </td>
+                                                <td>
+                                                    <MoneyCell
+                                                        value={tomanFromIrr(item.cogsInIrr)}
+                                                        missing={item.cogsInIrr == null ? MISSING_HINTS.SupplyCost : null}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <MoneyCell
+                                                        value={discountOrZero(item.netItemDiscountInNoor)}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <MoneyCell
+                                                        value={item.productProfitInNoor}
+                                                        highlightSign
+                                                        missing={item.productProfitInNoor == null
+                                                            ? missingHint(item.missingComponents, 'قیمت خرید، نرخ نور یا سهم هدیه این قلم کامل نیست.')
+                                                            : null}
+                                                    />
+                                                </td>
+                                            </tr>
+                                            {isExpanded && (
+                                                <tr className={styles.expandedRow}>
+                                                    <td colSpan={lineHeaders.length}>
+                                                        <div className={styles.expandedGrid}>
+                                                            <div className={styles.expandedField}>
+                                                                <span className={styles.expandedField__label}>شناسه کالا</span>
+                                                                <strong className={styles.expandedField__mono} title={item.externalProductId || undefined}>
+                                                                    {item.externalProductId || '—'}
+                                                                </strong>
+                                                            </div>
+                                                            <div className={styles.expandedField}>
+                                                                <span className={styles.expandedField__label}>کد سفارش</span>
+                                                                <strong className={styles.expandedField__mono} title={item.cartId || undefined}>
+                                                                    {shortId(item.cartId)}
+                                                                </strong>
+                                                            </div>
+                                                            <div className={styles.expandedField}>
+                                                                <span className={styles.expandedField__label}>تاریخ و زمان</span>
+                                                                <strong className={styles.expandedField__value}>
+                                                                    {formatShamsiDate(item.purchasedAtUtc, true)}
+                                                                </strong>
+                                                            </div>
+                                                            {item.cancelledQuantity > 0 && (
+                                                                <div className={styles.expandedField}>
+                                                                    <span className={styles.expandedField__label}>لغوشده</span>
+                                                                    <strong className={styles.expandedField__value}>
+                                                                        {cancelledFa ? `${cancelledFa.text} عدد` : '—'}
+                                                                    </strong>
+                                                                </div>
+                                                            )}
+                                                            <div className={styles.expandedField}>
+                                                                <span className={styles.expandedField__label}>هزینه ارسال</span>
+                                                                <strong className={styles.expandedField__value}>
+                                                                    {formatFaNumber(item.cartNetShippingRevenueInNoor)?.text || '۰'} نور
+                                                                </strong>
+                                                            </div>
+                                                            <div className={styles.expandedField}>
+                                                                <span className={styles.expandedField__label}>هزینه بسته بندی</span>
+                                                                <strong className={styles.expandedField__value}>
+                                                                    {item.cartPackagingAmountInNoor == null
+                                                                        ? 'ثبت نشده'
+                                                                        : `${formatFaNumber(item.cartPackagingAmountInNoor)?.text || '۰'} نور`}
+                                                                    <MissingMark hint={item.cartPackagingAmountInNoor == null ? MISSING_HINTS.Packaging : null} />
+                                                                </strong>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </Fragment>
+                                    );
+                                })}
+                            </AdminTable>
+                        )}
+                    </AdminTableContainer>
+
                 </div>
             )}
         </div>

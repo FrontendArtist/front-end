@@ -80,8 +80,16 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
             if (!cancelled && res.success && Number(res.rialPerNoor) > 0) setRate(Number(res.rialPerNoor));
         });
         getAdminBatchBalances({ userIds: [user.documentId] }).then((res) => {
-            const value = res.balances?.[user.documentId];
-            if (!cancelled && res.success && value !== undefined) setBalance(Number(value));
+            const totalValue = res.balances?.[user.documentId];
+            if (cancelled || !res.success || totalValue === undefined || totalValue === null || Number.isNaN(Number(totalValue))) {
+                return;
+            }
+            const rawGift = res.giftBalances?.[user.documentId];
+            const giftValue = rawGift !== undefined && rawGift !== null && !Number.isNaN(Number(rawGift))
+                ? Number(rawGift)
+                : 0;
+            // batch-balances موجودی کل (عادی + هدیه) را در balances برمی‌گرداند؛ سهم قابل خروج فقط نور عادی است.
+            setBalance(Math.max(Math.round((Number(totalValue) - giftValue) * 1e4) / 1e4, 0));
         });
         return () => { cancelled = true; };
     }, [user.documentId]);

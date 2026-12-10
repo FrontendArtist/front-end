@@ -21,7 +21,7 @@ export default function AdminSalesProfitReportsPage() {
             <AdminPageHeader
                 icon={TrendingUp}
                 title="گزارش سود فروش"
-                subtitle="خلاصه بازه، سود سفارش‌ها و ردیف کالا؛ پیش از هزینه ارسال و بسته‌بندی"
+                subtitle="نمای کلی بازه، سود سفارش‌ها و جزئیات کالاها. سود ناخالص سهم هدیه را کم نمی‌کند و پیش از هزینه واقعی ارسال است."
             />
             <SalesProfitReports />
         </AdminPage>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { PermissionsProvider } from '@/context/PermissionsContext';
 import AdminSidebar from '../AdminSidebar';
@@ -9,31 +9,84 @@ jest.mock('next/navigation', () => ({ usePathname: () => mockPath }));
 jest.mock('next-auth/react', () => ({ signOut: jest.fn() }));
 jest.mock('@/store/useCartStore', () => ({ useCartStore: { getState: () => ({ clearCart: jest.fn() }) } }));
 
-const renderWith = (permissions) => render(
+const renderWith = (permissions, props = {}) => render(
   <PermissionsProvider initialPermissions={permissions}>
-    <AdminSidebar user={{ name: 'ادمین' }} />
+    <AdminSidebar user={{ name: 'ادمین' }} {...props} />
   </PermissionsProvider>,
 );
 
-describe('AdminSidebar orders submenu', () => {
-  test('settlements sits under orders only with Purchases.View; manual order has no menu item', () => {
-    renderWith(['Purchases.View', 'Courses.Manage']);
-    const sub = screen.getByRole('list', { name: 'زیرمنوی سفارش‌ها' });
-    expect(within(sub).getByRole('link', { name: 'تسویه و آرشیو' })).toHaveAttribute('href', '/admin/orders/settlements');
-    expect(screen.queryByRole('link', { name: 'ثبت دستی' })).not.toBeInTheDocument();
+const ALL_FINANCE = ['Purchases.View', 'Reports.Financial.View', 'Noor.Withdraw', 'TopUp.Review'];
+
+describe('AdminSidebar orders and finance menus', () => {
+  afterEach(() => {
+    mockPath = '/admin/orders';
   });
 
-  test('without Purchases.View the submenu is hidden', () => {
+  test('orders keeps fulfillment links; finance is a separate group', () => {
+    renderWith(ALL_FINANCE);
+    const orders = screen.getByRole('list', { name: 'زیرمنوی سفارش‌ها' });
+    expect(within(orders).getByRole('link', { name: 'سفارش‌های قدیمی' })).toHaveAttribute('href', '/admin/orders/legacy');
+    expect(within(orders).getByRole('link', { name: 'رسیدگی پرداخت‌ها' })).toHaveAttribute('href', '/admin/gateway-reviews');
+    expect(within(orders).queryByRole('link', { name: 'تسویه مالی' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'ثبت دستی' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'مالی' })).toHaveAttribute('href', '/admin/reports/sales-profit');
+  });
+
+  test('profit, settlement and withdrawal sit under finance', () => {
+    mockPath = '/admin/orders/settlements';
+    renderWith(ALL_FINANCE);
+    const finance = screen.getByRole('list', { name: 'زیرمنوی مالی' });
+    expect(within(finance).getByRole('link', { name: 'گزارش سود فروش' })).toHaveAttribute('href', '/admin/reports/sales-profit');
+    expect(within(finance).getByRole('link', { name: 'تسویه مالی' })).toHaveAttribute('href', '/admin/orders/settlements');
+    expect(within(finance).getByRole('link', { name: 'خروج نور' })).toHaveAttribute('href', '/admin/noor-withdrawals');
+    expect(screen.queryByRole('list', { name: 'زیرمنوی سفارش‌ها' })).not.toBeInTheDocument();
+  });
+
+  test('without Purchases.View settlement is hidden and orders stays', () => {
     renderWith([]);
-    expect(screen.queryByRole('link', { name: 'تسویه و آرشیو' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تسویه مالی' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'مالی' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'سفارش‌ها' })).toBeInTheDocument();
+  });
+
+  test('finance opens the first allowed page when profit report is forbidden', () => {
+    mockPath = '/admin/noor-withdrawals';
+    renderWith(['Noor.Withdraw']);
+    expect(screen.getByRole('link', { name: 'مالی' })).toHaveAttribute('href', '/admin/noor-withdrawals');
+    expect(screen.queryByRole('link', { name: 'گزارش سود فروش' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تسویه مالی' })).not.toBeInTheDocument();
   });
 
   test('only the active page is marked current', () => {
     mockPath = '/admin/orders/settlements';
-    renderWith(['Purchases.View']);
-    expect(screen.getByRole('link', { name: 'تسویه و آرشیو' })).toHaveAttribute('aria-current', 'page');
+    renderWith(['Purchases.View', 'Reports.Financial.View']);
+    expect(screen.getByRole('link', { name: 'تسویه مالی' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'سفارش‌ها' })).not.toHaveAttribute('aria-current');
-    mockPath = '/admin/orders';
+    expect(screen.getByRole('link', { name: 'مالی' })).not.toHaveAttribute('aria-current');
+  });
+
+  test('opening one submenu leaves the other open after navigation', () => {
+    const view = renderWith(ALL_FINANCE);
+    expect(screen.getByRole('list', { name: 'زیرمنوی سفارش‌ها' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'مالی' }));
+    mockPath = '/admin/reports/sales-profit';
+    view.rerender(
+      <PermissionsProvider initialPermissions={ALL_FINANCE}>
+        <AdminSidebar user={{ name: 'ادمین' }} />
+      </PermissionsProvider>,
+    );
+
+    expect(screen.getByRole('list', { name: 'زیرمنوی سفارش‌ها' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'زیرمنوی مالی' })).toBeInTheDocument();
+  });
+
+  test('financial-only menu keeps gateway review under orders', () => {
+    mockPath = '/admin/gateway-reviews';
+    renderWith(['TopUp.Review'], { financialOnly: true });
+    const orders = screen.getByRole('list', { name: 'زیرمنوی سفارش‌ها' });
+    expect(within(orders).getByRole('link', { name: 'رسیدگی پرداخت‌ها' })).toBeInTheDocument();
+    expect(within(orders).queryByRole('link', { name: 'سفارش‌های قدیمی' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'مالی' })).not.toBeInTheDocument();
   });
 });
