@@ -126,9 +126,13 @@ export default function NotificationBell() {
                             </div>
                         ) : (
                             notifications.map((n) => {
-                                const isRejected = n.type === 'rejected';
+                                const isRejected = n.type === 'rejected' || n.type === 'canceled';
                                 const isPaymentFailed = n.type === 'payment_failed';
                                 const isPendingVerification = n.type === 'pending_verification';
+                                const isShipped = n.type === 'shipped';
+                                const isDelivered = n.type === 'delivered';
+                                const isRefunded = n.type === 'refunded';
+                                const isOrderStatus = n.type === 'order_status';
                                 const isMentor = n.type === 'mentor_reply';
                                 const isSupport = n.type === 'support_reply';
 
@@ -148,6 +152,22 @@ export default function NotificationBell() {
                                     itemTypeClass = styles.pendingItem;
                                     iconTypeClass = styles.pendingIcon;
                                     dotTypeClass = styles.pendingDot;
+                                } else if (isShipped) {
+                                    itemTypeClass = styles.shippedItem;
+                                    iconTypeClass = styles.shippedIcon;
+                                    dotTypeClass = styles.shippedDot;
+                                } else if (isDelivered) {
+                                    itemTypeClass = styles.deliveredItem;
+                                    iconTypeClass = styles.deliveredIcon;
+                                    dotTypeClass = styles.deliveredDot;
+                                } else if (isRefunded) {
+                                    itemTypeClass = styles.refundedItem;
+                                    iconTypeClass = styles.refundedIcon;
+                                    dotTypeClass = styles.refundedDot;
+                                } else if (isOrderStatus) {
+                                    itemTypeClass = styles.orderStatusItem;
+                                    iconTypeClass = styles.orderStatusIcon;
+                                    dotTypeClass = styles.orderStatusDot;
                                 } else if (isMentor) {
                                     itemTypeClass = styles.mentorItem;
                                     iconTypeClass = styles.mentorIcon;
@@ -182,6 +202,24 @@ export default function NotificationBell() {
                                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                                                     <circle cx="12" cy="12" r="10" />
                                                     <polyline points="12 6 12 12 16 14" />
+                                                </svg>
+                                            ) : isShipped ? (
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                                    <rect x="1" y="3" width="15" height="13" />
+                                                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+                                                    <circle cx="5.5" cy="18.5" r="2.5" />
+                                                    <circle cx="18.5" cy="18.5" r="2.5" />
+                                                </svg>
+                                            ) : isRefunded ? (
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                                    <polyline points="1 4 1 10 7 10" />
+                                                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                                                </svg>
+                                            ) : isOrderStatus ? (
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                                    <circle cx="12" cy="12" r="10" />
+                                                    <line x1="12" y1="16" x2="12" y2="12" />
+                                                    <line x1="12" y1="8" x2="12.01" y2="8" />
                                                 </svg>
                                             ) : isMentor ? (
                                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

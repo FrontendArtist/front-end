@@ -52,7 +52,9 @@ export default function OrderConfirmedBanner() {
                     className={`${styles.actionBtn} ${isRejected ? styles.actionBtnRejected : ''}`}
                     onClick={handleDismiss}
                 >
-                    {isRejected ? 'مشاهده جزئیات سفارش' : 'مشاهده و شروع دوره‌ها'}
+                    {isRejected || unreadNotification.link?.startsWith('/profile/orders')
+                        ? 'مشاهده جزئیات سفارش'
+                        : 'مشاهده و شروع دوره‌ها'}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                         <path d="M19 12H5M12 19l-7-7 7-7" />
                     </svg>
