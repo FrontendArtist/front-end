@@ -149,7 +149,7 @@ function submitGatewayPayment(payment) {
 }
 
 /** خرید سبد با قیمت تثبیت‌شده؛ ادامه پس از شارژ بر عهده سرور است. */
-export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline = false, items = null, session = null, orders = null }) {
+export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline = false, items = null, session = null, orders = null, onPaymentStageChange = null }) {
     if (!cartId || !jwt) throw new Error('نشست یا شناسه سبد معتبر نیست.');
 
     // گیت کنترلی پیش از پرداخت سبد در صورت ارائه اقلام و سشن
@@ -165,6 +165,7 @@ export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline =
 
     let data;
     if (payOnline) {
+        onPaymentStageChange?.('gateway');
         await ensurePaymentConnection();
         const response = await fetch('/api/payment/request', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -187,7 +188,7 @@ export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline =
             data = await purchaseCourseCart(cartId, jwt);
         } catch (error) {
             if (error.code === 'CART_INSUFFICIENT_BALANCE') {
-                return executeNoorCartPurchase({ cartId, jwt, router, payOnline: true, items, session, orders });
+                return executeNoorCartPurchase({ cartId, jwt, router, payOnline: true, items, session, orders, onPaymentStageChange });
             }
             throw error;
         }

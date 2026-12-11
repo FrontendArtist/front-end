@@ -982,3 +982,252 @@ test('خطای پیش‌نمایش و پرداخت با reason ساختاریا�
     if (originalFetch) global.fetch = originalFetch;
     else delete global.fetch;
 });
+
+test('کافی بودن نور: پیام تأیید نمایش داده می‌شود، هشدار VPN و درگاه پرداخت نشان داده نمی‌شوند', async () => {
+    let finishPrepare;
+    prepareCourseCart.mockImplementation(() => new Promise((resolve) => { finishPrepare = resolve; }));
+    getWalletBalanceWithByeMoney.mockResolvedValue({ success: true, balance: 150 });
+    render(<CartPage />);
+
+    const btn = await purchaseButton();
+    expect(screen.getByText('موجودی کیف نور برای این خرید کافی است')).toBeTruthy();
+    expect(screen.getByText('پرداخت مستقیم از کیف نور')).toBeTruthy();
+    expect(screen.queryByText(/فیلترشکن \(VPN\)/)).toBeNull();
+    expect(screen.queryByText('کسری قابل پرداخت آنلاین:')).toBeNull();
+
+    fireEvent.click(btn);
+    expect(await screen.findByRole('button', { name: 'در حال پرداخت با کیف نور...' })).toBeTruthy();
+    expect(screen.queryByText('در حال اتصال به درگاه پرداخت...')).toBeNull();
+
+    await act(async () => finishPrepare(ready(150, 0)));
+});
+
+test('کسری موجودی و کالای رایگان با هزینه ارسال: هشدار VPN و اتصال به درگاه نمایش داده می‌شوند', async () => {
+    let finishPrepare;
+    prepareCourseCart.mockImplementation(() => new Promise((resolve) => { finishPrepare = resolve; }));
+    getWalletBalanceWithByeMoney.mockResolvedValue({ success: true, balance: 50 });
+    const { unmount } = render(<CartPage />);
+
+    const payBtn = await screen.findByRole('button', { name: 'پرداخت آنلاین و خرید' });
+    expect(screen.getByText('کسری قابل پرداخت آنلاین:')).toBeTruthy();
+    expect(screen.getByText(/فیلترشکن \(VPN\)/)).toBeTruthy();
+
+    fireEvent.click(payBtn);
+    expect(await screen.findByRole('button', { name: 'در حال اتصال به درگاه پرداخت...' })).toBeTruthy();
+    await act(async () => finishPrepare(ready(150, 100)));
+    unmount();
+
+    // کالای فیزیکی با قیمت 0 ولی هزینه ارسال 25 نور (مبلغ قابل پرداخت 25) و موجودی 0
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ address: { recipientName: 'علی', fullAddress: 'تهران، خیابان آزادی، پلاک ۱' } }),
+    });
+    useCartStore.setState({
+        items: [{ id: 10, documentId: 'prod-free', type: 'product', title: 'کتاب هدیه', price: 0, quantity: 1, slug: 'gift' }],
+    });
+    previewCourseCart.mockResolvedValue({
+        couponCode: null,
+        originalTotalInNoor: 0,
+        itemDiscountInNoor: 0,
+        couponDiscountInNoor: 0,
+        shippingAmountInNoor: 25,
+        priceInNoor: 25,
+        items: [{ externalId: 'prod-free', externalCourseId: 'prod-free', title: 'کتاب هدیه', type: 'product', basePriceInNoor: 0, priceInNoor: 0, quantity: 1 }],
+    });
+    getWalletBalanceWithByeMoney.mockResolvedValue({ success: true, balance: 0 });
+    render(<CartPage />);
+    await screen.findByRole('button', { name: 'پرداخت آنلاین و خرید' });
+    expect(screen.getByText(/فیلترشکن \(VPN\)/)).toBeTruthy();
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
+
+test('رویداد light-updated پس از شارژ نور، سبد را بلافاصله به خرید با کیف نور تغییر می‌دهد', async () => {
+    getWalletBalanceWithByeMoney
+        .mockResolvedValueOnce({ success: true, balance: 50 })
+        .mockResolvedValue({ success: true, balance: 200 });
+    render(<CartPage />);
+
+    await screen.findByRole('button', { name: 'پرداخت آنلاین و خرید' });
+    expect(screen.getByText(/فیلترشکن \(VPN\)/)).toBeTruthy();
+
+    await act(async () => {
+        window.dispatchEvent(new CustomEvent('light-updated', { detail: { balance: 200 } }));
+    });
+
+    await purchaseButton();
+    expect(screen.getByText('موجودی کیف نور برای این خرید کافی است')).toBeTruthy();
+    expect(screen.queryByText(/فیلترشکن \(VPN\)/)).toBeNull();
+    expect(screen.queryByText('کسری قابل پرداخت آنلاین:')).toBeNull();
+});
+
+test('سبد رایگان برای کالای فیزیکی و دوره: عنوان دکمه و متن پردازش بدون اشاره به درگاه و VPN است', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ address: { recipientName: 'علی', fullAddress: 'تهران، خیابان آزادی، پلاک ۱' } }),
+    });
+    let finishPrepare;
+    prepareCourseCart.mockImplementation(() => new Promise((resolve) => { finishPrepare = resolve; }));
+
+    useCartStore.setState({
+        items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 1, slug: 'book' }],
+        appliedCoupon: { code: 'FREE100' },
+    });
+    previewCourseCart.mockResolvedValue({
+        couponCode: 'FREE100',
+        originalTotalInNoor: 100,
+        itemDiscountInNoor: 0,
+        couponDiscountInNoor: 100,
+        shippingAmountInNoor: 0,
+        priceInNoor: 0,
+        items: [{ externalId: 'prod-1', externalCourseId: 'prod-1', title: 'کتاب', type: 'product', basePriceInNoor: 100, priceInNoor: 0, quantity: 1 }],
+    });
+
+    const { unmount } = render(<CartPage />);
+    const freeProductBtn = await screen.findByRole('button', { name: 'ثبت سفارش رایگان' });
+    expect(screen.queryByText(/فیلترشکن \(VPN\)/)).toBeNull();
+    expect(screen.queryByText('پرداخت امن و مطمئن')).toBeNull();
+    fireEvent.click(freeProductBtn);
+    expect(await screen.findByRole('button', { name: 'در حال ثبت سفارش رایگان...' })).toBeTruthy();
+    await act(async () => finishPrepare({ cartId: 'cart-1', status: 'Ready', priceInNoor: 0, balanceInNoor: 0, shortfallInNoor: 0 }));
+    unmount();
+
+    // حالت دوره رایگان
+    useCartStore.setState({
+        items: [{ id: 42, documentId: 'course-1', type: 'course', title: 'دوره', price: 150, quantity: 1, slug: 'course' }],
+        appliedCoupon: { code: 'FREE100' },
+    });
+    previewCourseCart.mockResolvedValue({
+        couponCode: 'FREE100',
+        originalTotalInNoor: 150,
+        itemDiscountInNoor: 0,
+        couponDiscountInNoor: 150,
+        priceInNoor: 0,
+        courses: [{ externalCourseId: 'course-1', title: 'دوره', basePriceInNoor: 150, priceInNoor: 0 }],
+    });
+    prepareCourseCart.mockImplementation(() => new Promise((resolve) => { finishPrepare = resolve; }));
+    render(<CartPage />);
+    const freeCourseBtn = await screen.findByRole('button', { name: 'ثبت‌نام و دسترسی رایگان' });
+    fireEvent.click(freeCourseBtn);
+    expect(await screen.findByRole('button', { name: 'در حال ثبت‌نام...' })).toBeTruthy();
+    await act(async () => finishPrepare({ cartId: 'cart-1', status: 'Ready', priceInNoor: 0, balanceInNoor: 0, shortfallInNoor: 0 }));
+
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
+
+test('تفکیک حالت در حال بررسی موجودی و خطای دریافت موجودی کیف پول', async () => {
+    let resolveWallet;
+    getWalletBalanceWithByeMoney.mockImplementation(() => new Promise((resolve) => { resolveWallet = resolve; }));
+    render(<CartPage />);
+
+    const loadingBtn = await screen.findByRole('button', { name: 'در حال بررسی موجودی...' });
+    expect(loadingBtn.disabled).toBe(true);
+    expect(screen.getByText('در حال بررسی...')).toBeTruthy();
+    expect(screen.queryByText('در دسترس نیست؛ هنگام پرداخت بررسی می‌شود')).toBeNull();
+
+    await act(async () => resolveWallet({ success: false }));
+    const continueBtn = await screen.findByRole('button', { name: 'ادامه پرداخت' });
+    expect(screen.getByText('در دسترس نیست؛ هنگام پرداخت بررسی می‌شود')).toBeTruthy();
+
+    let finishPrepare;
+    prepareCourseCart.mockImplementation(() => new Promise((resolve) => { finishPrepare = resolve; }));
+    fireEvent.click(continueBtn);
+    expect(await screen.findByRole('button', { name: 'در حال بررسی موجودی و سفارش...' })).toBeTruthy();
+    await act(async () => finishPrepare(ready(150, 0)));
+});
+
+test('ویرایش آدرس از سایدبار بدون شروع خودکار پرداخت انجام می‌شود', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn((url) => {
+        if (url === '/api/localities') {
+            return Promise.resolve({
+                ok: true,
+                json: async () => ({
+                    data: [{ name: 'تهران', cities: [{ documentId: 'city-1', name: 'تهران' }] }],
+                }),
+            });
+        }
+        if (url === '/api/addresses') {
+            return Promise.resolve({
+                ok: true,
+                json: async () => ({ data: { id: 1, documentId: 'addr-1', cityLink: 'city-1' } }),
+            });
+        }
+        return Promise.resolve({
+            ok: true,
+            json: async () => ({
+                address: {
+                    recipientName: 'علی',
+                    fullAddress: 'تهران، خیابان انقلاب، پلاک ۱۰',
+                },
+            }),
+        });
+    });
+
+    useCartStore.setState({
+        items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 1, slug: 'book' }],
+    });
+    previewCourseCart.mockResolvedValue({
+        couponCode: null,
+        originalTotalInNoor: 100,
+        itemDiscountInNoor: 0,
+        couponDiscountInNoor: 0,
+        shippingAmountInNoor: 20,
+        priceInNoor: 120,
+        items: [{ externalId: 'prod-1', externalCourseId: 'prod-1', title: 'کتاب', type: 'product', basePriceInNoor: 100, priceInNoor: 100, quantity: 1 }],
+    });
+
+    render(<CartPage />);
+    const changeAddressBtn = await screen.findByRole('button', { name: 'تغییر آدرس' });
+    fireEvent.click(changeAddressBtn);
+
+    const saveBtn = await screen.findByRole('button', { name: 'ذخیره آدرس' });
+    expect(screen.queryByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' })).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText(/استان/).disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText(/استان/), { target: { value: 'تهران' } });
+    fireEvent.change(screen.getByLabelText(/شهر/), { target: { value: 'تهران' } });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'ذخیره آدرس' })).toBeNull());
+    expect(prepareCourseCart).not.toHaveBeenCalled();
+
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
+
+test('حالت پردازش خطای پیش‌نمایش و پاک‌شدن خطا هنگام تغییر اقلام سبد', async () => {
+    let finishPrepare;
+    previewCourseCart.mockRejectedValue(new Error('ظرفیت کوپن تکمیل است.'));
+    prepareCourseCart.mockImplementation(() => new Promise((resolve) => { finishPrepare = resolve; }));
+
+    render(<CartPage />);
+    const retryBtn = await screen.findByRole('button', { name: 'بررسی و ادامه پرداخت' });
+    fireEvent.click(retryBtn);
+    expect(await screen.findByRole('button', { name: 'در حال بررسی قیمت سبد...' })).toBeTruthy();
+
+    await act(async () => finishPrepare(ready(200, 0)));
+    await screen.findByText(/مبلغ معتبر سبد دریافت شد/);
+
+    // تغییر اقلام سبد باید errorMessage قبلی را پاک کند
+    previewCourseCart.mockResolvedValue(quote(150));
+    await act(async () => {
+        useCartStore.setState({ items: [{ id: 55, documentId: 'course-2', type: 'course', title: 'دوره دوم', price: 150, quantity: 1, slug: 'c2' }] });
+    });
+    expect(screen.queryByText(/مبلغ معتبر سبد دریافت شد/)).toBeNull();
+});
+
+test('قلم غیرقابل‌پرداخت دکمه قدیمی شتاب را نشان نمی‌دهد و دکمه را غیرفعال می‌کند', async () => {
+    useCartStore.setState({
+        items: [{ id: 99, type: 'unknown_type', title: 'قلم نامعتبر', price: 100, quantity: 1, slug: 'bad' }],
+    });
+    render(<CartPage />);
+
+    const btn = await screen.findByRole('button', { name: 'حذف قلم غیرقابل‌پرداخت برای ادامه' });
+    expect(btn.disabled).toBe(true);
+    expect(screen.queryByText(/پرداخت آنلاین شتاب/)).toBeNull();
+    expect(screen.queryByText(/فیلترشکن \(VPN\)/)).toBeNull();
+    expect(screen.getByText(/سبد شامل قلمی است که قابل پرداخت نیست/)).toBeTruthy();
+});

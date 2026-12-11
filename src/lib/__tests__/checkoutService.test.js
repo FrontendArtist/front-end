@@ -206,7 +206,9 @@ test('کاهش هم‌زمان موجودی به شروع شارژ سروری ت
     const submit = jest.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
     const storage = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
     try {
-        expect(await executeNoorCartPurchase({ cartId: 'cart-1', jwt: 'jwt' })).toEqual({ success: true, awaitingPayment: true });
+        const onPaymentStageChange = jest.fn();
+        expect(await executeNoorCartPurchase({ cartId: 'cart-1', jwt: 'jwt', onPaymentStageChange })).toEqual({ success: true, awaitingPayment: true });
+        expect(onPaymentStageChange).toHaveBeenCalledWith('gateway');
         expect(purchaseCourseCart).toHaveBeenCalledTimes(1);
         const call = fetch.mock.calls.find(([url]) => url === '/api/payment/request');
         expect(JSON.parse(call[1].body)).toEqual({ paymentType: 'course_cart', cartId: 'cart-1' });
