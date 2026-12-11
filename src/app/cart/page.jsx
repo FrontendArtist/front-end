@@ -413,67 +413,64 @@ export default function CartPage() {
                     )}
                 </div>
 
-                {/* Sidebar: خلاصه سفارش */}
+                {/* Sidebar: تسویه سفارش */}
                 <aside className={styles.sidebar}>
-                    <h2 className={styles.summaryTitle}>خلاصه سفارش</h2>
                     <div className={styles.summary}>
-
-                        {/* تعداد کل آیتم‌ها */}
-                        <div className={styles.summaryRow}>
-                            <span>تعداد اقلام:</span>
-                            <strong>{itemsCount} مورد</strong>
+                        <div className={styles.summaryHeader}>
+                            <h2 className={styles.summaryTitle}>تسویه سفارش</h2>
+                            <span className={styles.summaryCount}>
+                                {formatPrice(itemsCount)} {products.length > 0 && coursesAndChapters.length === 0 ? 'کالا' : coursesAndChapters.length > 0 && products.length === 0 ? 'دوره' : 'مورد'}
+                            </span>
                         </div>
 
-                        {/* جمع کل خرید */}
-                        <div className={styles.summaryRow}>
-                            <span>جمع جزء سبد خرید:</span>
-                            <strong>{formatPrice(totalPrice)} تومان</strong>
+                        <div className={styles.summaryGroup}>
+                            {/* جمع کل خرید */}
+                            <div className={styles.summaryRow}>
+                                <span>جمع جزء سبد خرید:</span>
+                                <strong>{formatPrice(totalPrice)} تومان</strong>
+                            </div>
+
+                            {/* سود تخفیف خود محصولات در صورت وجود */}
+                            {itemLevelDiscount > 0 && (
+                                <div className={`${styles.summaryRow} ${styles.summaryRowDiscount}`}>
+                                    <span>سود شما از خرید:</span>
+                                    <strong>{formatPrice(itemLevelDiscount)} تومان</strong>
+                                </div>
+                            )}
+
+                            {/* کسر هزینه فصول قبلی در صورت وجود */}
+                            {deductedAmount > 0 && (
+                                <div className={`${styles.summaryRow} ${styles.summaryRowDeducted}`}>
+                                    <span>کسر پرداختی فصل‌های قبلی:</span>
+                                    <strong>-{formatPrice(deductedAmount)} تومان</strong>
+                                </div>
+                            )}
+
+                            {/* نمایش ردیف تخفیف کوپن در صورت اعمال */}
+                            {couponDiscount > 0 && (
+                                <div className={`${styles.summaryRow} ${styles.summaryRowDiscount}`}>
+                                    <span>تخفیف کوپن ({appliedCoupon?.code}):</span>
+                                    <strong>-{formatPrice(couponDiscount)} تومان</strong>
+                                </div>
+                            )}
+
+                            {/* بخش کد تخفیف */}
+                            <div className={styles.couponSection}>
+                                <DiscountCouponInput />
+                            </div>
                         </div>
-
-                        {/* سود تخفیف خود محصولات در صورت وجود */}
-                        {itemLevelDiscount > 0 && (
-                            <div className={styles.summaryRow} style={{ color: '#4ade80' }}>
-                                <span>تخفیف شگفت‌انگیز:</span>
-                                <strong>
-                                    {formatPrice(itemLevelDiscount)} تومان
-                                </strong>
-                            </div>
-                        )}
-
-                        {/* کسر هزینه فصول قبلی در صورت وجود */}
-                        {deductedAmount > 0 && (
-                            <div className={styles.summaryRow} style={{ color: '#38bdf8' }}>
-                                <span>کسر پرداختی فصل‌های قبلی:</span>
-                                <strong>
-                                    -{formatPrice(deductedAmount)} تومان
-                                </strong>
-                            </div>
-                        )}
 
                         <div className={styles.divider}></div>
 
-                        {/* بخش کد تخفیف */}
-                        <div className={styles.couponSection}>
-                            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-text-primary)' }}>کد تخفیف:</span>
-                            <DiscountCouponInput />
-                        </div>
-
-                        {/* نمایش ردیف تخفیف کوپن در صورت اعمال */}
-                        {couponDiscount > 0 && (
-                            <div className={styles.summaryRow} style={{ color: '#86efac' }}>
-                                <span>تخفیف کوپن ({appliedCoupon?.code}):</span>
-                                <strong>-{formatPrice(couponDiscount)} تومان</strong>
+                        {/* بخش جمع نهایی و اقدام پرداخت */}
+                        <div className={styles.summaryGroup}>
+                            {/* مجموع نهایی قابل پرداخت */}
+                            <div className={styles.summaryTotal}>
+                                <span>مبلغ قابل پرداخت:</span>
+                                <strong style={{ color: '#ffd166', fontSize: '1.15rem' }}>
+                                    {formatPrice(finalTotalPrice)} تومان
+                                </strong>
                             </div>
-                        )}
-
-                        <div className={styles.divider}></div>
-
-                        {/* مجموع نهایی قابل پرداخت */}
-                        <div className={styles.summaryTotal}>
-                            <span>مبلغ قابل پرداخت:</span>
-                            <strong style={{ color: '#ffd166', fontSize: '1.15rem' }}>
-                                {formatPrice(finalTotalPrice)} تومان
-                            </strong>
                         </div>
 
                         {errorMessage && (
