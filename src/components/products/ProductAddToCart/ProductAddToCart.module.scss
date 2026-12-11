@@ -1,10 +1,11 @@
 @use '@/styles/base/mixins' as *;
 
 .wrapper {
-  display: inline-flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  width: 100%;
 }
 
 .addToCartButton {
@@ -12,195 +13,174 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 14px 32px;
+  gap: 10px;
+  min-height: 50px;
+  padding: 13px 30px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--color-primary, #d4af37) 0%, var(--color-warning) 100%);
-  color: var(--color-bg-primary, #111); // Deep dark text for contrast
+  background: linear-gradient(135deg, var(--color-primary, #f6d982) 0%, var(--color-warning, #fccd4d) 100%);
+  color: #061818;
   font-size: var(--font-md, 16px);
-  font-weight: 800; // Extra bold
+  font-weight: 800;
   border: none;
   cursor: pointer;
   overflow: hidden;
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  box-shadow: 0 8px 24px rgba(255, 149, 0, 0.3), inset 0 2px 2px rgba(255, 255, 255, 0.3);
-  z-index: 1;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.2s ease;
+  box-shadow: 0 8px 22px rgba(245, 196, 82, 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.4);
 
-  svg {
-    width: 22px;
-    height: 22px;
-    transition: transform 0.4s ease;
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(245, 196, 82, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.45);
   }
 
-  &:hover {
-    transform: translateY(-4px) scale(1.02);
-    box-shadow: 0 14px 32px rgba(255, 149, 0, 0.5), inset 0 2px 2px rgba(255, 255, 255, 0.4);
-
-    svg {
-      transform: translateX(-4px) scale(1.1) rotate(-10deg);
-    }
+  &:active:not(:disabled) {
+    transform: translateY(0);
   }
 
-  &:active {
-    transform: translateY(1px) scale(0.98);
-    box-shadow: 0 4px 12px rgba(255, 149, 0, 0.2);
+  &:disabled {
+    opacity: 0.7;
+    cursor: wait;
   }
 
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 50%;
-    height: 100%;
-    background: linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0) 100%);
-    transform: skewX(-25deg);
-    z-index: -1;
-  }
-
-  &:hover::before {
-    animation: buttonShine 1s forwards;
-  }
-
-  @include respond(md) {
-    padding: 12px 24px;
+  @include respond(sm) {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px 20px;
     font-size: var(--font-sm, 14px);
   }
 }
 
-@keyframes buttonShine {
-  0% {
-    left: -100%;
-  }
-
-  100% {
-    left: 200%;
-  }
+.inCartRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  width: 100%;
 }
 
 .quantityController {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--color-card-bg, #1a1a1a);
-  border: 2px solid fade(var(--color-primary, #d4af37), 30%);
+  background: rgba(4, 28, 28, 0.9);
+  border: 1.5px solid rgba(246, 217, 130, 0.45);
   border-radius: 12px;
   overflow: hidden;
-  height: 52px;
-  width: 160px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
+  height: 48px;
+  min-width: 148px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  transition: border-color 0.2s ease;
 
   &:hover {
-    border-color: fade(var(--color-primary, #d4af37), 80%);
-    box-shadow: 0 6px 16px fade(var(--color-primary, #d4af37), 15%);
+    border-color: var(--color-title-hover);
   }
 
-  @include respond(md) {
+  @include respond(sm) {
     height: 46px;
-    width: 140px;
+    min-width: 136px;
   }
 }
 
 .quantityButton {
-  width: 48px;
+  width: 44px;
   height: 100%;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   background-color: transparent;
   color: var(--color-text-primary);
   border: none;
-  font-size: var(--font-xl);
-  font-weight: bold;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 
-  svg {
-    width: 20px;
-    height: 20px;
-    transition: transform 0.2s ease;
-  }
-
-  &:hover {
-    background: fade(var(--color-primary, #d4af37), 15%);
-    color: var(--color-primary);
-
-    svg {
-      transform: scale(1.15);
-    }
-  }
-
-  &:active {
-    background: fade(var(--color-primary, #d4af37), 25%);
-
-    svg {
-      transform: scale(0.95);
-    }
+  &:hover:not(:disabled) {
+    background: rgba(246, 217, 130, 0.14);
+    color: var(--color-title-hover);
   }
 
   &:disabled {
-    opacity: 0.3;
+    opacity: 0.35;
     cursor: not-allowed;
-    background: transparent;
-
-    &:hover svg {
-      transform: none;
-    }
-  }
-
-  @include respond(md) {
-    width: 40px;
   }
 }
 
 .quantityDisplay {
   text-align: center;
-  color: var(--color-text-primary);
+  color: var(--color-card-text);
   font-size: var(--font-lg, 18px);
   font-weight: 800;
   min-width: 32px;
+}
 
-  @include respond(md) {
-    font-size: var(--font-md, 16px);
+.viewCartLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-radius: 12px;
+  background: rgba(246, 217, 130, 0.14);
+  border: 1.5px solid rgba(246, 217, 130, 0.45);
+  color: var(--color-title-hover);
+  font-size: var(--font-sm);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    background: rgba(246, 217, 130, 0.24);
+    border-color: var(--color-title-hover);
+    transform: translateY(-1px);
+  }
+
+  @include respond(sm) {
+    flex: 1;
+    min-height: 46px;
+  }
+}
+
+.outOfStockButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.5rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 250, 234, 0.55);
+  font-size: var(--font-sm);
+  font-weight: var(--font-weight-bold);
+  cursor: not-allowed;
+
+  @include respond(sm) {
+    width: 100%;
   }
 }
 
 .pendingButton {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 14px 28px;
+  min-height: 48px;
+  padding: 12px 24px;
   border-radius: 12px;
   background: rgba(245, 158, 11, 0.15);
   border: 1.5px solid rgba(245, 158, 11, 0.5);
   color: #fbbf24;
-  font-size: var(--font-md, 15px);
+  font-size: var(--font-sm, 14px);
   font-weight: 700;
   text-decoration: none;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.15);
-
-  svg {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-  }
+  transition: all 0.2s ease;
 
   &:hover {
     background: rgba(245, 158, 11, 0.25);
     border-color: #fbbf24;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.3);
-    color: #fef3c7;
   }
 
-  @include respond(md) {
-    padding: 12px 20px;
-    font-size: var(--font-sm, 14px);
+  @include respond(sm) {
     width: 100%;
   }
 }
@@ -209,12 +189,55 @@
   background: rgba(59, 130, 246, 0.15);
   border-color: rgba(59, 130, 246, 0.5);
   color: #60a5fa;
-  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.15);
 
   &:hover {
     background: rgba(59, 130, 246, 0.25);
     border-color: #60a5fa;
-    box-shadow: 0 6px 20px rgba(59, 130, 246, 0.3);
-    color: #eff6ff;
+  }
+}
+
+.stockError {
+  color: #f87171;
+  font-size: var(--font-xs);
+  margin: 0;
+}
+
+:global(:root[data-theme="light"]) {
+  .addToCartButton {
+    background: linear-gradient(135deg, var(--color-gold) 0%, var(--color-gold-light) 100%);
+    color: #18211b;
+  }
+
+  .quantityController {
+    background: var(--color-overlay);
+    border-color: var(--color-gold);
+  }
+
+  .quantityButton {
+    color: var(--color-title-primary);
+
+    &:hover:not(:disabled) {
+      background: rgba(199, 154, 43, 0.12);
+    }
+  }
+
+  .quantityDisplay {
+    color: var(--color-card-text);
+  }
+
+  .viewCartLink {
+    background: rgba(199, 154, 43, 0.12);
+    border-color: var(--color-gold);
+    color: var(--color-title-primary);
+
+    &:hover {
+      background: rgba(199, 154, 43, 0.22);
+    }
+  }
+
+  .outOfStockButton {
+    background: var(--color-bg-secondary);
+    border-color: var(--color-border-primary);
+    color: var(--color-text-muted);
   }
 }

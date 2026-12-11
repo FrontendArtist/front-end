@@ -1,0 +1,77 @@
+@use '@/styles/base/mixins' as *;
+
+.productPageMain {
+  width: 100%;
+}
+
+.sectionBlock {
+  padding-top: 2.5rem;
+  padding-bottom: 1rem;
+
+  &::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(246, 217, 130, 0.18),
+      transparent
+    );
+    margin: 0 auto 2.25rem;
+  }
+
+  @include respond(md) {
+    padding-top: 1.75rem;
+
+    &::before {
+      margin-bottom: 1.5rem;
+    }
+  }
+}
+
+.commentsSection {
+  padding-top: 2.5rem;
+  padding-bottom: var(--space-section-bottom-desktop);
+  scroll-margin-top: calc(var(--space-section-top-desktop) + 16px);
+
+  &::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(246, 217, 130, 0.15),
+      transparent
+    );
+    margin-bottom: 2.25rem;
+  }
+
+  @include respond(md) {
+    padding-top: 1.75rem;
+    padding-bottom: 56px;
+
+    &::before {
+      margin-bottom: 1.5rem;
+    }
+  }
+
+  @include respond(sm) {
+    padding-bottom: 40px;
+  }
+}
+
+:global(:root[data-theme="light"]) {
+  .sectionBlock::before,
+  .commentsSection::before {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--color-border-gold),
+      transparent
+    );
+  }
+}
