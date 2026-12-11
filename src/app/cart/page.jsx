@@ -60,6 +60,24 @@ function isUnderReviewCart(data) {
     );
 }
 
+function formatDeliveryAddressLine(address) {
+    if (!address || typeof address !== 'object') return '';
+    const province = typeof address.province === 'string' ? address.province.trim() : '';
+    const city = typeof address.city === 'string' ? address.city.trim() : '';
+    const fullAddress = typeof address.fullAddress === 'string' ? address.fullAddress.trim() : '';
+    const parts = [];
+    if (province && (!fullAddress.startsWith(province) || (city && city !== province))) {
+        parts.push(province);
+    }
+    if (city && city !== province && !fullAddress.startsWith(city)) {
+        parts.push(city);
+    }
+    if (fullAddress) {
+        parts.push(fullAddress);
+    }
+    return parts.join('، ');
+}
+
 function canonicalItemSignatures(items) {
     if (!Array.isArray(items)) return [];
     return items.map((item) => {
@@ -258,7 +276,6 @@ export default function CartPage() {
     const isWalletLoading = Boolean(
         isCartEligible &&
         status === 'authenticated' &&
-        preview?.data &&
         !isCurrentWallet &&
         previewServerBalance == null
     );
@@ -935,61 +952,144 @@ export default function CartPage() {
                     )}
                 </div>
 
-                {/* Sidebar: خلاصه سفارش */}
+                {/* Sidebar: تسویه سفارش */}
                 <aside className={styles.sidebar}>
-                    <h2 className={styles.summaryTitle}>
-                        <span>خلاصه سفارش</span>
-                        <span className={styles.summaryCount}>{formatPrice(itemsCount)} کالا</span>
-                    </h2>
                     <div className={styles.summary}>
-                        {/* آدرس تحویل و مبدأ ارسال سفارش فیزیکی */}
-                        {hasPhysicalProducts && (deliveryAddress?.fullAddress || shippingOriginName || (status === 'authenticated' && hasAddressPreviewError)) && (
-                            <>
-                                <div className={styles.shippingSection}>
-                                    {deliveryAddress?.fullAddress ? (
-                                        <div className={styles.addressSummaryCard}>
-                                            <div className={styles.addressSummaryHeader}>
-                                                <span className={styles.addressSummaryTitle}>آدرس تحویل:</span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openAddressModal('edit')}
-                                                    className={styles.changeAddressBtn}
-                                                >
-                                                    {hasAddressPreviewError ? 'ویرایش آدرس' : 'تغییر آدرس'}
-                                                </button>
-                                            </div>
-                                            <p className={styles.addressSummaryText}>
-                                                {[deliveryAddress.recipientName, deliveryAddress.province, deliveryAddress.city, deliveryAddress.fullAddress].filter(Boolean).join('، ')}
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <div className={styles.addressSummaryCard}>
-                                            <div className={styles.addressSummaryHeader}>
-                                                <span className={styles.addressSummaryTitle}>آدرس تحویل:</span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openAddressModal('edit')}
-                                                    className={styles.changeAddressBtn}
-                                                >
-                                                    ثبت آدرس
-                                                </button>
-                                            </div>
-                                            <p className={styles.addressSummaryText}>
-                                                هنوز آدرسی برای ارسال سفارش ثبت نشده است.
-                                            </p>
-                                        </div>
-                                    )}
-                                    {shippingOriginName && (
-                                        <div className={styles.shippingOriginBox} data-testid="shipping-origin">
-                                            مبدأ ارسال: {shippingOriginName}
-                                        </div>
-                                    )}
+                        <div className={styles.summaryHeader}>
+                            <h2 className={styles.summaryTitle}>تسویه سفارش</h2>
+                            <span className={styles.summaryCount}>
+                                {formatPrice(itemsCount)} {products.length > 0 && coursesAndChapters.length === 0 ? 'کالا' : coursesAndChapters.length > 0 && products.length === 0 ? 'دوره' : 'مورد'}
+                            </span>
+                        </div>
+
+                        {/* باکس مجزای موجودی کیف نور در بالای سایدبار */}
+                        {status === 'authenticated' && isCartEligible && (
+                            <div
+                                className={`${styles.walletBox} ${hasSufficientNoor ? styles.walletBoxSufficient : ''} ${willPayOnline ? styles.walletBoxShortfall : ''}`}
+                                data-testid="wallet-summary-box"
+                            >
+                                <div className={styles.walletBoxHeader}>
+                                    <span className={styles.walletBoxLabel}>
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+                                            <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+                                            <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+                                        </svg>
+                                        <span>موجودی کیف نور:</span>
+                                    </span>
+                                    <strong className={styles.walletBoxValue}>
+                                        {isWalletLoading
+                                            ? 'در حال بررسی...'
+                                            : balance == null
+                                                ? 'در دسترس نیست؛ هنگام پرداخت بررسی می‌شود'
+                                                : `${formatPrice(balance)} نور`}
+                                    </strong>
                                 </div>
-                                <div className={styles.divider}></div>
-                            </>
+
+                                {hasSufficientNoor && (
+                                    <p className={styles.walletSufficientNote}>
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <polyline points="20 6 9 17 4 12" />
+                                        </svg>
+                                        <span>موجودی کیف نور برای این خرید کافی است</span>
+                                    </p>
+                                )}
+
+                                {preview?.data && (needsOnlinePayment || isAwaitingTopUp || isCartUnderReview) && shortfall > 0 && (
+                                    <div className={styles.walletShortfallRow}>
+                                        <span>کسری قابل پرداخت آنلاین:</span>
+                                        <strong>{formatPrice(shortfall)} نور</strong>
+                                    </div>
+                                )}
+
+                                {preview?.data && (isAwaitingTopUp || isCartUnderReview) && (
+                                    <div className={styles.awaitingTopUpNotice}>
+                                        <span>
+                                            {isCartUnderReview
+                                                ? reviewNoticeText
+                                                : 'پرداخت قبلی شما ناتمام ماند یا لغو شد. در صورتی که وجه از حسابتان کسر نشده است، می‌توانید مجدداً پرداخت را انجام دهید.'}
+                                        </span>
+                                        <div className={styles.awaitingTopUpLinkWrap}>
+                                            <Link
+                                                href={`/checkout/result?source=noor&cartId=${encodeURIComponent(preview.data.cartId)}`}
+                                                className={styles.awaitingTopUpLink}
+                                            >
+                                                پیگیری و استعلام وضعیت پرداخت قبلی
+                                            </Link>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         )}
 
-                        {/* بخش اول (اقلام و ارسال): قیمت کالاها، سود تخفیف، هزینه ارسال و کد تخفیف */}
+                        {status === 'unauthenticated' && (
+                            <p className={styles.guestNotice}>
+                                برای محاسبه قیمت نهایی، هزینه ارسال و بررسی موجودی کیف نور وارد حساب کاربری شوید.
+                            </p>
+                        )}
+
+                        {/* آدرس تحویل و مبدأ ارسال سفارش فیزیکی */}
+                        {hasPhysicalProducts && (deliveryAddress?.fullAddress || shippingOriginName || (status === 'authenticated' && hasAddressPreviewError)) && (
+                            <div className={styles.shippingSection}>
+                                {deliveryAddress?.fullAddress ? (
+                                    <div className={styles.addressSummaryCard}>
+                                        <div className={styles.addressSummaryHeader}>
+                                            <span className={styles.addressSummaryTitle}>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                                    <circle cx="12" cy="10" r="3" />
+                                                </svg>
+                                                <span>آدرس تحویل</span>
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => openAddressModal('edit')}
+                                                className={styles.changeAddressBtn}
+                                            >
+                                                {hasAddressPreviewError ? 'ویرایش آدرس' : 'تغییر آدرس'}
+                                            </button>
+                                        </div>
+                                        <p className={styles.addressSummaryText}>
+                                            {formatDeliveryAddressLine(deliveryAddress)}
+                                        </p>
+                                        {deliveryAddress.recipientName?.trim() && (
+                                            <span className={styles.addressRecipient}>
+                                                تحویل‌گیرنده: {deliveryAddress.recipientName.trim()}
+                                            </span>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className={styles.addressSummaryCard}>
+                                        <div className={styles.addressSummaryHeader}>
+                                            <span className={styles.addressSummaryTitle}>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                                    <circle cx="12" cy="10" r="3" />
+                                                </svg>
+                                                <span>آدرس تحویل</span>
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => openAddressModal('edit')}
+                                                className={styles.changeAddressBtn}
+                                            >
+                                                ثبت آدرس
+                                            </button>
+                                        </div>
+                                        <p className={styles.addressSummaryText}>
+                                            هنوز آدرسی برای ارسال سفارش ثبت نشده است.
+                                        </p>
+                                    </div>
+                                )}
+                                {shippingOriginName && (
+                                    <div className={styles.shippingOriginBox} data-testid="shipping-origin">
+                                        مبدأ ارسال: {shippingOriginName}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* بخش اقلام، تخفیف، ارسال و کد تخفیف */}
                         <div className={styles.summaryGroup}>
                             {/* قیمت کالاها */}
                             <div className={styles.summaryRow}>
@@ -997,9 +1097,9 @@ export default function CartPage() {
                                 {status !== 'authenticated' ? (
                                     <PriceWithHint price={totalPrice} size="sm" hideHint={true} />
                                 ) : isPreviewLoading ? (
-                                    'در انتظار بررسی قیمت'
+                                    <span className={styles.summaryMutedValue}>در انتظار بررسی قیمت</span>
                                 ) : isCartEligible && !preview?.data ? (
-                                    hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'
+                                    <span className={styles.summaryMutedValue}>{hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'}</span>
                                 ) : (
                                     <PriceWithHint price={preview?.data?.originalTotalInNoor ?? totalPrice} size="sm" hideHint={true} />
                                 )}
@@ -1007,14 +1107,14 @@ export default function CartPage() {
 
                             {/* سود تخفیف خود محصولات در صورت وجود */}
                             {(preview?.data?.itemDiscountInNoor ?? (isCartEligible ? 0 : itemLevelDiscount)) > 0 && (
-                                <div className={styles.summaryRow} style={{ color: '#4ade80' }}>
+                                <div className={`${styles.summaryRow} ${styles.summaryRowDiscount}`}>
                                     <span>سود شما از خرید:</span>
                                     <PriceWithHint price={preview?.data?.itemDiscountInNoor ?? itemLevelDiscount} size="sm" hideHint={true} />
                                 </div>
                             )}
 
                             {deductedAmount > 0 && (
-                                <div className={styles.summaryRow} style={{ color: '#38bdf8' }}>
+                                <div className={`${styles.summaryRow} ${styles.summaryRowDeducted}`}>
                                     <span>کسر پرداختی فصل‌های قبلی:</span>
                                     <strong>
                                         - <PriceWithHint price={deductedAmount} size="sm" hideHint={true} />
@@ -1024,9 +1124,9 @@ export default function CartPage() {
 
                             {/* نمایش ردیف تخفیف کوپن در صورت اعمال */}
                             {(preview?.data?.couponDiscountInNoor ?? (isCartEligible ? 0 : couponDiscount)) > 0 && (
-                                <div className={styles.summaryRow} style={{ color: '#86efac' }}>
+                                <div className={`${styles.summaryRow} ${styles.summaryRowDiscount}`}>
                                     <span>تخفیف کوپن ({appliedCoupon?.code}):</span>
-                                    <span style={{ direction: 'ltr', display: 'inline-flex' }}>
+                                    <span className={styles.ltrInline}>
                                         - <PriceWithHint price={preview?.data?.couponDiscountInNoor ?? couponDiscount} size="sm" hideHint={true} />
                                     </span>
                                 </div>
@@ -1041,13 +1141,13 @@ export default function CartPage() {
                                             : 'هزینهٔ ارسال و بسته‌بندی:'}
                                     </span>
                                     {status !== 'authenticated' ? (
-                                        'پس از ورود محاسبه می‌شود'
+                                        <span className={styles.summaryMutedValue}>پس از ورود محاسبه می‌شود</span>
                                     ) : isPreviewLoading ? (
-                                        'در انتظار بررسی'
+                                        <span className={styles.summaryMutedValue}>در انتظار بررسی</span>
                                     ) : isCartEligible && !preview?.data ? (
-                                        hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'
+                                        <span className={styles.summaryMutedValue}>{hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'}</span>
                                     ) : (preview?.data?.shippingAmountInNoor === 0 ? (
-                                        <span style={{ color: '#4ade80', fontWeight: 600 }}>رایگان</span>
+                                        <span className={styles.freeShippingBadge}>رایگان</span>
                                     ) : (
                                         <PriceWithHint price={preview?.data?.shippingAmountInNoor ?? 0} size="sm" hideHint={true} />
                                     ))}
@@ -1060,10 +1160,9 @@ export default function CartPage() {
                             </div>
                         </div>
 
-                        {/* خط جداکننده اول */}
                         <div className={styles.divider}></div>
 
-                        {/* بخش دوم (حساب‌وکتاب نهایی): مبلغ قابل پرداخت، موجودی کیف نور و کسری قابل پرداخت آنلاین */}
+                        {/* بخش جمع نهایی و اقدام پرداخت */}
                         <div className={styles.summaryGroup}>
                             {/* مجموع نهایی قابل پرداخت */}
                             <div className={styles.summaryTotal}>
@@ -1071,72 +1170,13 @@ export default function CartPage() {
                                 {status !== 'authenticated' ? (
                                     <PriceWithHint price={finalTotalPrice} size="md" />
                                 ) : isPreviewLoading ? (
-                                    'در انتظار بررسی قیمت'
+                                    <span className={styles.summaryMutedValue}>در انتظار بررسی قیمت</span>
                                 ) : isCartEligible && !preview?.data ? (
-                                    hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'
+                                    <span className={styles.summaryMutedValue}>{hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'}</span>
                                 ) : (
                                     <PriceWithHint price={preview?.data?.priceInNoor ?? finalTotalPrice} size="md" />
                                 )}
                             </div>
-
-                            {status === 'unauthenticated' && (
-                                <p className={styles.guestNotice}>
-                                    برای محاسبه قیمت نهایی، هزینه ارسال و بررسی موجودی کیف نور وارد حساب کاربری شوید.
-                                </p>
-                            )}
-
-                            {/* وضعیت موجودی کیف نور و کسری */}
-                            {status === 'authenticated' && isCartEligible && preview?.data && (
-                                <div className={styles.walletSection}>
-                                    {(isAwaitingTopUp || isCartUnderReview) && (
-                                        <div className={styles.awaitingTopUpNotice}>
-                                            <span>
-                                                {isCartUnderReview
-                                                    ? reviewNoticeText
-                                                    : 'پرداخت قبلی شما ناتمام ماند یا لغو شد. در صورتی که وجه از حسابتان کسر نشده است، می‌توانید مجدداً پرداخت را انجام دهید.'}
-                                            </span>
-                                            <div style={{ marginTop: '4px' }}>
-                                                <Link
-                                                    href={`/checkout/result?source=noor&cartId=${encodeURIComponent(preview.data.cartId)}`}
-                                                    style={{ color: '#93c5fd', textDecoration: 'underline', fontSize: '0.75rem' }}
-                                                >
-                                                    پیگیری و استعلام وضعیت پرداخت قبلی
-                                                </Link>
-                                            </div>
-                                        </div>
-                                    )}
-                                    <div className={styles.summaryRow}>
-                                        <span>موجودی کیف نور:</span>
-                                        <strong>
-                                            {isWalletLoading
-                                                ? 'در حال بررسی...'
-                                                : balance == null
-                                                    ? 'در دسترس نیست؛ هنگام پرداخت بررسی می‌شود'
-                                                    : `${formatPrice(balance)} نور`}
-                                        </strong>
-                                    </div>
-                                    {hasSufficientNoor && (
-                                        <p className={styles.walletSufficientNote}>
-                                            موجودی کیف نور برای این خرید کافی است
-                                        </p>
-                                    )}
-                                    {(needsOnlinePayment || isAwaitingTopUp || isCartUnderReview) && (
-                                        shortfall > 0 && (
-                                            <div className={styles.summaryRow}>
-                                                <span>کسری قابل پرداخت آنلاین:</span>
-                                                <strong style={{ color: 'var(--color-title-hover, #ffd166)' }}>{formatPrice(shortfall)} نور</strong>
-                                            </div>
-                                        )
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* خط جداکننده دوم */}
-                        <div className={styles.divider}></div>
-
-                        {/* بخش سوم (اقدام نهایی): هشدار VPN، دکمه پرداخت و نشان امنیت */}
-                        <div className={styles.summaryGroup}>
                             {hasOwnedCartItems && (
                                 <div className={styles.ownedItemsNotice} role="alert">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

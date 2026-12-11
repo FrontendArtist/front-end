@@ -1231,3 +1231,56 @@ test('قلم غیرقابل‌پرداخت دکمه قدیمی شتاب را ن�
     expect(screen.queryByText(/فیلترشکن \(VPN\)/)).toBeNull();
     expect(screen.getByText(/سبد شامل قلمی است که قابل پرداخت نیست/)).toBeTruthy();
 });
+
+test('سایدبار تسویه سفارش: عنوان تسویه سفارش، باکس موجودی کیف نور در بالا و نمایش جداگانه تحویل‌گیرنده زیر آدرس', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+            address: {
+                recipientName: 'مهدی احمدی',
+                province: 'اصفهان',
+                city: 'اصفهان',
+                fullAddress: 'اصفهان، خیابان چهارباغ، کوچه نسیم',
+            },
+        }),
+    });
+
+    useCartStore.setState({
+        items: [
+            { id: 10, documentId: 'prod-doc-1', type: 'product', title: 'کتاب فیزیکی', price: 100, quantity: 1, slug: 'book' },
+        ],
+    });
+    previewCourseCart.mockResolvedValue({
+        couponCode: null,
+        originalTotalInNoor: 100,
+        itemDiscountInNoor: 0,
+        couponDiscountInNoor: 0,
+        shippingAmountInNoor: 20,
+        priceInNoor: 120,
+        addressSnapshot: {
+            recipientName: 'مهدی احمدی',
+            province: 'اصفهان',
+            city: 'اصفهان',
+            fullAddress: 'اصفهان، خیابان چهارباغ، کوچه نسیم',
+        },
+        items: [
+            { externalId: 'prod-doc-1', externalCourseId: 'prod-doc-1', title: 'کتاب فیزیکی', type: 'product', basePriceInNoor: 100, priceInNoor: 100, quantity: 1 },
+        ],
+    });
+
+    render(<CartPage />);
+
+    expect(await screen.findByRole('heading', { name: 'تسویه سفارش' })).toBeTruthy();
+    const walletBox = screen.getByTestId('wallet-summary-box');
+    const subtotalLabel = screen.getByText('قیمت کالاها:');
+    expect(walletBox.compareDocumentPosition(subtotalLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const addressText = screen.getByText('اصفهان، خیابان چهارباغ، کوچه نسیم');
+    expect(addressText.textContent).not.toContain('مهدی احمدی');
+    expect(addressText.textContent).not.toContain('اصفهان، اصفهان');
+    expect(screen.getByText('تحویل‌گیرنده: مهدی احمدی')).toBeTruthy();
+
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+});
