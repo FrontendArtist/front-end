@@ -114,7 +114,7 @@ describe('خرید یک دوره با نور (ByeMoney Course Purchase - TASKS/R
     purchaseCourseWithByeMoney.mockResolvedValue({
       success: false,
       insufficientBalance: true,
-      error: 'موجودی کیف پول برای خرید این دوره‌ها کافی نیست.',
+      error: 'موجودی کیف نور برای خرید این دوره‌ها کافی نیست.',
     });
 
     global.fetch.mockResolvedValue({ ok: false, json: async () => ({ message: 'دریافت درگاه ممکن نیست.' }) });

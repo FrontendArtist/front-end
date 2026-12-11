@@ -68,7 +68,7 @@ test('پارامتر موفق در نشانی بدون استعلام موفق �
     useCourseCheckoutResult.mockReturnValue({ phase: 'unknown', courses: [] });
     render(<CheckoutResultPage />);
     expect(screen.getByText('وضعیت پرداخت در حال بررسی است')).toBeTruthy();
-    expect(screen.queryByText('نور شارژشده به کیف پول شما اضافه شد.')).toBeNull();
+    expect(screen.queryByText('نور شارژشده به کیف نور شما اضافه شد.')).toBeNull();
 });
 
 test('فقط تحویل تأییدشده، موفقیت فعال‌سازی نشان می‌دهد', () => {
@@ -242,7 +242,7 @@ test('چیدمان جدید اقدام‌ها در خرید موفق: دکمه �
     expect(ordersLink.getAttribute('href')).toBe('/profile/orders');
     expect(ordersLink.className).toContain('textLink');
 
-    const walletLink = screen.getByRole('link', { name: 'کیف پول' });
+    const walletLink = screen.getByRole('link', { name: 'کیف نور' });
     expect(walletLink.getAttribute('href')).toBe('/profile/wallet');
     expect(walletLink.className).toContain('textLink');
 
@@ -256,7 +256,7 @@ test('چیدمان جدید اقدام‌ها در خرید موفق: دکمه �
     expect(screen.getByText('۱ مورد')).toBeTruthy();
 });
 
-test('چیدمان جدید اقدام‌ها در خرید ناموفق یا در حال استعلام: دکمه اصلی «کیف پول و حساب کاربری» همراه با لینک مشاهده خریدها', () => {
+test('چیدمان جدید اقدام‌ها در خرید ناموفق یا در حال استعلام: دکمه اصلی «کیف نور و حساب کاربری» همراه با لینک مشاهده خریدها', () => {
     useSearchParams.mockReturnValue(new URLSearchParams('cartId=cart-fail&status=failed'));
     useCourseCheckoutResult.mockReturnValue({
         phase: 'incomplete',
@@ -266,8 +266,8 @@ test('چیدمان جدید اقدام‌ها در خرید ناموفق یا د
     });
     render(<CheckoutResultPage />);
 
-    // دکمه اصلی در حالت ناموفق/استعلام: کیف پول و حساب کاربری
-    const primaryBtn = screen.getByRole('link', { name: 'کیف پول و حساب کاربری' });
+    // دکمه اصلی در حالت ناموفق/استعلام: کیف نور و حساب کاربری
+    const primaryBtn = screen.getByRole('link', { name: 'کیف نور و حساب کاربری' });
     expect(primaryBtn.getAttribute('href')).toBe('/profile/wallet');
     expect(primaryBtn.className).toContain('primaryButton');
 
@@ -337,7 +337,7 @@ test('بازگشت از درگاه با status=success در صورت ارجاع 
     // عدم وجود پیام قفل‌کننده و وجود هر دو دکمه
     expect(screen.queryByText(/نیازی به پرداخت/)).toBeNull();
     expect(screen.getByRole('link', { name: 'بازگشت به سبد و پرداخت مجدد' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'کیف پول و حساب کاربری' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'کیف نور و حساب کاربری' })).toBeTruthy();
 });
 
 test('برای خرید فصلی، عنوان به شکل «عنوان دوره (فصل مثلا 1)» در اقلام رسید نمایش داده می‌شود', () => {
@@ -415,7 +415,7 @@ test('بازگشت از درگاه با status=financial_review صریح مست�
     expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
     expect(screen.queryByText(/نیازی به پرداخت/)).toBeNull();
     expect(screen.getByRole('link', { name: 'بازگشت به سبد و پرداخت مجدد' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'کیف پول و حساب کاربری' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'کیف نور و حساب کاربری' })).toBeTruthy();
 });
 
 test('برای خرید فصلی، عنوان به شکل «عنوان دوره (فصل مثلا 1)» در اقلام رسید نمایش داده می‌شود', () => {
@@ -494,7 +494,7 @@ test('بازگشت از درگاه با status=pending_sync پیام در حال
     expect(screen.getByText('در حال همگام‌سازی')).toBeTruthy();
     expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
     expect(screen.getByRole('link', { name: 'بازگشت به سبد و پرداخت مجدد' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'کیف پول و حساب کاربری' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'کیف نور و حساب کاربری' })).toBeTruthy();
 });
 
 test('برای خرید فصلی، عنوان به شکل «عنوان دوره (فصل مثلا 1)» در اقلام رسید نمایش داده می‌شود', () => {

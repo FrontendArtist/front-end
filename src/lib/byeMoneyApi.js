@@ -228,7 +228,7 @@ export async function purchaseCourseWithByeMoney({ externalCourseId, externalCou
           insufficientObj.message ||
           insufficientObj.errorMessage ||
           (errorJson.title && errorJson.title !== 'خطای اعتبارسنجی' ? errorJson.title : '') ||
-          'موجودی کیف پول برای خرید این دوره‌ها کافی نیست.',
+          'موجودی کیف نور برای خرید این دوره‌ها کافی نیست.',
       };
     }
 
@@ -896,7 +896,7 @@ export async function createAdminAssistedTopUpWithByeMoney({
 }
 
 /**
- * استعلام دسته‌جمعی موجودی کیف‌پول کاربران از سامانه ByeMoney (مخصوص ادمین)
+ * استعلام دسته‌جمعی موجودی کیف نور کاربران از سامانه ByeMoney (مخصوص ادمین)
  * اندپوینت: POST /api/admin/wallets/batch-balances
  * 
  * @param {object} params
@@ -2295,7 +2295,7 @@ export const getCourseOrderSettlementPeriodOrders = ({ jwt, periodId, page = 1, 
   callCourseOrderSettlements({ jwt, path: `/${encodeURIComponent(periodId)}/orders?${pageQuery(page, pageSize)}`, signal });
 
 /**
- * گردش کیف پول کاربر جاری از Ledger بای‌مانی (جدیدترین اول)
+ * گردش کیف نور کاربر جاری از Ledger بای‌مانی (جدیدترین اول)
  * اندپوینت: GET /api/wallet/transactions?page=&pageSize=  (قرارداد I04-W)
  *
  * @param {object} params
@@ -2350,7 +2350,7 @@ export async function getWalletTransactionsWithByeMoney({ jwt, page = 1, pageSiz
     return {
       success: false,
       ...empty,
-      error: errJson.message || errJson.error || `خطا در دریافت گردش کیف پول (کد ${response.status})`,
+      error: errJson.message || errJson.error || `خطا در دریافت گردش کیف نور (کد ${response.status})`,
     };
   } catch (err) {
     console.error('[ByeMoney Get Wallet Transactions Error]:', err);

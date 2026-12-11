@@ -23,7 +23,7 @@ function RefundSummary({ data }) {
     const { regular, gift } = sumRefunds(data);
     return (
         <div className={styles.refundBox}>
-            <div className={styles.refundTitle}>مبالغ برگشتی به کیف پول:</div>
+            <div className={styles.refundTitle}>مبالغ برگشتی به کیف نور:</div>
             <ul data-testid="cancel-refund" className={styles.refundList}>
                 <li className={styles.refundItem}>
                     <span>نور عادی برگشتی: </span>

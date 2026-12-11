@@ -512,7 +512,7 @@ export default function ByeMoneyOrderView({ order, onOrderChanged }) {
                             );
                         })}
                     </ul>
-                    <p className={styles.footnote}>تأیید شارژ فقط اعتبار کیف پول را بالا می‌برد؛ وضعیت خرید در بالای صفحه است.</p>
+                    <p className={styles.footnote}>تأیید شارژ فقط اعتبار کیف نور را بالا می‌برد؛ وضعیت خرید در بالای صفحه است.</p>
                 </section>
             )}
         </>

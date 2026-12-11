@@ -29,7 +29,7 @@ export const TOPUP_STATUS_CONFIG = {
 
 export const OUTCOME_CONFIG = {
     NO_MATCHING_DEPOSIT: { label: 'واریز منطبق پیدا نشد', description: 'درخواست از انتظار خارج می‌شود و با وضعیت پرداخت نامشخص بسته می‌شود.', requiresRef: false, variant: 'warning' },
-    MANUAL_REFUND: { label: 'وجه خارج از سامانه به کاربر برگشت داده شد', description: 'مرجع برگشت وجه انجام‌شده را ثبت کنید؛ کیف پول شارژ نمی‌شود.', requiresRef: false, variant: 'info' },
+    MANUAL_REFUND: { label: 'وجه خارج از سامانه به کاربر برگشت داده شد', description: 'مرجع برگشت وجه انجام‌شده را ثبت کنید؛ کیف نور شارژ نمی‌شود.', requiresRef: false, variant: 'info' },
     PAID_AND_CONFIRMED: {
         label: 'پرداخت شده و نور شارژ شده',
         description: 'شارژ باید قبلاً از مسیر معتبر درگاه تأیید شده باشد.',

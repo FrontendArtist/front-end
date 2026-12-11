@@ -101,7 +101,7 @@ export default async function CoursePage({ params }) {
   const isUserEnrolledInCourse = isFreeCourse || Boolean(session && hasAccess) || hasPurchasedAllChapters;
   const isUserStudentOfCourse = isUserEnrolledInCourse || Boolean(session && hasPurchasedAnyChapter);
 
-  // محاسبه قیمت بر اساس وضعیت کاربر (خارجی یا ایرانی). واحد نمایش و کیف پول نور است.
+  // محاسبه قیمت بر اساس وضعیت کاربر (خارجی یا ایرانی). واحد نمایش و کیف نور است.
   const hasIntlPrice = isForeign && rawCourse.internationalPrice && Number(rawCourse.internationalPrice) > 0;
   const effectivePriceNoor = hasIntlPrice
     ? Number(rawCourse.internationalPrice)

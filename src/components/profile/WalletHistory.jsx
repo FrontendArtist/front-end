@@ -14,7 +14,7 @@ import styles from './WalletHistory.module.scss';
 const PAGE_SIZE = 20;
 
 const TYPE_LABELS = {
-    TopUp: 'شارژ کیف پول',
+    TopUp: 'شارژ کیف نور',
     Purchase: 'خرید',
     Refund: 'برگشت وجه سفارش',
     WelcomeGift: 'هدیهٔ خوش‌آمد',
@@ -75,7 +75,7 @@ export default function WalletHistory() {
         setIsLoading(true);
         setError('');
         try {
-            // کاربر تازه باید پیش از پرسش کیف پول در بای‌مانی ساخته شده باشد.
+            // کاربر تازه باید پیش از پرسش کیف نور در بای‌مانی ساخته شده باشد.
             await syncByeMoneyUser(jwt);
             const [balanceRes, txRes] = await Promise.all([
                 getWalletBalanceWithByeMoney({ jwt }),
@@ -93,10 +93,10 @@ export default function WalletHistory() {
                 setItems(previous => (targetPage === 1 ? txRes.items : [...previous, ...txRes.items]));
                 setTotalCount(txRes.totalCount);
             } else {
-                setError(txRes.error || 'دریافت گردش کیف پول ناموفق بود.');
+                setError(txRes.error || 'دریافت گردش کیف نور ناموفق بود.');
             }
         } catch {
-            setError('دریافت گردش کیف پول ناموفق بود.');
+            setError('دریافت گردش کیف نور ناموفق بود.');
         } finally {
             setIsLoading(false);
         }
@@ -113,11 +113,11 @@ export default function WalletHistory() {
     return (
         <div className={styles.wallet}>
             <div className={styles.wallet__header}>
-                <h2 className={styles.wallet__title}>کیف پول</h2>
+                <h2 className={styles.wallet__title}>کیف نور</h2>
                 <NoorRateBadge variant="whatIsNoor" align="end" />
             </div>
 
-            <section className={styles.wallet__balance} aria-label="موجودی کیف پول">
+            <section className={styles.wallet__balance} aria-label="موجودی کیف نور">
                 <div className={styles.wallet__balanceInfo}>
                     <span className={styles.wallet__balanceLabel}>موجودی فعلی</span>
                     {balance ? (
@@ -159,7 +159,7 @@ export default function WalletHistory() {
                         <line x1="12" y1="5" x2="12" y2="19" />
                         <line x1="5" y1="12" x2="19" y2="12" />
                     </svg>
-                    <span>شارژ کیف پول</span>
+                    <span>شارژ کیف نور</span>
                 </button>
             </section>
 
@@ -174,7 +174,7 @@ export default function WalletHistory() {
                 ) : error && items.length === 0 ? (
                     <div className={styles.wallet__error} role="alert">{error}</div>
                 ) : items.length === 0 ? (
-                    <div className={styles.wallet__empty}>هنوز تراکنشی در کیف پول شما ثبت نشده است.</div>
+                    <div className={styles.wallet__empty}>هنوز تراکنشی در کیف نور شما ثبت نشده است.</div>
                 ) : (
                     <>
                         <ul className={styles.wallet__list}>

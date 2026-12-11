@@ -1118,7 +1118,7 @@ test('سبد رایگان برای کالای فیزیکی و دوره: عنوا
     else delete global.fetch;
 });
 
-test('تفکیک حالت در حال بررسی موجودی و خطای دریافت موجودی کیف پول', async () => {
+test('تفکیک حالت در حال بررسی موجودی و خطای دریافت موجودی کیف نور', async () => {
     let resolveWallet;
     getWalletBalanceWithByeMoney.mockImplementation(() => new Promise((resolve) => { resolveWallet = resolve; }));
     render(<CartPage />);

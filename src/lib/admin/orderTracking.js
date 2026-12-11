@@ -28,7 +28,7 @@ export const FINANCIAL_STATUS_CONFIG = {
     Processing: {
         label: 'در حال ثبت نهایی',
         shortLabel: 'در حال ثبت',
-        tooltip: 'شارژ کیف‌پول تأیید شده و سیستم در حال نهایی‌کردن خرید است',
+        tooltip: 'شارژ کیف نور تأیید شده و سیستم در حال نهایی‌کردن خرید است',
         variant: 'warning',
         paymentStatus: 'pending_payment',
         orderStatus: 'pending',

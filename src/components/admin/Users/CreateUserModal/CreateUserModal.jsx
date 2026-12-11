@@ -160,7 +160,7 @@ export default function CreateUserModal({ onClose, onSuccess }) {
                 disabled={loading}
               />
               <span className={styles.field__hint}>
-                شناسه اصلی ورود و اتصال به کیف پول کاربر می‌باشد.
+                شناسه اصلی ورود و اتصال به کیف نور کاربر می‌باشد.
               </span>
             </div>
 

@@ -77,11 +77,11 @@ function CheckoutResultContent() {
     const courseMessage = checkout.phase === 'checking' ? (hasPhysicalItem ? 'در حال بررسی نتیجه خرید…' : 'در حال بررسی نتیجه خرید و فعال‌سازی دوره‌ها…')
         : checkout.phase === 'completed' ? (hasPhysicalItem ? 'خرید شما با موفقیت ثبت شد.' : 'خرید با موفقیت انجام شد و دسترسی همه دوره‌ها برای شما فعال است.')
         : checkout.phase === 'accessMissing' ? 'سابقه خرید در سامانه مالی وجود دارد، اما دسترسی دوره در حساب شما فعال نیست. برای بررسی و بازیابی دسترسی با پشتیبانی تماس بگیرید.'
-        : checkout.phase === 'incomplete' ? (checkout.paid ? 'پرداخت یا شارژ ثبت شده است، اما خرید دوره تکمیل نشده است. وضعیت را از کیف پول و پشتیبانی پیگیری کنید.' : 'خرید دوره تکمیل نشده است. وضعیت را از حساب کاربری پیگیری کنید.')
+        : checkout.phase === 'incomplete' ? (checkout.paid ? 'پرداخت یا شارژ ثبت شده است، اما خرید دوره تکمیل نشده است. وضعیت را از کیف نور و پشتیبانی پیگیری کنید.' : 'خرید دوره تکمیل نشده است. وضعیت را از حساب کاربری پیگیری کنید.')
         : checkout.phase === 'activating' ? (hasPhysicalItem ? 'پرداخت ثبت شد؛ در حال تکمیل سفارش هستیم.' : 'پرداخت ثبت شد؛ در حال فعال‌سازی دوره هستیم.')
         : isReviewOrPending ? reviewNoticeText
         : checkout.phase === 'paymentFailed' ? (status === 'cancel' ? 'پرداخت لغو شد؛ دوره خریداری نشده و سبد شما حفظ شده است.' : 'پرداخت تأیید نشد؛ دوره خریداری نشده و سبد شما حفظ شده است.')
-        : 'در حال حاضر تأیید وضعیت خرید ممکن نیست. وضعیت را از کیف پول و حساب کاربری پیگیری کنید.';
+        : 'در حال حاضر تأیید وضعیت خرید ممکن نیست. وضعیت را از کیف نور و حساب کاربری پیگیری کنید.';
 
     const isSuccess = isCoursePurchase ? isVerifiedCourse
         : isTopUp && topUpId ? (checkout.paid === true && checkout.phase === 'standalone') : status === 'success';
@@ -402,7 +402,7 @@ function CheckoutResultContent() {
                                 : 'در حال بررسی نتیجه پرداخت هستیم. وضعیت را از حساب کاربری پیگیری کنید.')
                             : isSuccess
                             ? isTopUp
-                                ? 'نور شارژشده به کیف پول شما اضافه شد.'
+                                ? 'نور شارژشده به کیف نور شما اضافه شد.'
                                 : 'سفارش شما با موفقیت در سیستم ثبت شد و دسترسی به دوره‌ها و خدمات خریداری‌شده فوراً برای حساب کاربری شما فعال گردید.'
                             : isCancel
                             ? 'فرایند پرداخت در درگاه بانکی سامان لغو شد. در صورت تمایل می‌توانید سفارش خود را مجدداً تکمیل فرمایید.'
@@ -643,18 +643,18 @@ function CheckoutResultContent() {
                                 : isReviewOrPending ? reviewNoticeText
                                 : checkout.phase === 'paymentFailed' ? 'سبد شما حفظ شده است؛ می‌توانید از سبد خرید دوباره اقدام کنید.'
                                 : isCheckingPurchase ? (hasPhysicalItem ? 'پرداخت شما با موفقیت ثبت شد؛ در حال تکمیل سفارش هستیم. لطفاً چند لحظه شکیبا باشید…' : 'پرداخت شما با موفقیت ثبت شد؛ در حال فعال‌سازی دسترسی دوره هستیم. لطفاً چند لحظه شکیبا باشید…')
-                                : 'برای پیگیری نتیجه، کیف پول و دوره‌های من را بررسی کنید.'}
+                                : 'برای پیگیری نتیجه، کیف نور و دوره‌های من را بررسی کنید.'}
                         </div>
                     ) : isPendingTopUp ? (
                         <div className={styles.notice}>
                             {status === 'success'
                                 ? 'پرداخت شما ثبت شده است؛ در حال بررسی و فعال‌سازی دوره هستیم. لطفاً صفحه را نبندید و چند لحظه منتظر بمانید…'
-                                : 'نتیجهٔ شارژ یا برگشت وجه هنوز قطعی نیست. وضعیت را از کیف پول و پشتیبانی پیگیری کنید.'}
+                                : 'نتیجهٔ شارژ یا برگشت وجه هنوز قطعی نیست. وضعیت را از کیف نور و پشتیبانی پیگیری کنید.'}
                         </div>
                     ) : isSuccess ? (
                         <div className={styles.notice}>
                             {isTopUp
-                                ? 'نتیجهٔ شارژ در کیف پول شما ثبت شد.'
+                                ? 'نتیجهٔ شارژ در کیف نور شما ثبت شد.'
                                 : 'رسید پرداخت برای شما صادر شد. می‌توانید در پنل کاربری، سوابق سفارشات و محتوای دوره‌های خود را مشاهده و دریافت نمایید.'}
                         </div>
                     ) : isPending ? (
@@ -689,7 +689,7 @@ function CheckoutResultContent() {
                                         </Link>
                                         <div className={styles.textLinks}>
                                             <Link href="/profile/wallet" className={styles.textLink}>
-                                                کیف پول
+                                                کیف نور
                                             </Link>
                                         </div>
                                     </>
@@ -705,7 +705,7 @@ function CheckoutResultContent() {
                                             </Link>
                                             <span className={styles.textLinkDot}>•</span>
                                             <Link href="/profile/wallet" className={styles.textLink}>
-                                                کیف پول
+                                                کیف نور
                                             </Link>
                                         </div>
                                     </>
@@ -719,7 +719,7 @@ function CheckoutResultContent() {
                                         </Link>
                                         <Link href="/profile/wallet" className={styles.secondaryButton}>
                                             <Wallet size={18} />
-                                            کیف پول و حساب کاربری
+                                            کیف نور و حساب کاربری
                                         </Link>
                                     </div>
                                     <div className={styles.textLinks}>
@@ -744,7 +744,7 @@ function CheckoutResultContent() {
                                 <>
                                     <Link href="/profile/wallet" className={styles.primaryButton}>
                                         <Wallet size={18} />
-                                        کیف پول و حساب کاربری
+                                        کیف نور و حساب کاربری
                                     </Link>
                                     <div className={styles.textLinks}>
                                         {checkout.phase === 'paymentFailed' && (
@@ -775,7 +775,7 @@ function CheckoutResultContent() {
                                 <>
                                     <Link href="/profile/wallet" className={styles.primaryButton}>
                                         <Wallet size={18} />
-                                        کیف پول و حساب کاربری
+                                        کیف نور و حساب کاربری
                                     </Link>
                                     <div className={styles.textLinks}>
                                         <Link href="/" className={styles.textLink}>
@@ -817,7 +817,7 @@ function CheckoutResultContent() {
                                     </Link>
                                     <Link href="/profile/wallet" className={styles.secondaryButton}>
                                         <Wallet size={18} />
-                                        کیف پول و حساب کاربری
+                                        کیف نور و حساب کاربری
                                     </Link>
                                 </div>
                                 <div className={styles.textLinks}>
@@ -834,7 +834,7 @@ function CheckoutResultContent() {
                             <>
                                 <Link href="/profile/wallet" className={styles.primaryButton}>
                                     <Wallet size={18} />
-                                    کیف پول و حساب کاربری
+                                    کیف نور و حساب کاربری
                                 </Link>
                                 <div className={styles.textLinks}>
                                     <Link href="/profile/purchases" className={styles.textLink}>
@@ -851,7 +851,7 @@ function CheckoutResultContent() {
                                 <>
                                     <Link href="/profile/wallet" className={styles.primaryButton}>
                                         <Wallet size={18} />
-                                        کیف پول و حساب کاربری
+                                        کیف نور و حساب کاربری
                                     </Link>
                                     <div className={styles.textLinks}>
                                         <Link href="/" className={styles.textLink}>
