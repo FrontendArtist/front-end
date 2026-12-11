@@ -74,7 +74,7 @@ export async function getProductCategoryPath(slug) {
   return withErrorHandling(
     async () => {
       const res = await apiClient(
-        `/api/products?filters[slug][$eq]=${encodeURIComponent(slug)}&fields[0]=slug&populate[categories][fields][0]=slug&populate[categories][populate][parent][fields][0]=slug`,
+        `/api/products?status=published&filters[slug][$eq]=${encodeURIComponent(slug)}&fields[0]=slug&populate[categories][fields][0]=slug&populate[categories][populate][parent][fields][0]=slug`,
         PRODUCT_CACHE_OPTIONS
       );
 
