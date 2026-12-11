@@ -1,58 +1,94 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { submitComment } from '@/lib/commentsApi';
+import {
+    calculateRatingStats,
+    countCommentsAndReplies,
+    sortComments,
+    toPersianDigits,
+} from '../commentUtils';
+
+const PAGE_SIZE = 10;
 
 export const useCommentsManager = ({ entityType, entityId, initialComments, session }) => {
     const [comments, setComments] = useState(initialComments);
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [replyingTo, setReplyingTo] = useState(null);
     const [submitStatus, setSubmitStatus] = useState('idle');
     const [errorMessage, setErrorMessage] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({ rating: '', name: '', content: '' });
 
-    const [name, setName] = useState('');
-    const [content, setContent] = useState('');
+    const [name, setNameState] = useState('');
+    const [content, setContentState] = useState('');
     const [rating, setRating] = useState(0);
     const [hoveredRating, setHoveredRating] = useState(0);
 
+    // Sorting & pagination
+    const [sortBy, setSortByState] = useState('newest');
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+    // Inline reply state (independent from main review form; no star rating required)
+    const [replyingTo, setReplyingTo] = useState(null);
+    const [replyName, setReplyNameState] = useState('');
+    const [replyContent, setReplyContentState] = useState('');
+    const [isSubmittingReply, setIsSubmittingReply] = useState(false);
+    const [replyError, setReplyError] = useState('');
+    const [replySuccessTargetId, setReplySuccessTargetId] = useState(null);
+
+    const submitTimerRef = useRef(null);
+    const replySuccessTimerRef = useRef(null);
+
     useEffect(() => {
-        if (session?.user?.name && !name) {
-            setName(session.user.name);
+        setComments(initialComments);
+    }, [initialComments]);
+
+    useEffect(() => {
+        const fullName = [session?.user?.firstName, session?.user?.lastName]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+        const displayName = fullName || session?.user?.name || session?.user?.username || '';
+        if (displayName) {
+            setNameState((prev) => prev || displayName);
+            setReplyNameState((prev) => prev || displayName);
         }
     }, [session]);
 
-    const totalCommentsCount = useMemo(() => {
-        const getCount = (items) => {
-            if (!Array.isArray(items)) return 0;
-            return items.reduce((acc, item) => acc + 1 + getCount(item.replies), 0);
+    useEffect(() => {
+        return () => {
+            if (submitTimerRef.current) clearTimeout(submitTimerRef.current);
+            if (replySuccessTimerRef.current) clearTimeout(replySuccessTimerRef.current);
         };
-        return getCount(comments);
-    }, [comments]);
+    }, []);
 
-    const ratingStats = useMemo(() => {
-        if (!Array.isArray(comments) || comments.length === 0) return { avg: 0, count: 0 };
+    const {
+        rootCount: rootCommentsCount,
+        repliesCount,
+        totalCount: totalCommentsCount,
+    } = useMemo(() => countCommentsAndReplies(comments), [comments]);
 
-        let totalRating = 0;
-        let ratedCount = 0;
+    const ratingStats = useMemo(() => calculateRatingStats(comments), [comments]);
 
-        const processRatings = (items) => {
-            items.forEach((item) => {
-                if (item.rating && item.rating > 0) {
-                    totalRating += Number(item.rating);
-                    ratedCount += 1;
-                }
-                if (item.replies && item.replies.length > 0) {
-                    processRatings(item.replies);
-                }
-            });
-        };
+    const sortedComments = useMemo(
+        () => sortComments(comments, sortBy),
+        [comments, sortBy]
+    );
 
-        processRatings(comments);
+    const visibleComments = useMemo(
+        () => sortedComments.slice(0, visibleCount),
+        [sortedComments, visibleCount]
+    );
 
-        return {
-            avg: ratedCount > 0 ? (totalRating / ratedCount).toFixed(1) : 0,
-            count: ratedCount
-        };
-    }, [comments]);
+    const hasMoreComments = visibleCount < sortedComments.length;
+    const remainingCommentsCount = Math.max(0, sortedComments.length - visibleCount);
+
+    const setSortBy = (nextSort) => {
+        setSortByState(nextSort);
+        setVisibleCount(PAGE_SIZE);
+    };
+
+    const handleShowMore = () => {
+        setVisibleCount((prev) => prev + PAGE_SIZE);
+    };
 
     const replyingAuthorName = useMemo(() => {
         if (!replyingTo) return null;
@@ -80,8 +116,35 @@ export const useCommentsManager = ({ entityType, entityId, initialComments, sess
     const isNameValid = name.trim().length >= 2;
     const isFormValid = isContentValid && rating > 0 && isNameValid;
 
+    const setName = (value) => {
+        setNameState(value);
+        if (fieldErrors.name) {
+            setFieldErrors((prev) => ({ ...prev, name: '' }));
+        }
+    };
+
+    const setContent = (value) => {
+        setContentState(value);
+        if (fieldErrors.content) {
+            setFieldErrors((prev) => ({ ...prev, content: '' }));
+        }
+    };
+
     const handleRatingClick = (value) => {
         setRating(value);
+        if (fieldErrors.rating) {
+            setFieldErrors((prev) => ({ ...prev, rating: '' }));
+        }
+    };
+
+    const setReplyName = (value) => {
+        setReplyNameState(value);
+        if (replyError) setReplyError('');
+    };
+
+    const setReplyContent = (value) => {
+        setReplyContentState(value);
+        if (replyError) setReplyError('');
     };
 
     const handleSubmit = async (e) => {
@@ -93,12 +156,27 @@ export const useCommentsManager = ({ entityType, entityId, initialComments, sess
             return;
         }
 
-        if (!isFormValid) {
-            setErrorMessage('لطفاً تمام فیلدهای الزامی (امتیاز، نام و متن نظر) را پر کنید');
-            setSubmitStatus('error');
+        const nextErrors = { rating: '', name: '', content: '' };
+        if (rating <= 0) {
+            nextErrors.rating = 'لطفاً امتیاز خود را با انتخاب ستاره مشخص کنید.';
+        }
+        if (name.trim().length < 2) {
+            nextErrors.name = 'لطفاً نام خود را وارد کنید (حداقل ۲ حرف).';
+        }
+        if (contentLength < MIN_CONTENT_LENGTH) {
+            nextErrors.content = `متن دیدگاه باید حداقل ${toPersianDigits(MIN_CONTENT_LENGTH)} کاراکتر باشد.`;
+        } else if (contentLength > MAX_CONTENT_LENGTH) {
+            nextErrors.content = `متن دیدگاه نمی‌تواند بیشتر از ${toPersianDigits(MAX_CONTENT_LENGTH)} کاراکتر باشد.`;
+        }
+
+        if (nextErrors.rating || nextErrors.name || nextErrors.content) {
+            setFieldErrors(nextErrors);
+            setSubmitStatus('idle');
+            setErrorMessage('');
             return;
         }
 
+        setFieldErrors({ rating: '', name: '', content: '' });
         setIsSubmitting(true);
         setSubmitStatus('idle');
         setErrorMessage('');
@@ -110,20 +188,18 @@ export const useCommentsManager = ({ entityType, entityId, initialComments, sess
                 rating,
                 entityType,
                 entityId,
-                parentId: replyingTo
             };
 
             await submitComment(commentData);
 
             setSubmitStatus('success');
-            setContent('');
+            setContentState('');
             setRating(0);
-            setReplyingTo(null);
 
-            setTimeout(() => {
+            if (submitTimerRef.current) clearTimeout(submitTimerRef.current);
+            submitTimerRef.current = setTimeout(() => {
                 setSubmitStatus('idle');
             }, 6000);
-
         } catch (error) {
             console.error('Error submitting comment:', error);
             setErrorMessage(error.message || 'خطا در ارسال نظر. لطفاً دوباره تلاش کنید.');
@@ -134,15 +210,77 @@ export const useCommentsManager = ({ entityType, entityId, initialComments, sess
     };
 
     const handleReply = (commentId) => {
-        setReplyingTo(commentId);
-        const formElement = document.getElementById('comment-form');
-        if (formElement) {
-            formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        setReplyError('');
+        setReplySuccessTargetId(null);
+        setReplyingTo((prev) => {
+            if (prev === commentId) return null;
+            return commentId;
+        });
+        const fullName = [session?.user?.firstName, session?.user?.lastName]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+        const fallbackName = fullName || session?.user?.name || session?.user?.username || '';
+        setReplyNameState((prev) => prev || name.trim() || fallbackName);
+        setReplyContentState('');
     };
 
     const handleCancelReply = () => {
         setReplyingTo(null);
+        setReplyError('');
+        setReplyContentState('');
+    };
+
+    const handleInlineReplySubmit = async (parentId) => {
+        if (!session) {
+            setReplyError('برای ارسال پاسخ ابتدا باید وارد حساب کاربری خود شوید.');
+            return;
+        }
+
+        const trimmedName = replyName.trim();
+        const trimmedContent = replyContent.trim();
+
+        if (trimmedName.length < 2) {
+            setReplyError('لطفاً نام خود را وارد کنید (حداقل ۲ حرف).');
+            return;
+        }
+
+        if (trimmedContent.length < MIN_CONTENT_LENGTH) {
+            setReplyError(`متن پاسخ باید حداقل ${toPersianDigits(MIN_CONTENT_LENGTH)} کاراکتر باشد.`);
+            return;
+        }
+
+        if (trimmedContent.length > MAX_CONTENT_LENGTH) {
+            setReplyError(`متن پاسخ نمی‌تواند بیشتر از ${toPersianDigits(MAX_CONTENT_LENGTH)} کاراکتر باشد.`);
+            return;
+        }
+
+        setIsSubmittingReply(true);
+        setReplyError('');
+
+        try {
+            await submitComment({
+                name: trimmedName,
+                content: trimmedContent,
+                entityType,
+                entityId,
+                parentId,
+            });
+
+            setReplyContentState('');
+            setReplyingTo(null);
+            setReplySuccessTargetId(parentId);
+
+            if (replySuccessTimerRef.current) clearTimeout(replySuccessTimerRef.current);
+            replySuccessTimerRef.current = setTimeout(() => {
+                setReplySuccessTargetId(null);
+            }, 6000);
+        } catch (error) {
+            console.error('Error submitting reply:', error);
+            setReplyError(error.message || 'خطا در ارسال پاسخ. لطفاً دوباره تلاش کنید.');
+        } finally {
+            setIsSubmittingReply(false);
+        }
     };
 
     return {
@@ -152,6 +290,7 @@ export const useCommentsManager = ({ entityType, entityId, initialComments, sess
         replyingTo,
         submitStatus,
         errorMessage,
+        fieldErrors,
         name,
         setName,
         content,
@@ -159,9 +298,25 @@ export const useCommentsManager = ({ entityType, entityId, initialComments, sess
         rating,
         hoveredRating,
         setHoveredRating,
+        rootCommentsCount,
+        repliesCount,
         totalCommentsCount,
         ratingStats,
+        sortBy,
+        setSortBy,
+        sortedComments,
+        visibleComments,
+        hasMoreComments,
+        remainingCommentsCount,
+        handleShowMore,
         replyingAuthorName,
+        replyName,
+        setReplyName,
+        replyContent,
+        setReplyContent,
+        isSubmittingReply,
+        replyError,
+        replySuccessTargetId,
         contentLength,
         isContentValid,
         isFormValid,
@@ -170,6 +325,7 @@ export const useCommentsManager = ({ entityType, entityId, initialComments, sess
         handleRatingClick,
         handleSubmit,
         handleReply,
-        handleCancelReply
+        handleCancelReply,
+        handleInlineReplySubmit,
     };
 };
