@@ -160,7 +160,7 @@ export default function ClosedParcelRefundControl({
             )}
             {canAct && !open && (
                 <p className={badgeStyles.item_card__hint}>
-                    پروندهٔ این مرسوله بدون تسویه بسته شده است؛ در صورت لزوم بازگشت نور به کیف‌پول خریدار را دستی ثبت کنید.
+                    پروندهٔ این مرسوله بدون تسویه بسته شده است؛ در صورت لزوم بازگشت نور به کیف نور خریدار را دستی ثبت کنید.
                 </p>
             )}
             {showDetails && (amount != null || at || shownReason) && (

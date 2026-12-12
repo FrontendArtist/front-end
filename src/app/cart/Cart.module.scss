@@ -401,21 +401,30 @@
     border-radius: var(--radius-card);
     border: 1px solid fade(var(--color-primary), 20%);
     box-shadow: var(--shadow-card-strong);
-    padding: 16px 18px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
 
     @include respond(md) {
-        padding: 14px 16px;
-        gap: 10px;
+        padding: 16px;
+        gap: 12px;
     }
+}
+
+.summaryHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid fade(var(--color-primary), 16%);
 }
 
 .summaryGroup {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 10px;
 
     @include respond(md) {
         gap: 8px;
@@ -427,7 +436,7 @@
     font-size: var(--font-lg);
     color: var(--color-text-primary);
     margin: 0;
-    padding-bottom: 4px;
+    padding: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -461,6 +470,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     font-size: 0.825rem;
     color: var(--color-card-text);
 
@@ -468,6 +478,29 @@
         color: var(--color-text-primary);
         font-weight: var(--font-weight-bold);
     }
+}
+
+.summaryRowDiscount {
+    color: var(--color-success);
+}
+
+.summaryRowDeducted {
+    color: var(--color-blue-light);
+}
+
+.freeShippingBadge {
+    color: var(--color-success);
+    font-weight: 600;
+}
+
+.summaryMutedValue {
+    color: var(--color-text-secondary);
+    font-size: 0.78rem;
+}
+
+.ltrInline {
+    direction: ltr;
+    display: inline-flex;
 }
 
 .couponSection {
@@ -486,7 +519,12 @@
 .summaryTotal {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--color-text-primary);
@@ -511,7 +549,8 @@
     align-items: center;
     gap: 6px;
     padding: 2px 0;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--color-card-text);
+    opacity: 0.88;
     font-size: 0.725rem;
     line-height: 1.35;
     margin: 2px 0;
@@ -519,13 +558,13 @@
 
     svg {
         flex-shrink: 0;
-        color: #f59e0b;
+        color: var(--color-warning-amber);
         width: 13px;
         height: 13px;
     }
 
     strong {
-        color: #fbbf24;
+        color: var(--color-warning-amber);
         font-weight: 600;
     }
 }
@@ -533,12 +572,13 @@
 .checkoutButton {
     display: inline-block;
     width: 100%;
-    padding: 10px 18px;
+    padding: 12px 18px;
+    min-height: 46px;
     background: linear-gradient(135deg, #ffd166e6, #f59e0be6);
     color: var(--color-overlay);
     border: none;
     border-radius: var(--border-radius);
-    font-size: var(--font-sm);
+    font-size: 0.9rem;
     font-weight: var(--font-weight-bold);
     text-decoration: none;
     text-align: center;
@@ -556,19 +596,133 @@
         transform: translateY(0);
     }
 
+    &:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+    }
+
     @include respond(md) {
-        padding: 9px 16px;
+        padding: 10px 16px;
+        min-height: 42px;
         font-size: var(--font-xs);
     }
 }
 
-// وضعیت کیف پول و تسویه پرداخت - لیست بدون کادر اضافه
+// باکس مجزای موجودی کیف نور در بالای سایدبار
+.walletBox {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 26%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.walletBoxSufficient {
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-success) 32%, transparent);
+}
+
+.walletBoxShortfall {
+    background: color-mix(in srgb, var(--color-warning-amber) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-warning-amber) 34%, transparent);
+}
+
+.walletBoxHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.walletBoxLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+
+    svg {
+        width: 16px;
+        height: 16px;
+        color: var(--color-gold);
+        flex-shrink: 0;
+    }
+}
+
+.walletBoxValue {
+    font-size: 0.92rem;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
+}
+
 .walletSection,
 .walletCard {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-top: 2px;
+}
+
+.walletSufficientNote {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--color-success);
+    text-align: right;
+    line-height: 1.4;
+
+    svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+    }
+}
+
+.walletShortfallRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed color-mix(in srgb, var(--color-warning-amber) 35%, transparent);
+    font-size: 0.78rem;
+    color: var(--color-card-text);
+
+    strong {
+        color: var(--color-warning-amber);
+        font-weight: var(--font-weight-bold);
+    }
+}
+
+.awaitingTopUpLinkWrap {
+    margin-top: 4px;
+}
+
+.awaitingTopUpLink {
+    color: var(--color-blue-light);
+    text-decoration: underline;
+    font-size: 0.75rem;
+}
+
+.guestNotice {
+    margin: 2px 0 0;
+    padding: 9px 11px;
+    background: color-mix(in srgb, var(--color-blue) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-blue) 28%, transparent);
+    border-radius: 10px;
+    color: var(--color-card-text);
+    font-size: 0.76rem;
+    line-height: 1.5;
+    text-align: right;
 }
 
 .awaitingTopUpNotice {
@@ -909,16 +1063,16 @@
     }
 }
 
-// نمایش خلاصه آدرس تحویل سفارش - بدون کادر اضافه
+// نمایش خلاصه آدرس تحویل سفارش
 .addressSummaryCard {
-    margin: 2px 0;
-    padding: 2px 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
+    margin: 0;
+    padding: 11px 13px;
+    background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 16%, transparent);
+    border-radius: 12px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     font-size: 0.775rem;
 }
 
@@ -926,12 +1080,23 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
 }
 
 .addressSummaryTitle {
-    font-weight: var(--font-weight-medium);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: var(--font-weight-bold);
     font-size: 0.8rem;
-    color: var(--color-card-text);
+    color: var(--color-text-primary);
+
+    svg {
+        width: 14px;
+        height: 14px;
+        color: var(--color-gold);
+        flex-shrink: 0;
+    }
 }
 
 .changeAddressBtn {
@@ -951,10 +1116,16 @@
 
 .addressSummaryText {
     margin: 0;
-    color: var(--color-text-primary);
-    line-height: 1.4;
+    color: var(--color-card-text);
+    line-height: 1.5;
     word-break: break-word;
     font-size: 0.775rem;
+}
+
+.addressRecipient {
+    font-size: 0.74rem;
+    color: var(--color-text-secondary);
+    line-height: 1.4;
 }
 
 // اقلام خریداری‌شده در سبد

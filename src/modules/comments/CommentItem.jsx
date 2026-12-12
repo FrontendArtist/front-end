@@ -9,17 +9,33 @@ import {
     ChevronUp,
     ShieldCheck,
     MessageSquare,
-    CornerDownLeft
+    CornerDownLeft,
+    Send,
+    Loader2,
+    X,
+    CheckCircle2,
+    AlertCircle,
+    LogIn,
 } from 'lucide-react';
+import { isOfficialAdminComment, toPersianDigits } from './commentUtils';
 import styles from './CommentItem.module.scss';
 
 /**
- * CommentItem - Recursive component for rendering individual comments
+ * CommentItem - Recursive component for rendering individual comments & inline replies.
  * Standardizes nested replies to eliminate box-in-box clutter.
  */
-const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
+const CommentItem = ({
+    comment,
+    onReply,
+    depth = 0,
+    parentAuthor = null,
+    inlineReply = null,
+}) => {
     const MAX_DEPTH = 3;
-    const [showReplies, setShowReplies] = useState(true);
+    const replies = Array.isArray(comment?.replies) ? comment.replies : [];
+    const [showReplies, setShowReplies] = useState(() =>
+        depth === 0 ? replies.length <= 3 : true
+    );
 
     if (!comment) {
         return null;
@@ -33,16 +49,16 @@ const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
         rating = 0,
         user = { username: 'کاربر مهمان' },
         createdAt,
-        replies = []
     } = comment;
 
-    const displayUsername = name || user.username || 'کاربر مهمان';
+    const commentKey = documentId || id;
+    const displayUsername = name || user?.username || 'کاربر مهمان';
 
     const formattedDate = createdAt
         ? new Date(createdAt).toLocaleDateString('fa-IR', {
             year: 'numeric',
             month: 'long',
-            day: 'numeric'
+            day: 'numeric',
         })
         : '';
 
@@ -59,29 +75,44 @@ const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
     };
 
     const handleReplyClick = () => {
-        if (onReply && (documentId || id)) {
-            onReply(documentId || id);
+        if (onReply && commentKey) {
+            onReply(commentKey);
         }
     };
 
-    const isAdmin = displayUsername.includes('مدیر') || displayUsername.includes('طرح الهی') || user.role === 'admin';
+    const isAdmin = isOfficialAdminComment(comment);
     const isReply = depth > 0;
     const isAlreadyAdminText = displayUsername.trim() === 'مدیریت' || displayUsername.trim() === 'مدیر';
 
+    const isReplyingHere = Boolean(inlineReply && inlineReply.activeReplyId === commentKey);
+    const isReplySuccessHere = Boolean(inlineReply && inlineReply.replySuccessTargetId === commentKey);
+    const replyContentLength = (inlineReply?.replyContent || '').trim().length;
+
+    const handleInlineFormSubmit = (e) => {
+        e.preventDefault();
+        if (inlineReply?.onSubmitReply && commentKey) {
+            inlineReply.onSubmitReply(commentKey);
+        }
+    };
+
     return (
         <div
-            className={`${styles.commentNode} ${isReply ? styles.isReply : styles.isMainComment}`}
+            className={`${styles.commentNode} ${isReply ? styles.isReply : styles.isMainComment} ${isReply && isAdmin ? styles.isAdminReply : ''}`}
             data-depth={depth}
         >
             <div className={styles.commentContentWrapper}>
                 <div className={styles.commentHeader}>
                     <div className={styles.userInfo}>
                         <div className={`${styles.avatar} ${isAdmin ? styles.adminAvatar : ''}`}>
-                            {avatarLetter}
+                            {isAdmin ? (
+                                <ShieldCheck className={styles.adminAvatarIcon} aria-hidden="true" />
+                            ) : (
+                                avatarLetter
+                            )}
                         </div>
                         <div className={styles.userMeta}>
                             <div className={styles.usernameRow}>
-                                {isAlreadyAdminText ? (
+                                {isAlreadyAdminText && isAdmin ? (
                                     <span className={styles.adminBadge}>
                                         <ShieldCheck className={styles.badgeIcon} />
                                         مدیریت
@@ -98,6 +129,13 @@ const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
                                     </>
                                 )}
 
+                                {isReply && parentAuthor && (
+                                    <span className={styles.replyToTag}>
+                                        <CornerDownLeft className={styles.replyToIcon} />
+                                        <span>در پاسخ به</span>
+                                        <strong>{parentAuthor}</strong>
+                                    </span>
+                                )}
                             </div>
                             {formattedDate && (
                                 <time className={styles.timestamp}>
@@ -111,7 +149,7 @@ const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
                     {rating > 0 && depth === 0 && (
                         <div className={styles.ratingBadge}>
                             <div className={styles.stars}>{renderStars()}</div>
-                            <span className={styles.ratingNum}>{rating}</span>
+                            <span className={styles.ratingNum}>{toPersianDigits(rating)}</span>
                         </div>
                     )}
                 </div>
@@ -125,11 +163,12 @@ const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
                         <button
                             type="button"
                             onClick={handleReplyClick}
-                            className={styles.replyBtn}
+                            className={`${styles.replyBtn} ${isReplyingHere ? styles.replyBtnActive : ''}`}
                             aria-label={`پاسخ به ${displayUsername}`}
+                            aria-expanded={isReplyingHere}
                         >
                             <Reply className={styles.replyIcon} />
-                            <span>پاسخ</span>
+                            <span>{isReplyingHere ? 'بستن پاسخ' : 'پاسخ'}</span>
                         </button>
                     )}
 
@@ -145,10 +184,119 @@ const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
                             ) : (
                                 <ChevronDown className={styles.chevronIcon} />
                             )}
-                            <span>{replies.length} پاسخ</span>
+                            <span>
+                                {showReplies
+                                    ? `مخفی کردن پاسخ‌ها (${toPersianDigits(replies.length)})`
+                                    : `مشاهده ${toPersianDigits(replies.length)} پاسخ`}
+                            </span>
                         </button>
                     )}
                 </div>
+
+                {isReplySuccessHere && (
+                    <div className={styles.inlineReplySuccess} role="status">
+                        <CheckCircle2 className={styles.inlineSuccessIcon} />
+                        <span>پاسخ شما ثبت شد و پس از تأیید مدیریت نمایش داده می‌شود.</span>
+                    </div>
+                )}
+
+                {isReplyingHere && (
+                    <div className={styles.inlineReplyBox}>
+                        {!inlineReply.isLoggedIn ? (
+                            <div className={styles.inlineReplyGuest}>
+                                <span className={styles.inlineGuestText}>
+                                    برای ارسال پاسخ به <strong>{displayUsername}</strong> ابتدا وارد حساب خود شوید.
+                                </span>
+                                <div className={styles.inlineGuestActions}>
+                                    <button
+                                        type="button"
+                                        className={styles.inlineLoginBtn}
+                                        onClick={() => inlineReply.onOpenAuthModal?.()}
+                                    >
+                                        <LogIn className={styles.inlineBtnIcon} />
+                                        <span>ورود / ثبت‌نام</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={styles.inlineReplyCancel}
+                                        onClick={inlineReply.onCancelReply}
+                                    >
+                                        <X className={styles.inlineBtnIcon} />
+                                        <span>انصراف</span>
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <form className={styles.inlineReplyForm} onSubmit={handleInlineFormSubmit}>
+                                <div className={styles.inlineReplyHeader}>
+                                    <span className={styles.inlineReplyTitle}>
+                                        <CornerDownLeft className={styles.inlineReplyTitleIcon} />
+                                        در پاسخ به <strong>{displayUsername}</strong>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className={styles.inlineReplyCancel}
+                                        onClick={inlineReply.onCancelReply}
+                                        disabled={inlineReply.isSubmittingReply}
+                                    >
+                                        <X className={styles.inlineBtnIcon} />
+                                        <span>انصراف</span>
+                                    </button>
+                                </div>
+
+                                {inlineReply.replyError && (
+                                    <div className={styles.inlineReplyError} role="alert">
+                                        <AlertCircle className={styles.inlineErrorIcon} />
+                                        <span>{inlineReply.replyError}</span>
+                                    </div>
+                                )}
+
+                                <input
+                                    type="text"
+                                    className={styles.inlineReplyInput}
+                                    value={inlineReply.replyName}
+                                    onChange={(e) => inlineReply.setReplyName(e.target.value)}
+                                    placeholder="نام و نام خانوادگی..."
+                                    disabled={inlineReply.isSubmittingReply}
+                                    maxLength={50}
+                                />
+
+                                <textarea
+                                    className={styles.inlineReplyTextarea}
+                                    value={inlineReply.replyContent}
+                                    onChange={(e) => inlineReply.setReplyContent(e.target.value)}
+                                    placeholder={`پاسخ خود به ${displayUsername} را بنویسید... (حداقل ${toPersianDigits(inlineReply.minLength)} کاراکتر)`}
+                                    disabled={inlineReply.isSubmittingReply}
+                                    maxLength={inlineReply.maxLength}
+                                    autoFocus
+                                />
+
+                                <div className={styles.inlineReplyFooter}>
+                                    <span className={styles.inlineCharCount}>
+                                        {toPersianDigits(replyContentLength)} / {toPersianDigits(inlineReply.maxLength)} کاراکتر
+                                    </span>
+                                    <button
+                                        type="submit"
+                                        className={styles.inlineReplySubmit}
+                                        disabled={inlineReply.isSubmittingReply}
+                                    >
+                                        {inlineReply.isSubmittingReply ? (
+                                            <>
+                                                <Loader2 className={styles.inlineSpinner} />
+                                                <span>در حال ارسال...</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Send className={styles.inlineBtnIcon} />
+                                                <span>ارسال پاسخ</span>
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Threaded Nested Replies */}
@@ -162,6 +310,7 @@ const CommentItem = ({ comment, onReply, depth = 0, parentAuthor = null }) => {
                                 onReply={onReply}
                                 depth={depth + 1}
                                 parentAuthor={displayUsername}
+                                inlineReply={inlineReply}
                             />
                         ))
                     ) : (

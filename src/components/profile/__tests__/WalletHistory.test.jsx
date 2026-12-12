@@ -61,7 +61,7 @@ describe('WalletHistory', () => {
         render(<WalletHistory />);
 
         expect(await screen.findByText('خرید')).toBeInTheDocument();
-        expect(screen.getByText('شارژ کیف پول', { selector: '.wallet__type' })).toBeInTheDocument();
+        expect(screen.getByText('شارژ کیف نور', { selector: '.wallet__type' })).toBeInTheDocument();
         expect(screen.getByText('−۵۰')).toBeInTheDocument();
         expect(screen.getByText('+۱۰۰')).toBeInTheDocument();
         expect(screen.getByText(/شامل ۳۰ نور هدیه/)).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe('WalletHistory', () => {
         fireEvent.click(whatIsNoorBtn);
         expect(screen.getByRole('tooltip')).toHaveTextContent('واحد اعتبار و پرداخت در طرح الهی');
 
-        fireEvent.click(screen.getByRole('button', { name: /شارژ کیف پول/ }));
+        fireEvent.click(screen.getByRole('button', { name: /شارژ کیف نور/ }));
         expect(screen.getByTestId('light-topup-modal')).toHaveAttribute('data-current-light', '80');
     });
 
@@ -105,7 +105,7 @@ describe('WalletHistory', () => {
 
         render(<WalletHistory />);
 
-        expect(await screen.findByText('هنوز تراکنشی در کیف پول شما ثبت نشده است.')).toBeInTheDocument();
+        expect(await screen.findByText('هنوز تراکنشی در کیف نور شما ثبت نشده است.')).toBeInTheDocument();
     });
 
     it('shows error state', async () => {
@@ -130,7 +130,7 @@ describe('WalletHistory', () => {
         await waitFor(() => expect(getWalletTransactionsWithByeMoney)
             .toHaveBeenLastCalledWith({ jwt: 'user-jwt', page: 2, pageSize: 20 }));
         expect(await screen.findByText('خرید')).toBeInTheDocument();
-        expect(screen.getByText('شارژ کیف پول', { selector: '.wallet__type' })).toBeInTheDocument();
+        expect(screen.getByText('شارژ کیف نور', { selector: '.wallet__type' })).toBeInTheDocument();
         await waitFor(() => expect(screen.queryByText('نمایش بیشتر')).not.toBeInTheDocument());
     });
 
@@ -168,7 +168,7 @@ describe('WalletHistory', () => {
 
         expect(await screen.findByText('شارژ از درگاه')).toBeInTheDocument();
         expect(screen.getByText('شارژ کارت‌به‌کارت (ثبت مدیر)')).toBeInTheDocument();
-        expect(screen.getAllByText('شارژ کیف پول', { selector: '.wallet__type' })).toHaveLength(2);
+        expect(screen.getAllByText('شارژ کیف نور', { selector: '.wallet__type' })).toHaveLength(2);
     });
 
     it('tells the user when the balance cannot be loaded', async () => {

@@ -16,5 +16,5 @@ export function normalizeReviewMinutes(value) {
 
 export function buildReviewNoticeText(minutes = DEFAULT_REVIEW_MINUTES) {
     const digits = String(normalizeReviewMinutes(minutes)).replace(/\d/g, d => FA_DIGITS[d]);
-    return `در حال بررسی؛ در صورت کسر وجه، نور به کیف پول اضافه می‌شود؛ می‌توانید حدود ${digits} دقیقه صبر کنید یا دوباره پرداخت کنید.`;
+    return `در حال بررسی؛ در صورت کسر وجه، نور به کیف نور اضافه می‌شود؛ می‌توانید حدود ${digits} دقیقه صبر کنید یا دوباره پرداخت کنید.`;
 }

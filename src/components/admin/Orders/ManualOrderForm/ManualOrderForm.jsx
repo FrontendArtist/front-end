@@ -279,7 +279,7 @@ export default function ManualOrderForm({ initialCourses = [] }) {
     // ── بازخورد موفقیت شارژ کاربر ─────────────────────────────────────────
     const handleTopUpSuccess = () => {
         setShowTopUpModal(false);
-        addToast('کیف پول کاربر با موفقیت شارژ شد.', 'success');
+        addToast('کیف نور کاربر با موفقیت شارژ شد.', 'success');
         if (selectedUser) {
             fetchUserBalance(selectedUser);
         }
@@ -682,7 +682,7 @@ export default function ManualOrderForm({ initialCourses = [] }) {
                                             type="button"
                                             className={styles.refreshBtn}
                                             onClick={() => fetchUserBalance(selectedUser)}
-                                            title="به‌روزرسانی موجودی کیف پول"
+                                            title="به‌روزرسانی موجودی کیف نور"
                                         >
                                             <RefreshCw size={13} />
                                         </button>

@@ -26,7 +26,15 @@ export function normalizeNotification(raw) {
     if (!link) {
         if (type === 'confirmed') link = '/profile/purchases';
         else if (type === 'payment_failed') link = '/cart';
-        else if (type === 'pending_verification' || type === 'rejected') {
+        else if (
+            type === 'pending_verification' ||
+            type === 'rejected' ||
+            type === 'shipped' ||
+            type === 'delivered' ||
+            type === 'canceled' ||
+            type === 'refunded' ||
+            type === 'order_status'
+        ) {
             link = rawId ? `/profile/orders/${rawId}` : '/profile/orders';
         } else if (type === 'mentor_reply') {
             link = rawId ? `/profile/messages?open=${rawId}&mentor=true` : '/profile/messages';

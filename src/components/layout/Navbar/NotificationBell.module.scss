@@ -236,6 +236,34 @@
             border-color: rgba(14, 165, 233, 0.28);
         }
     }
+
+    &.shippedItem {
+        &.unread {
+            background: rgba(59, 130, 246, 0.09);
+            border-color: rgba(59, 130, 246, 0.28);
+        }
+    }
+
+    &.deliveredItem {
+        &.unread {
+            background: rgba(16, 185, 129, 0.09);
+            border-color: rgba(16, 185, 129, 0.28);
+        }
+    }
+
+    &.refundedItem {
+        &.unread {
+            background: rgba(20, 184, 166, 0.09);
+            border-color: rgba(20, 184, 166, 0.28);
+        }
+    }
+
+    &.orderStatusItem {
+        &.unread {
+            background: rgba(245, 158, 11, 0.09);
+            border-color: rgba(245, 158, 11, 0.28);
+        }
+    }
 }
 
 .itemIcon {
@@ -273,6 +301,26 @@
         background: rgba(14, 165, 233, 0.16);
         color: #0284c7;
     }
+
+    &.shippedIcon {
+        background: rgba(59, 130, 246, 0.16);
+        color: #3b82f6;
+    }
+
+    &.deliveredIcon {
+        background: rgba(16, 185, 129, 0.16);
+        color: #10b981;
+    }
+
+    &.refundedIcon {
+        background: rgba(20, 184, 166, 0.16);
+        color: #14b8a6;
+    }
+
+    &.orderStatusIcon {
+        background: rgba(245, 158, 11, 0.16);
+        color: #f59e0b;
+    }
 }
 
 .rejectedDot {
@@ -298,6 +346,26 @@
 .supportDot {
     background: #0284c7 !important;
     box-shadow: 0 0 8px #0284c7 !important;
+}
+
+.shippedDot {
+    background: #3b82f6 !important;
+    box-shadow: 0 0 8px #3b82f6 !important;
+}
+
+.deliveredDot {
+    background: #10b981 !important;
+    box-shadow: 0 0 8px #10b981 !important;
+}
+
+.refundedDot {
+    background: #14b8a6 !important;
+    box-shadow: 0 0 8px #14b8a6 !important;
+}
+
+.orderStatusDot {
+    background: #f59e0b !important;
+    box-shadow: 0 0 8px #f59e0b !important;
 }
 
 .itemContent {

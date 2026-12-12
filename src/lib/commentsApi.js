@@ -114,9 +114,12 @@ export async function submitComment(commentData) {
         const dataPayload = {
             name: commentData.name, // 👈 اضافه شد
             content: commentData.content.trim(),
-            rating: Number(commentData.rating) || 5,
             isApproved: false,
         };
+
+        if (!commentData.parentId) {
+            dataPayload.rating = Number(commentData.rating) || 5;
+        }
 
         // اتصال موجودیت ها
         if (commentData.entityType === 'article') {
@@ -149,8 +152,8 @@ export async function submitComment(commentData) {
         });
 
         if (!response.ok) {
-            const errorMsg = await response.text();
-            throw new Error(`API_ERROR_${response.status}`);
+            const errJson = await response.json().catch(() => null);
+            throw new Error(errJson?.message || 'خطا در ارسال نظر. لطفاً دوباره تلاش کنید.');
         }
 
         const resData = await response.json();

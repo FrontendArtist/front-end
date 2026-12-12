@@ -226,7 +226,7 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
                             <div>خروج نور ثبت شد.</div>
                         </div>
                         <div className={`${styles.summaryBox} ${styles.span2}`}>
-                            <span>نور کسرشده از کیف پول</span>
+                            <span>نور کسرشده از کیف نور</span>
                             <strong data-testid="deducted-noor">{formatNoor(result.amountNoor)} نور</strong>
                         </div>
                         <div className={`${styles.summaryBox} ${styles.span2}`}>

@@ -248,7 +248,7 @@ function PaymentCallbackContent() {
                             <h1 className={styles.title}>شارژ نور موفق! ✨</h1>
                             {lightAmount > 0 && (
                                 <p className={styles.message}>
-                                    <strong>{new Intl.NumberFormat('fa-IR').format(lightAmount)} نور</strong> با موفقیت به کیف پول شما افزوده شد.
+                                    <strong>{new Intl.NumberFormat('fa-IR').format(lightAmount)} نور</strong> با موفقیت به کیف نور شما افزوده شد.
                                 </p>
                             )}
                             <div className={styles.infoBox}>
@@ -305,7 +305,7 @@ function PaymentCallbackContent() {
                         <Link href={primaryHref} className={styles.primaryButton}>
                             {(isFree || isByemoney) ? 'مشاهده دوره‌های من'
                                 : isCardToCard ? 'ارسال فیش واریزی'
-                                    : isLightTopup ? 'مشاهده کیف پول'
+                                    : isLightTopup ? 'مشاهده کیف نور'
                                         : 'مشاهده سفارش‌ها'}
                         </Link>
                         <Link href="/courses" className={styles.secondaryButton}>

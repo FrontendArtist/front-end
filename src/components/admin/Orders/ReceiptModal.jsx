@@ -150,7 +150,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                         direction: 'rtl'
                     }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <Zap size={14} aria-hidden="true" /> <strong>شناسه پیگیری شارژ کیف پول:</strong>
+                            <Zap size={14} aria-hidden="true" /> <strong>شناسه پیگیری شارژ کیف نور:</strong>
                         </span>
                         <code style={{ fontFamily: 'monospace', letterSpacing: '0.5px', direction: 'ltr' }}>{topUpId}</code>
                     </div>

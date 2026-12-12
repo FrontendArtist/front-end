@@ -495,8 +495,8 @@ export default function ByeMoneyOrderView({ order, onOrderChanged }) {
 
             {/* ─── تلاش‌های پرداخت (فقط پرداخت‌نشده) ─── */}
             {!view.isPaid && topUps.length > 0 && (
-                <details className={styles.card} data-testid="top-ups-section">
-                    <summary className={styles.cardTitle}>تلاش‌های پرداخت <span className={styles.count}>{topUps.length.toLocaleString('fa-IR')}</span></summary>
+                <section className={styles.card} data-testid="top-ups-section">
+                    <h2 className={styles.cardTitle}>تلاش‌های پرداخت <span className={styles.count}>{topUps.length.toLocaleString('fa-IR')}</span></h2>
                     <ul className={styles.attempts}>
                         {topUps.map((t, idx) => {
                             const { tone, label } = getTopUpStatusMeta(t.status);
@@ -512,8 +512,8 @@ export default function ByeMoneyOrderView({ order, onOrderChanged }) {
                             );
                         })}
                     </ul>
-                    <p className={styles.footnote}>تأیید شارژ فقط اعتبار کیف پول را بالا می‌برد؛ وضعیت خرید در بالای صفحه است.</p>
-                </details>
+                    <p className={styles.footnote}>تأیید شارژ فقط اعتبار کیف نور را بالا می‌برد؛ وضعیت خرید در بالای صفحه است.</p>
+                </section>
             )}
         </>
     );
