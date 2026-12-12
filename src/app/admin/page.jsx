@@ -9,8 +9,9 @@
  * 🔄 جریان داده (Data Flow):
  *   1. session از NextAuth روی سرور واکشی می‌شود.
  *   2. JWT توکن ادمین از session.user.jwt استخراج می‌شود.
- *   3. توابع adminApi با این JWT به Strapi درخواست می‌فرستند.
- *   4. داده‌های فرمت‌شده به کامپوننت‌های StatsCard پاس داده می‌شوند.
+ *   3. کاربران، محصولات و بازدید از Strapi خوانده می‌شوند.
+ *   4. تعداد سفارش‌ها و «نیاز به اقدام» از بای‌مانی خوانده می‌شود.
+ *   5. داده‌های فرمت‌شده به کامپوننت‌های StatsCard پاس داده می‌شوند.
  *
  * 🛡️ Graceful Degradation:
  *   اگر Strapi غیرفعال باشد یا پرمیشن‌ها درست نباشند، adminApi مقدار null
@@ -22,9 +23,10 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { getTotalProductsCount } from '@/lib/admin/adminProductsApi';
 import { getTotalUsersCount } from '@/lib/admin/adminUsersApi';
-import { getOrdersStats } from '@/lib/admin/adminOrdersApi';
+import { getByeMoneyAdminOrders } from '@/lib/admin/byeMoneyAdminOrders';
 import { getVisitorStats } from '@/lib/admin/adminVisitorApi';
-import { LayoutDashboard, ShoppingCart, Coins, Users, Package } from 'lucide-react';
+import { getAdminCourseOrderCounts } from '@/lib/byeMoneyApi';
+import { LayoutDashboard, ShoppingCart, ListChecks, Users, Package } from 'lucide-react';
 import StatsCard from '@/components/admin/StatsCard/StatsCard';
 import VisitorAnalyticsSection from '@/components/admin/VisitorAnalytics/VisitorAnalyticsSection';
 import RecentUpdates from '@/components/home/RecentUpdates/RecentUpdates';
@@ -37,18 +39,6 @@ export const metadata = {
     description: 'پنل مدیریت سایت – آمار کلی',
     robots: { index: false, follow: false },
 };
-
-/**
- * فرمت‌کردن عدد به صورت فارسی با جداکننده هزارگان و پسوند تومان
- * مثال: 1200000 → '۱٬۲۰۰٬۰۰۰ تومان'
- *
- * @param {number|null} amount
- * @returns {string}
- */
-function formatCurrency(amount) {
-    if (amount === null || amount === undefined) return '—';
-    return new Intl.NumberFormat('fa-IR').format(amount) ;
-}
 
 /**
  * فرمت‌کردن عدد ساده با جداکننده هزارگان فارسی
@@ -71,60 +61,60 @@ export default async function AdminDashboardPage() {
     const jwt = session?.user?.jwt;
 
     // ─────────────────────────────────────────────────────────────────
-    // STEP 2: واکشی موازی همه آمارها از Strapi
-    //
-    // از Promise.allSettled به جای Promise.all استفاده می‌کنیم:
-    //   • Promise.all: اگر یکی fail شود → کل صفحه خطا
-    //   • Promise.allSettled: هر درخواست مستقل است → Graceful Degradation
-    //
-    // ترتیب اجرا موازی است، سریع‌تر از await های متوالی.
+    // STEP 2: واکشی موازی آمارها
+    // کاربران، محصولات و بازدید از Strapi.
+    // کل سفارش و «نیاز به اقدام» از بای‌مانی؛ همان تعریف تب سفارش‌ها.
+    // Promise.allSettled تا خطای یکی بقیهٔ کارت‌ها را از کار نیندازد.
     // ─────────────────────────────────────────────────────────────────
-    const [productsResult, usersResult, ordersResult, visitorStatsResult] = await Promise.allSettled([
+    const [productsResult, usersResult, ordersResult, actionResult, visitorStatsResult] = await Promise.allSettled([
         getTotalProductsCount(jwt),
         getTotalUsersCount(jwt),
-        getOrdersStats(jwt),
+        getAdminCourseOrderCounts({ jwt }),
+        getByeMoneyAdminOrders(jwt, { tab: 'action', start: 0, limit: 1 }),
         getVisitorStats(jwt),
     ]);
 
-    // استخراج مقادیر – اگر Promise لغو شد یا null برگشت، null نگه می‌داریم
     const totalProducts =
         productsResult.status === 'fulfilled' ? productsResult.value : null;
 
     const totalUsers =
         usersResult.status === 'fulfilled' ? usersResult.value : null;
 
-    const ordersStats =
-        ordersResult.status === 'fulfilled' ? ordersResult.value : null;
+    const orderCounts =
+        ordersResult.status === 'fulfilled' && ordersResult.value?.success
+            ? ordersResult.value.data
+            : null;
+
+    const actionList = actionResult.status === 'fulfilled' ? actionResult.value : null;
+    const actionUnavailable = !actionList || actionList.forbidden || (actionList.warning && actionList.total === 0);
 
     const visitorStats =
         visitorStatsResult.status === 'fulfilled' ? visitorStatsResult.value : null;
 
-    const totalOrders = ordersStats?.currentPeriod?.totalOrders ?? ordersStats?.totalOrders ?? null;
-    const totalRevenue = ordersStats?.currentPeriod?.totalRevenue ?? ordersStats?.totalRevenue ?? null;
-    const allTimeOrders = ordersStats?.allTime?.totalOrders ?? null;
-    const allTimeRevenue = ordersStats?.allTime?.totalRevenue ?? null;
+    const totalOrders = typeof orderCounts?.all === 'number' ? orderCounts.all : null;
+    const actionOrders = !actionUnavailable && typeof actionList.total === 'number' ? actionList.total : null;
 
     // ─────────────────────────────────────────────────────────────────
     // STEP 3: تعریف کارت‌ها با داده‌های واقعی یا null
+    // درآمد اینجا نیست؛ رقم مالی فقط در گزارش سود فروش است.
     // ─────────────────────────────────────────────────────────────────
     const statsCards = [
         {
             id: 'orders',
-            title: 'سفارش‌های دوره جاری',
+            title: 'سفارش‌ها',
             value: formatCount(totalOrders),
             icon: <ShoppingCart size={22} aria-hidden="true" />,
-            accentColor: 'var(--color-text-primary)', // gold – رنگ اصلی پروژه
-            subtitle: allTimeOrders !== null ? `کل تاریخچه: ${formatCount(allTimeOrders)} سفارش` : 'دوره تسویه‌نشده جاری',
+            accentColor: 'var(--color-text-primary)',
             isError: totalOrders === null,
         },
         {
-            id: 'revenue',
-            title: 'درآمد دوره جاری',
-            value: formatCurrency(totalRevenue),
-            icon: <Coins size={22} aria-hidden="true" />,
-            accentColor: 'var(--color-success)', // سبز برای درآمد
-            subtitle: allTimeRevenue !== null ? `کل تاریخچه: ${formatCurrency(allTimeRevenue)}` : 'آماده تسویه با فروشندگان',
-            isError: totalRevenue === null,
+            id: 'action',
+            title: 'نیاز به اقدام',
+            value: formatCount(actionOrders),
+            icon: <ListChecks size={22} aria-hidden="true" />,
+            accentColor: 'var(--color-warning)',
+            subtitle: 'منتظر ارسال، موجودی برنگشته یا رسیدگی پستی',
+            isError: actionOrders === null,
         },
         {
             id: 'users',
