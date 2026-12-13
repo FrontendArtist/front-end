@@ -32,6 +32,7 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
     const [lightAmount, setLightAmount] = useState('');
     const [isProcessing, setIsProcessing] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
+    const [acceptedPurchaseCredit, setAcceptedPurchaseCredit] = useState(false);
 
     // بستن با Escape
     useEffect(() => {
@@ -53,6 +54,7 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
             setIsProcessing(false);
             setErrorMessage(null);
             setLightAmount('');
+            setAcceptedPurchaseCredit(false);
         }
     }, [isOpen]);
 
@@ -83,6 +85,8 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
             setErrorMessage('لطفاً مقدار نور را وارد کنید');
             return;
         }
+
+        if (!acceptedPurchaseCredit) return;
 
         if (authStatus !== 'authenticated' || !session?.user?.jwt) {
             onClose();
@@ -149,7 +153,7 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
             setErrorMessage(error.message || 'ارتباط با درگاه پرداخت برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.');
             setIsProcessing(false);
         }
-    }, [isValidAmount, parsedAmount, authStatus, session, openAuthModal, onClose]);
+    }, [isValidAmount, acceptedPurchaseCredit, parsedAmount, authStatus, session, openAuthModal, onClose]);
 
     if (!isOpen) return null;
 
@@ -287,6 +291,17 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
                     </div>
                 )}
 
+                <label className={styles.acceptRow} htmlFor="light-topup-accept">
+                    <input
+                        id="light-topup-accept"
+                        type="checkbox"
+                        checked={acceptedPurchaseCredit}
+                        onChange={(e) => setAcceptedPurchaseCredit(e.target.checked)}
+                        disabled={isProcessing}
+                    />
+                    <span>نور شارژشده اعتبار خرید شماست و برداشت نقدی ندارد.</span>
+                </label>
+
                 {/* ── دکمه‌ها ───────────────────────────────────────────────── */}
                 <div className={styles.actions}>
                     <button
@@ -305,7 +320,7 @@ export default function LightTopUpModal({ isOpen, onClose, currentLight = 0 }) {
                     <button
                         className={styles.payBtn}
                         onClick={handlePayOnline}
-                        disabled={isProcessing || !isValidAmount}
+                        disabled={isProcessing || !isValidAmount || !acceptedPurchaseCredit}
                         id="light-modal-pay-online"
                     >
                         {isProcessing ? (

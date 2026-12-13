@@ -452,6 +452,44 @@
 }
 
 // ═══════════════════════════════════════════════════════════════
+// تأیید یک‌خطی: نور شارژشده اعتبار خرید است
+// ═══════════════════════════════════════════════════════════════
+.acceptRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    cursor: pointer;
+    color: var(--color-card-text);
+    font-size: var(--font-sm);
+    line-height: 1.5;
+    user-select: none;
+
+    input {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        flex-shrink: 0;
+        accent-color: var(--color-text-primary);
+        cursor: pointer;
+
+        &:disabled {
+            cursor: not-allowed;
+        }
+    }
+
+    span {
+        white-space: nowrap;
+    }
+
+    @include respond(sm) {
+        span {
+            white-space: normal;
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
 // ACTION BUTTONS
 // ═══════════════════════════════════════════════════════════════
 .actions {
