@@ -1,6 +1,43 @@
 import React from 'react';
 import styles from './AdminShared.module.scss';
-import { ROLE_MAP, STATUS_MAP } from '@/utils/enumMappers';
+const ROLE_MAP = {
+    authenticated: 'کاربر عادی',
+    Authenticated: 'کاربر عادی',
+    administrator: 'مدیر کل',
+    Administrator: 'مدیر کل',
+    admin: 'مدیر کل',
+    Admin: 'مدیر کل',
+    public: 'کاربر مهمان',
+    Public: 'کاربر مهمان',
+};
+
+const STATUS_MAP = {
+    success: 'موفق',
+    Success: 'موفق',
+    completed: 'تکمیل شده',
+    Completed: 'تکمیل شده',
+    pending: 'در انتظار',
+    Pending: 'در انتظار',
+    processing: 'در حال پردازش',
+    Processing: 'در حال پردازش',
+    failed: 'ناموفق',
+    Failed: 'ناموفق',
+    error: 'خطا',
+    Error: 'خطا',
+    cancelled: 'لغو شده',
+    Cancelled: 'لغو شده',
+    canceled: 'لغو شده',
+    approved: 'تأیید شده',
+    Approved: 'تأیید شده',
+    rejected: 'رد شده',
+    Rejected: 'رد شده',
+    paid: 'پرداخت شده',
+    delivered: 'تحویل شده',
+    available: 'موجود',
+    unavailable: 'ناموجود',
+    published: 'منتشر شده',
+    draft: 'پیش‌نویس',
+};
 
 export default function AdminBadge({ status, text, label, children, variant = 'default', className = '' }) {
     const rawValue = text || label || children || status;

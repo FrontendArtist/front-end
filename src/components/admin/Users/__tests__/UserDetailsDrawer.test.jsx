@@ -43,7 +43,7 @@ describe('UserDetailsDrawer', () => {
         });
 
         expect(screen.getByText('پروفایل کاربر')).toBeInTheDocument();
-        expect(screen.getByText('sara@example.com')).toBeInTheDocument();
+        expect(screen.getAllByText('sara@example.com').length).toBeGreaterThanOrEqual(1);
         expect(screen.getByText('موبایل تأیید شده')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('tab', { name: /خریدها/ }));

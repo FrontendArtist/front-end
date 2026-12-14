@@ -80,3 +80,35 @@ export function strapiBlocksToHtml(blocks) {
     })
     .join('');
 }
+
+/**
+ * تبدیل ورودی rich text (Strapi blocks یا Markdown string) به HTML
+ * @param {Array|object|string} input
+ * @returns {Promise<string>}
+ */
+export async function parseRichTextToHtml(input) {
+  if (!input) return '';
+
+  let html = '';
+  if (Array.isArray(input) || typeof input === 'object') {
+    html = strapiBlocksToHtml(input);
+  } else if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (!trimmed) return '';
+    try {
+      const { marked } = await import('marked');
+      marked.setOptions({ breaks: true, gfm: true });
+      html = await marked.parse(trimmed);
+    } catch (err) {
+      console.warn('[htmlUtils] خطا در پارس Markdown:', err?.message);
+      html = trimmed;
+    }
+  }
+
+  if (!html) return '';
+  const hasVisibleContent =
+    /<img\b|<video\b|<iframe\b/i.test(html) ||
+    html.replace(/<[^>]+>/g, '').trim().length > 0;
+
+  return hasVisibleContent ? html : '';
+}
