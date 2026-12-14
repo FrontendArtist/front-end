@@ -387,11 +387,11 @@ describe('جزئیات سفارش بای‌مانی – تلاش‌های پرد
     expect(screen.getByTestId('payment-ref-code')).toHaveTextContent('TR-AFWGGTZX');
   });
 
-  it('AwaitingPayment: تلاش‌های پرداخت در بخش جمع‌شونده است', async () => {
+  it('AwaitingPayment: تلاش‌های پرداخت در بخش مربوطه نمایش داده می‌شوند', async () => {
     mockOrder({ ...baseOrder, financialStatus: 'AwaitingPayment', topUps: [topUp('Pending', 'TR-PENDING123')], items: [productItem('Preparing')] });
     render(<OrderDetailPage />);
     const section = await screen.findByTestId('top-ups-section');
-    expect(section.tagName).toBe('DETAILS');
+    expect(section.tagName).toBe('SECTION');
     expect(section).toHaveTextContent('TR-PENDING123');
     expect(section).toHaveTextContent('در انتظار تأیید');
   });

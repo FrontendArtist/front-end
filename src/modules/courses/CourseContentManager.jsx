@@ -55,17 +55,18 @@ export default function CourseContentManager({ course, styles: propStyles }) {
   const removeItem = useCartStore((state) => state.removeItemManually || state.removeItem);
   const cartItems = useCartStore((state) => state.items);
 
-  const isChapterInCart = (chapterOrId) => {
+  const matchesChapterCartItem = (item, chapterOrId) => {
+    if (item.type !== 'chapter') return false;
     const chId = typeof chapterOrId === 'object' ? chapterOrId?.id : chapterOrId;
     const integrationId = typeof chapterOrId === 'object' ? chapterOrId?.integrationId : null;
-    return cartItems.some((item) => {
-      if (item.type !== 'chapter') return false;
-      if (integrationId && (item.integrationId === integrationId || item.externalCourseId === integrationId)) {
-        return true;
-      }
-      return item.id === `chapter-${chId}` || item.id === `chapter-${integrationId}` || String(item.chapterId) === String(chId);
-    });
+    if (integrationId && (item.integrationId === integrationId || item.externalCourseId === integrationId)) {
+      return true;
+    }
+    return item.id === `chapter-${chId}` || item.id === `chapter-${integrationId}` || String(item.chapterId) === String(chId);
   };
+
+  const isChapterInCart = (chapterOrId) =>
+    cartItems.some((item) => matchesChapterCartItem(item, chapterOrId));
 
   // بررسی اینکه آیا پکیج کامل این دوره در سبد خرید موجود است
   const isParentCourseInCart = useMemo(() => {
@@ -80,7 +81,8 @@ export default function CourseContentManager({ course, styles: propStyles }) {
 
   const handleRemoveChapterFromCart = (chapter, event) => {
     event?.stopPropagation();
-    removeItem(`chapter-${chapter.id}`);
+    const matched = cartItems.find((item) => matchesChapterCartItem(item, chapter));
+    removeItem(matched ? matched.id : `chapter-${chapter.integrationId || chapter.id}`, 'chapter');
   };
 
   // استیت‌های محلی برای پخش‌کننده ویدیو/صوت و آکوردئون

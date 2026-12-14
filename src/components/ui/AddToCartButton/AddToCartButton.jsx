@@ -86,7 +86,7 @@ export default function AddToCartButton({
 
   const handleRemoveFromCart = (e) => {
     e?.stopPropagation();
-    removeItem(id);
+    removeItem(id, 'course');
   };
 
   const handleAddToCart = () => {

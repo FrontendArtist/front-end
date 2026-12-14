@@ -114,7 +114,7 @@ export const useCartStore = create(
                     imageUrl = rawImg.url;
                 }
 
-                const rawNormal = rawItem.normalPrice || rawItem.originalPriceNoor || (typeof rawItem.price === 'object' ? (rawItem.price?.original ?? rawItem.price?.originalNoor) : finalPrice);
+                const rawNormal = rawItem.normalPrice || rawItem.originalPriceNoor || rawItem.originalPrice || (typeof rawItem.price === 'object' ? (rawItem.price?.originalNoor ?? rawItem.price?.original) : finalPrice);
                 const normalPrice = Number(rawNormal) || finalPrice;
 
                 const item = { 

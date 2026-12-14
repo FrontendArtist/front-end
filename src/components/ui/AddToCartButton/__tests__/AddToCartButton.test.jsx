@@ -40,17 +40,20 @@ describe('کامپوننت AddToCartButton - مسدودسازی خرید مجد�
     expect(items[0].id).toBe(50);
   });
 
-  test('اگر دوره در سبد باشد، دکمه "موجود در سبد خرید" به صورت غیرفعال نمایش داده می‌شود', () => {
+  test('اگر دوره در سبد باشد، وضعیت "موجود در سبد خرید" و دکمه حذف سریع نمایش داده می‌شوند', () => {
     useCartStore.setState({
       items: [{ id: 50, slug: 'react-mastery', type: 'course', documentId: 'course-doc-50' }],
     });
 
     render(<AddToCartButton course={course} />);
 
-    const button = screen.getByRole('button', { name: /دوره جامع ری‌اکت در سبد خرید موجود است/i });
-    expect(button).toBeTruthy();
-    expect(button.textContent).toContain('موجود در سبد خرید');
-    expect(button.disabled).toBe(true);
+    expect(screen.getByText('موجود در سبد خرید')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /افزودن دوره جامع ری‌اکت به سبد خرید/i })).toBeNull();
+    const removeButton = screen.getByRole('button', { name: /حذف دوره جامع ری‌اکت از سبد خرید/i });
+    expect(removeButton).toBeTruthy();
+
+    fireEvent.click(removeButton);
+    expect(useCartStore.getState().items).toHaveLength(0);
   });
 
   test('اگر course.isPurchased مقدار true داشته باشد، دکمه "مشاهده دوره" نمایش داده شده و به صفحه دوره لینک دارد', () => {
@@ -112,10 +115,21 @@ describe('کامپوننت AddToCartButton - مسدودسازی خرید مجد�
     expect(useCartStore.getState().items.length).toBe(0);
   });
 
-  test('اگر دوره دارای فروش فصلی باشد (isChaptered: true)، دکمه خرید کلی رندر نمی‌شود', () => {
-    const chapteredCourse = { ...course, isChaptered: true };
-    const { container } = render(<AddToCartButton course={chapteredCourse} />);
-    expect(container.firstChild).toBeNull();
+  test('اگر دوره دارای فروش فصلی باشد (isChaptered: true)، دکمه خرید یکجا با مبلغ کسر فصل‌ها رندر می‌شود', () => {
+    const chapteredCourse = { ...course, isChaptered: true, originalPrice: 300000, alreadyPaidChaptersTotal: 100000 };
+    render(<AddToCartButton course={chapteredCourse} buttonText="خرید یکجا دوره" customPrice={150000} />);
+
+    const button = screen.getByRole('button', { name: /خرید یکجا دوره - دوره جامع ری‌اکت/i });
+    expect(button).toBeTruthy();
+
+    fireEvent.click(button);
+
+    const items = useCartStore.getState().items;
+    expect(items).toHaveLength(1);
+    expect(items[0].isChaptered).toBe(true);
+    expect(items[0].price).toBe(150000);
+    expect(items[0].originalPrice).toBe(300000);
+    expect(items[0].deductedAmount).toBe(100000);
   });
 });
 
