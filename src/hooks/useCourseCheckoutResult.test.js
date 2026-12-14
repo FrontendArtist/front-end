@@ -321,3 +321,22 @@ test('وضعیت failed از URL پس از یک دور استعلام متوقف
     });
     expect(getCourseCart).toHaveBeenCalledTimes(1);
 });
+
+test('تنوع کالای فیزیکی با parentExternalId برای استعلام دسترسی فصل به getCurrentCourseAccess فرستاده نمی‌شود', async () => {
+    getCourseCart.mockResolvedValue({
+        status: 'Paid',
+        items: [
+            {
+                externalItemId: 'variant-1',
+                title: 'کتاب - جلد سخت',
+                purchaseStatus: 'Completed',
+                itemType: 'Product',
+                parentExternalId: 'parent-prod-doc-1',
+            },
+        ],
+    });
+
+    const { result } = renderHook(() => useCourseCheckoutResult('', '', 'cart-variant-only'));
+    await waitFor(() => expect(result.current.phase).toBe('completed'));
+    expect(getCurrentCourseAccess).not.toHaveBeenCalled();
+});

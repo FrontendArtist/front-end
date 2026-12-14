@@ -21,3 +21,12 @@ test('خطای دیگر یا قلم ناشناخته پیام سرور را جا
     expect(cartStockErrorMessage(stockError({ externalId: 'missing', reason: 'OUT_OF_STOCK' }), items)).toBeNull();
     expect(cartStockErrorMessage(stockError({ externalId: 'course-1', reason: 'OUT_OF_STOCK' }), items)).toBeNull();
 });
+
+test('تطبیق خطای کمبود موجودی با شناسه تنوع کالا (variantId)', () => {
+    const v2 = '22222222-2222-4222-8222-222222222222';
+    const variantItems = [
+        { id: v2, documentId: 'doc-cheese', variantId: v2, externalId: v2, type: 'product', title: 'پنیر محلی - ۲ کیلویی' },
+    ];
+    expect(cartStockErrorMessage(stockError({ externalId: v2, reason: 'INSUFFICIENT_STOCK', availableQuantity: 1 }), variantItems))
+        .toBe('از «پنیر محلی - ۲ کیلویی» فقط 1 عدد موجود است؛ تعداد را در سبد کم کنید.');
+});

@@ -168,6 +168,17 @@
   }
 }
 
+.priceGroup {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+
+.priceFromLabel {
+  font-size: var(--font-xs);
+  color: var(--color-text-secondary);
+}
+
 @keyframes buttonShineSmall {
   0% {
     left: -100%;

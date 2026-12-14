@@ -119,4 +119,61 @@ describe('نمایش عنوان خرید فصلی در صفحه سبد خرید'
 
         expect(screen.getByText('طرح الهی (فصل 2)')).toBeTruthy();
     });
+
+    test('تنوع کالای فیزیکی با parentExternalId در بخش محصولات نمایش داده می‌شود و عنوان فصل نمی‌گیرد', async () => {
+        const originalFetch = global.fetch;
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({ address: null }),
+        });
+
+        useCartStore.setState({
+            items: [
+                {
+                    id: 'variant-uuid-1',
+                    variantId: 'variant-uuid-1',
+                    documentId: 'parent-prod-1',
+                    parentExternalId: 'parent-prod-1',
+                    type: 'product',
+                    title: 'کتاب طرح الهی - جلد سخت',
+                    price: 80,
+                    quantity: 1,
+                    slug: 'tarh-book'
+                }
+            ],
+            appliedCoupon: null,
+            userId: 7,
+            hydratedUserId: 7
+        });
+
+        previewCourseCart.mockResolvedValue({
+            status: 'Ready',
+            originalTotalInNoor: 80,
+            priceInNoor: 80,
+            items: [
+                {
+                    externalItemId: 'variant-uuid-1',
+                    title: 'کتاب طرح الهی - جلد سخت',
+                    basePriceInNoor: 80,
+                    priceInNoor: 80,
+                    itemType: 'Product',
+                    parentExternalId: 'parent-prod-1'
+                }
+            ]
+        });
+
+        try {
+            await act(async () => {
+                render(<CartPage />);
+            });
+
+            expect(screen.getByText('محصولات (1)')).toBeTruthy();
+            expect(screen.getByText('کتاب طرح الهی - جلد سخت')).toBeTruthy();
+            expect(screen.queryByText(/دوره‌ها و فصل‌های آموزشی/)).toBeNull();
+            expect(screen.queryByText('فصل آموزشی')).toBeNull();
+        } finally {
+            if (originalFetch) global.fetch = originalFetch;
+            else delete global.fetch;
+        }
+    });
 });

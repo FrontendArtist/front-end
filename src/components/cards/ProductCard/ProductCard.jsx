@@ -30,8 +30,12 @@ const ProductCard = ({ product }) => {
     shortDescription,
     categories,
     stock,
-    isAvailable
+    isAvailable,
+    hasVariants: rawHasVariants = false,
+    variants = [],
   } = product;
+
+  const hasVariants = Boolean(rawHasVariants && Array.isArray(variants) && variants.length > 0);
 
   const formattedPrice = (typeof price === "object" ? price?.toman : price) || 0;
   const originalPrice = rawOriginalPrice ?? (typeof price === "object" && price?.original ? price.original : formattedPrice);
@@ -243,12 +247,15 @@ const ProductCard = ({ product }) => {
         <h3 className={`${styles.cardTitle} card-title`}>{title}</h3>
 
         <div className={styles.footer}>
-          <PriceWithHint
-            price={formattedPrice}
-            originalPrice={hasDiscount ? originalPrice : null}
-            hideHint={true}
-            size="sm"
-          />
+          <div className={styles.priceGroup}>
+            {hasVariants && <span className={styles.priceFromLabel}>از</span>}
+            <PriceWithHint
+              price={formattedPrice}
+              originalPrice={hasDiscount ? originalPrice : null}
+              hideHint={true}
+              size="sm"
+            />
+          </div>
 
           {isOutOfStock ? (
             <button
@@ -258,6 +265,10 @@ const ProductCard = ({ product }) => {
             >
               ناموجود
             </button>
+          ) : hasVariants ? (
+            <span className={styles.addToCartButton}>
+              انتخاب گزینه
+            </span>
           ) : !isHydrated || !isInCart ? (
             <button
               className={styles.addToCartButton}

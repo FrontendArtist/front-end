@@ -116,7 +116,7 @@ export async function GET(request, { params }) {
 
     try {
         const res = await fetch(
-            `${STRAPI_URL}/api/products/${id}?populate[images]=true&populate[categories]=true&populate[tags]=true&status=draft`,
+            `${STRAPI_URL}/api/products/${id}?populate[images]=true&populate[categories]=true&populate[tags]=true&populate[variants]=true&status=draft`,
             {
                 headers: {
                     Authorization: `Bearer ${jwt}`,

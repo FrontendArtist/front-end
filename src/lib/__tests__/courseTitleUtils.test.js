@@ -134,5 +134,49 @@ describe('courseTitleUtils', () => {
 
         expect(getCartItemDisplayTitle(item, quote)).toBe('دوره شناخت نفس (فصل ۳)');
     });
+
+    test('getCartItemDisplayTitle does not treat Product variant with non-null parentExternalId as a chapter', () => {
+        rememberChapterCourse('variant-1', 'دوره اشتباه', 'فصل اشتباه', 'parent-prod-doc-1');
+
+        const item = {
+            type: 'product',
+            itemType: 'Product',
+            variantId: 'variant-1',
+            parentExternalId: 'parent-prod-doc-1',
+            title: 'کتاب - جلد سخت'
+        };
+        const quote = {
+            itemType: 'Product',
+            parentExternalId: 'parent-prod-doc-1',
+            title: 'کتاب - جلد سخت'
+        };
+
+        expect(getCartItemDisplayTitle(item, quote)).toBe('کتاب - جلد سخت');
+        expect(getCartItemDisplayTitle({ itemType: 'product', parentExternalId: 'parent-prod-doc-1', title: 'کتاب - شومیز' }, null))
+            .toBe('کتاب - شومیز');
+        expect(getCartItemDisplayTitle({ parentExternalId: 'parent-prod-doc-1', title: 'عنوان بدون نوع فصل' }, null))
+            .toBe('عنوان بدون نوع فصل');
+    });
+
+    test('resolvePurchasedCourse helpers never classify Product variant with parentExternalId as a course or chapter', () => {
+        const catalog = [{
+            id: 118,
+            documentId: 'parent-prod-doc-1',
+            slug: 'khakbeaflak',
+            title: 'خاک به افلاک',
+            chapters: [{ id: 78, integrationId: 'variant-1', title: 'فصل اول' }]
+        }];
+        const productVariant = {
+            type: 'product',
+            itemType: 'Product',
+            id: 'variant-1',
+            parentExternalId: 'parent-prod-doc-1',
+            title: 'کتاب - جلد سخت'
+        };
+
+        expect(resolvePurchasedCourseSlug(productVariant, catalog)).toBe('');
+        expect(resolvePurchasedCourseHref(productVariant, catalog)).toBe('');
+        expect(resolvePurchasedCourseTitle(productVariant, catalog)).toBe('کتاب - جلد سخت');
+    });
 });
 

@@ -4,12 +4,16 @@
 
 function isChapterLike(item) {
     if (!item || typeof item !== 'object') return false;
+    if (isProductLike(item)) return false;
     const rawType = String(item.itemType || item.type || '').toLowerCase().replace(/_/g, '');
-    return rawType === 'coursechapter' || rawType === 'chapter' || Boolean(item.parentExternalId);
+    return rawType === 'coursechapter' || rawType === 'chapter';
 }
 
 function isProductLike(item) {
-    return String(item.itemType || '').toLowerCase() === 'product';
+    return Boolean(item && typeof item === 'object' && (
+        String(item.itemType || item.type || '').toLowerCase() === 'product' ||
+        item.__component === 'order.product-order-item'
+    ));
 }
 
 function readAmount(value) {
@@ -34,6 +38,7 @@ function mapByeMoneyProductItem(item) {
     return {
         id: externalId,
         productExternalId: externalId,
+        parentExternalId: item.parentExternalId || null,
         title: item.title || item.itemTitle || null,
         price: item.finalAmountInNoor ?? item.price ?? item.priceInNoor ?? null,
         unitPrice: item.unitPriceInNoor ?? item.priceInNoor ?? null,

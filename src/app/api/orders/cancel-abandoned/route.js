@@ -3,7 +3,10 @@ import { lightAuthOptions } from '@/lib/auth';
 import { STRAPI_API_URL } from '@/lib/api';
 import { invalidateProductsCache } from '@/lib/revalidateCache';
 
-const validKey = key => typeof key === 'string' && /^(course|chapter|product):[1-9]\d*$/.test(key);
+const validKey = key => typeof key === 'string' && (
+    /^(course|chapter|product):[1-9]\d*$/.test(key) ||
+    /^product:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)
+);
 
 export async function POST(request) {
     const session = await getServerSession(lightAuthOptions);

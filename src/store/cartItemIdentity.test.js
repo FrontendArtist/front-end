@@ -60,3 +60,26 @@ test('قلم قدیمی بدون type همان کالا محسوب می‌شود
     store().removeItem(5, 'product');
     expect(store().items.map(item => item.type)).toEqual(['course']);
 });
+
+test('دو تنوع مختلف از یک محصول به‌عنوان دو ردیف مستقل در سبد خرید نگهداری می‌شوند', () => {
+    const v1 = '11111111-1111-4111-8111-111111111111';
+    const v2 = '22222222-2222-4222-8222-222222222222';
+    const cheese1kg = { id: v1, productId: 99, documentId: 'doc-cheese', variantId: v1, externalId: v1, type: 'product', title: 'پنیر - ۱ کیلویی', price: 100, stock: 5 };
+    const cheese2kg = { id: v2, productId: 99, documentId: 'doc-cheese', variantId: v2, externalId: v2, type: 'product', title: 'پنیر - ۲ کیلویی', price: 190, stock: 3 };
+
+    store().addItem(cheese1kg);
+    store().addItem(cheese2kg);
+    store().addItem(cheese1kg);
+
+    expect(store().items).toHaveLength(2);
+    expect(store().items.find(i => i.variantId === v1).quantity).toBe(2);
+    expect(store().items.find(i => i.variantId === v2).quantity).toBe(1);
+    expect(store().items.every(i => i.documentId === 'doc-cheese')).toBe(true);
+
+    store().updateQuantity(v2, 3, 'product');
+    expect(store().items.find(i => i.variantId === v1).quantity).toBe(2);
+    expect(store().items.find(i => i.variantId === v2).quantity).toBe(3);
+
+    store().removeItem(v1, 'product');
+    expect(store().items.map(i => i.variantId)).toEqual([v2]);
+});

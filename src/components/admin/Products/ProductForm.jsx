@@ -14,7 +14,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, XCircle, Info, Check, Tag, X, Trash2, Save, Send } from 'lucide-react';
+import { CheckCircle2, XCircle, Info, Check, Tag, X, Trash2, Save, Send, Plus, Layers } from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
 import { uploadMedia } from '@/lib/client/admin/mediaClient';
 import { createProduct, updateProduct, deleteProduct } from '@/lib/client/admin/productsClient';
@@ -110,6 +110,36 @@ function MultiSelect({ options, selected, onChange, placeholder }) {
  *  - categories: لیست دسته‌بندی‌ها از Strapi
  *  - tags: لیست تگ‌ها از Strapi
  */
+const POSTEX_BOX_OPTIONS = [
+    'box1: پاکت نامه A5 (22×11×2)',
+    'box2: پاکت نامه A4 (31×22×2)',
+    'box3: پاکت نامه A3 (45×30×2)',
+    'box4: جعبه سایز 1 (10×10×15)',
+    'box5: جعبه سایز 2 (15×10×20)',
+    'box6: جعبه سایز 3 (20×15×20)',
+    'box7: جعبه سایز 4 (20×20×30)',
+    'box8: جعبه سایز 5 (25×25×35)',
+    'box9: جعبه سایز 6 (25×20×45)',
+    'box10: جعبه سایز 7 (30×25×40)',
+    'box11: جعبه سایز 8 (40×30×45)',
+    'box12: جعبه سایز 9 (45×35×50)',
+];
+
+function createEmptyVariant(isDefault = false) {
+    return {
+        id: undefined,
+        integrationId: '',
+        title: '',
+        price: '',
+        purchasePrice: '',
+        weight: '',
+        boxTypeId: '',
+        stock: '0',
+        isAvailable: true,
+        isDefault,
+    };
+}
+
 export default function ProductForm({ product = null, categories = [], tags = [] }) {
     const router = useRouter();
     const { toasts, addToast } = useToast();
@@ -120,6 +150,27 @@ export default function ProductForm({ product = null, categories = [], tags = []
     const [title, setTitle] = useState(product?.title || '');
     const [slug, setSlug] = useState(product?.slug || '');
     const [price, setPrice] = useState(product?.price ?? '');
+    const [purchasePrice, setPurchasePrice] = useState(product?.purchasePrice ?? '');
+    const [weight, setWeight] = useState(product?.weight ?? '');
+    const [boxTypeId, setBoxTypeId] = useState(product?.boxTypeId || '');
+    const [isFragile, setIsFragile] = useState(Boolean(product?.isFragile));
+    const [hasVariants, setHasVariants] = useState(Boolean(product?.hasVariants));
+    const [variantOptionLabel, setVariantOptionLabel] = useState(product?.variantOptionLabel || '');
+    const [variants, setVariants] = useState(() => {
+        if (!Array.isArray(product?.variants) || product.variants.length === 0) return [];
+        return product.variants.map((v, idx) => ({
+            id: v.id,
+            integrationId: v.integrationId || '',
+            title: v.title || '',
+            price: v.price ?? '',
+            purchasePrice: v.purchasePrice ?? '',
+            weight: v.weight ?? '',
+            boxTypeId: v.boxTypeId || '',
+            stock: v.stock ?? 0,
+            isAvailable: v.isAvailable !== false,
+            isDefault: Boolean(v.isDefault || idx === 0 && !product.variants.some((x) => x.isDefault)),
+        }));
+    });
     const [discountPercent, setDiscountPercent] = useState(product?.discountPercent ?? '');
     const [discountUntil, setDiscountUntil] = useState(() => {
         if (!product?.discountUntil) return '';
@@ -185,6 +236,40 @@ export default function ProductForm({ product = null, categories = [], tags = []
 
     const removeSpec = (index) => {
         setSpecifications((prev) => prev.filter((_, i) => i !== index));
+    };
+
+    // ── Variant Helpers ──────────────────────────────────────────────────────
+    const toggleHasVariants = (checked) => {
+        setHasVariants(checked);
+        if (checked && variants.length === 0) {
+            setVariants([createEmptyVariant(true)]);
+        }
+    };
+
+    const addVariant = () => {
+        setVariants((prev) => [...prev, createEmptyVariant(prev.length === 0)]);
+    };
+
+    const updateVariant = (index, field, val) => {
+        setVariants((prev) =>
+            prev.map((item, i) => (i === index ? { ...item, [field]: val } : item))
+        );
+    };
+
+    const setDefaultVariant = (index) => {
+        setVariants((prev) =>
+            prev.map((item, i) => ({ ...item, isDefault: i === index }))
+        );
+    };
+
+    const removeVariant = (index) => {
+        setVariants((prev) => {
+            const next = prev.filter((_, i) => i !== index);
+            if (next.length > 0 && !next.some((v) => v.isDefault)) {
+                next[0] = { ...next[0], isDefault: true };
+            }
+            return next;
+        });
     };
 
     // ── Images state ──────────────────────────────────────────────────────────
@@ -273,6 +358,39 @@ export default function ProductForm({ product = null, categories = [], tags = []
             addToast('حداقل یک تصویر الزامی است', 'error');
             return;
         }
+        if (hasVariants) {
+            if (variants.length === 0) {
+                addToast('برای محصول چندگزینه‌ای حداقل یک تنوع اضافه کنید', 'error');
+                return;
+            }
+            for (let i = 0; i < variants.length; i += 1) {
+                const v = variants[i];
+                if (!String(v.title || '').trim()) {
+                    addToast(`عنوان تنوع ردیف ${i + 1} الزامی است`, 'error');
+                    return;
+                }
+                if (v.price === '' || !Number.isFinite(Number(v.price)) || Number(v.price) <= 0 || !Number.isInteger(Number(v.price))) {
+                    addToast(`قیمت فروش تنوع «${v.title}» باید عدد صحیح و بیشتر از صفر (نور) باشد`, 'error');
+                    return;
+                }
+                if (v.weight === '' || Number(v.weight) <= 0) {
+                    addToast(`وزن (گرم) تنوع «${v.title}» باید بیشتر از صفر باشد`, 'error');
+                    return;
+                }
+                if (v.purchasePrice === '' || v.purchasePrice == null) {
+                    addToast(`قیمت خرید (ریال) تنوع «${v.title}» الزامی است`, 'error');
+                    return;
+                }
+                if (!Number.isFinite(Number(v.purchasePrice)) || Number(v.purchasePrice) < 0) {
+                    addToast(`قیمت خرید (ریال) تنوع «${v.title}» نمی‌تواند منفی باشد`, 'error');
+                    return;
+                }
+                if (publish && !v.boxTypeId && !boxTypeId) {
+                    addToast(`سایز جعبه پستی برای تنوع «${v.title}» (یا جعبه پیش‌فرض محصول) جهت انتشار الزامی است`, 'error');
+                    return;
+                }
+            }
+        }
 
         setSaving(true);
         try {
@@ -309,13 +427,41 @@ export default function ProductForm({ product = null, categories = [], tags = []
             const numDiscount = discountPercent !== '' ? Math.min(100, Math.max(0, Number(discountPercent))) : 0;
             const resolvedDiscountUntil = discountUntil ? new Date(discountUntil).toISOString() : null;
 
+            const cleanVariants = hasVariants
+                ? variants.map((v) => ({
+                    ...(!v.integrationId && v.id != null ? { id: v.id } : {}),
+                    ...(v.integrationId ? { integrationId: v.integrationId } : {}),
+                    title: String(v.title || '').trim(),
+                    price: Number(v.price),
+                    ...(v.purchasePrice !== '' && v.purchasePrice != null
+                        ? { purchasePrice: Number(v.purchasePrice), purchasePriceCurrency: 'IRR' }
+                        : {}),
+                    weight: Number(v.weight),
+                    boxTypeId: v.boxTypeId || null,
+                    stock: v.stock !== '' && v.stock != null ? Math.max(0, Math.trunc(Number(v.stock))) : 0,
+                    isAvailable: v.isAvailable !== false,
+                    isDefault: Boolean(v.isDefault),
+                }))
+                : [];
+
             const payload = {
                 title: title.trim(),
                 slug: slug.trim(),
-                price: numPrice,
+                ...(!hasVariants ? {
+                    price: numPrice,
+                    ...(purchasePrice !== '' && purchasePrice != null
+                        ? { purchasePrice: Number(purchasePrice), purchasePriceCurrency: 'IRR' }
+                        : {}),
+                    ...(weight !== '' && weight != null ? { weight: Number(weight) } : {}),
+                    stock: stock !== '' ? Number(stock) : null,
+                } : {}),
+                ...(boxTypeId ? { boxTypeId } : { boxTypeId: null }),
+                isFragile,
+                hasVariants,
+                variantOptionLabel: hasVariants ? (variantOptionLabel.trim() || null) : null,
+                ...(hasVariants ? { variants: cleanVariants } : {}),
                 discountPercent: numDiscount,
                 discountUntil: resolvedDiscountUntil,
-                stock: stock !== '' ? Number(stock) : null,
                 isAvailable,
                 shortDescription: shortDescription.trim() || null,
                 specifications: cleanSpecs,
@@ -415,36 +561,281 @@ export default function ProductForm({ product = null, categories = [], tags = []
                             </span>
                         </div>
 
-                        {/* ── قیمت ─────────────────────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="pf-price">قیمت اصلی (تومان)</label>
-                            <input
-                                id="pf-price"
-                                type="number"
-                                min="0"
-                                className={styles.input}
-                                value={price}
-                                onChange={(e) => setPrice(e.target.value)}
-                                placeholder="0"
-                                dir="ltr"
-                                disabled={saving}
-                            />
+                        {/* ── تنوع محصول (Variants Toggle) ──────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label
+                                htmlFor="pf-has-variants"
+                                className={`${styles.toggleRow} ${saving ? styles['toggleRow--disabled'] : ''}`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    className={styles.toggleInput}
+                                    id="pf-has-variants"
+                                    checked={hasVariants}
+                                    onChange={(e) => !saving && toggleHasVariants(e.target.checked)}
+                                    disabled={saving}
+                                />
+                                <span className={styles.toggleTrack} />
+                                <span className={styles.toggleLabelWithIcon}>
+                                    <Layers size={16} aria-hidden="true" />
+                                    این محصول دارای تنوع / بسته‌بندی با قیمت‌های مختلف است (مثلاً ۱ کیلویی، ۲ کیلویی)
+                                </span>
+                            </label>
                         </div>
 
-                        {/* ── موجودی ───────────────────────────────────── */}
+                        {hasVariants ? (
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <div className={styles.variantsSection}>
+                                    <div className={styles.field}>
+                                        <label htmlFor="pf-variant-label">عنوان انتخاب‌گر تنوع (نمایش در صفحه محصول)</label>
+                                        <input
+                                            id="pf-variant-label"
+                                            type="text"
+                                            className={styles.input}
+                                            value={variantOptionLabel}
+                                            onChange={(e) => setVariantOptionLabel(e.target.value)}
+                                            placeholder="مثلاً: وزن بسته‌بندی (پیش‌فرض: انتخاب گزینه)"
+                                            disabled={saving}
+                                        />
+                                        <span className={styles.hint}>
+                                            قیمت شروع و مجموع موجودی محصول به‌صورت خودکار از روی تنوع‌ها محاسبه می‌شوند.
+                                        </span>
+                                    </div>
+
+                                    <div className={styles.variantsList}>
+                                        {variants.map((variant, index) => (
+                                            <div key={variant.integrationId || `new-${index}`} className={styles.variantCard}>
+                                                <div className={styles.variantCardHeader}>
+                                                    <label className={styles.variantDefaultRadio}>
+                                                        <input
+                                                            type="radio"
+                                                            name="default-product-variant"
+                                                            checked={Boolean(variant.isDefault)}
+                                                            onChange={() => setDefaultVariant(index)}
+                                                            disabled={saving}
+                                                        />
+                                                        <span>گزینه پیش‌فرض</span>
+                                                    </label>
+                                                    <div className={styles.variantCardHeaderActions}>
+                                                        <label className={styles.variantAvailCheck}>
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={variant.isAvailable !== false}
+                                                                onChange={(e) => updateVariant(index, 'isAvailable', e.target.checked)}
+                                                                disabled={saving}
+                                                            />
+                                                            <span>فعال</span>
+                                                        </label>
+                                                        <button
+                                                            type="button"
+                                                            className={styles.btnRemoveSpec}
+                                                            onClick={() => removeVariant(index)}
+                                                            disabled={saving || variants.length <= 1}
+                                                            title="حذف تنوع"
+                                                        >
+                                                            <X size={14} aria-hidden="true" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <div className={styles.variantCardGrid}>
+                                                    <div className={styles.field}>
+                                                        <label>عنوان گزینه <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="text"
+                                                            className={styles.input}
+                                                            placeholder="مثلاً: ۱ کیلویی"
+                                                            value={variant.title}
+                                                            onChange={(e) => updateVariant(index, 'title', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>قیمت فروش (نور) <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            value={variant.price}
+                                                            onChange={(e) => updateVariant(index, 'price', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>قیمت خرید / تأمین (ریال) <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            value={variant.purchasePrice}
+                                                            onChange={(e) => updateVariant(index, 'purchasePrice', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>وزن (گرم) <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            placeholder="1000"
+                                                            value={variant.weight}
+                                                            onChange={(e) => updateVariant(index, 'weight', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>موجودی (عدد)</label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            value={variant.stock}
+                                                            onChange={(e) => updateVariant(index, 'stock', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>جعبه پستکس (اختیاری)</label>
+                                                        <select
+                                                            className={styles.input}
+                                                            value={variant.boxTypeId || ''}
+                                                            onChange={(e) => updateVariant(index, 'boxTypeId', e.target.value)}
+                                                            disabled={saving}
+                                                        >
+                                                            <option value="">ارث‌بری از جعبه پیش‌فرض محصول</option>
+                                                            {POSTEX_BOX_OPTIONS.map((opt) => (
+                                                                <option key={opt} value={opt}>{opt}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        className={styles.btnAddSpec}
+                                        onClick={addVariant}
+                                        disabled={saving}
+                                    >
+                                        <Plus size={15} aria-hidden="true" />
+                                        افزودن تنوع جدید
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                {/* ── قیمت ─────────────────────────────────────── */}
+                                <div className={styles.field}>
+                                    <label htmlFor="pf-price">قیمت اصلی (نور)</label>
+                                    <input
+                                        id="pf-price"
+                                        type="number"
+                                        min="0"
+                                        className={styles.input}
+                                        value={price}
+                                        onChange={(e) => setPrice(e.target.value)}
+                                        placeholder="0"
+                                        dir="ltr"
+                                        disabled={saving}
+                                    />
+                                </div>
+
+                                {/* ── قیمت خرید / تأمین ─────────────────────────── */}
+                                <div className={styles.field}>
+                                    <label htmlFor="pf-purchase-price">قیمت خرید / تأمین (ریال)</label>
+                                    <input
+                                        id="pf-purchase-price"
+                                        type="number"
+                                        min="0"
+                                        className={styles.input}
+                                        value={purchasePrice}
+                                        onChange={(e) => setPurchasePrice(e.target.value)}
+                                        placeholder="0"
+                                        dir="ltr"
+                                        disabled={saving}
+                                    />
+                                </div>
+
+                                {/* ── موجودی ───────────────────────────────────── */}
+                                <div className={styles.field}>
+                                    <label htmlFor="pf-stock">موجودی (عدد)</label>
+                                    <input
+                                        id="pf-stock"
+                                        type="number"
+                                        min="0"
+                                        className={styles.input}
+                                        value={stock}
+                                        onChange={(e) => setStock(e.target.value)}
+                                        placeholder="0"
+                                        dir="ltr"
+                                        disabled={saving}
+                                    />
+                                </div>
+
+                                {/* ── وزن (گرم) ────────────────────────────────── */}
+                                <div className={styles.field}>
+                                    <label htmlFor="pf-weight">وزن کالا (گرم)</label>
+                                    <input
+                                        id="pf-weight"
+                                        type="number"
+                                        min="1"
+                                        className={styles.input}
+                                        value={weight}
+                                        onChange={(e) => setWeight(e.target.value)}
+                                        placeholder="500"
+                                        dir="ltr"
+                                        disabled={saving}
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {/* ── جعبه پیش‌فرض پستکس و شکستنی بودن ─────────── */}
                         <div className={styles.field}>
-                            <label htmlFor="pf-stock">موجودی (عدد)</label>
-                            <input
-                                id="pf-stock"
-                                type="number"
-                                min="0"
+                            <label htmlFor="pf-box-type">
+                                {hasVariants ? 'جعبه پیش‌فرض پستکس (برای تنوع‌ها)' : 'جعبه استاندارد پستکس'}
+                            </label>
+                            <select
+                                id="pf-box-type"
                                 className={styles.input}
-                                value={stock}
-                                onChange={(e) => setStock(e.target.value)}
-                                placeholder="0"
-                                dir="ltr"
+                                value={boxTypeId}
+                                onChange={(e) => setBoxTypeId(e.target.value)}
                                 disabled={saving}
-                            />
+                            >
+                                <option value="">انتخاب سایز جعبه...</option>
+                                {POSTEX_BOX_OPTIONS.map((opt) => (
+                                    <option key={opt} value={opt}>{opt}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className={styles.field}>
+                            <label>بسته‌بندی شکستنی</label>
+                            <label
+                                htmlFor="pf-fragile"
+                                className={`${styles.toggleRow} ${saving ? styles['toggleRow--disabled'] : ''}`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    className={styles.toggleInput}
+                                    id="pf-fragile"
+                                    checked={isFragile}
+                                    onChange={(e) => !saving && setIsFragile(e.target.checked)}
+                                    disabled={saving}
+                                />
+                                <span className={styles.toggleTrack} />
+                                <span>{isFragile ? 'کالای شکستنی است' : 'عادی (غیرشکستنی)'}</span>
+                            </label>
                         </div>
 
                         {/* ── درصد تخفیف ─────────────────────────────────── */}

@@ -76,6 +76,43 @@ describe('mapByeMoneyLineItem – کالای فیزیکی (I11-O)', () => {
     expect(chapter.type).toBe('chapter');
     expect(chapter.parentExternalId).toBe('c1');
   });
+
+  test.each(['Product', 'product'])('تنوع کالای فیزیکی با itemType=%s و parentExternalId همچنان product می‌ماند و فصل نمی‌شود', (itemType) => {
+    const m = mapByeMoneyLineItem({
+      externalItemId: 'variant-uuid-1',
+      itemType,
+      parentExternalId: 'parent-product-doc-1',
+      title: 'کتاب - جلد سخت',
+      quantity: 2,
+      priceInNoor: 15,
+      finalAmountInNoor: 30,
+      purchaseId: PURCHASE_ID,
+      physicalDeliveryStatus: 'Preparing',
+    });
+
+    expect(m.type).toBe('product');
+    expect(m.itemType).toBe('Product');
+    expect(m.__component).toBe('order.product-order-item');
+    expect(m.productExternalId).toBe('variant-uuid-1');
+    expect(m.parentExternalId).toBe('parent-product-doc-1');
+    expect(m.documentId).toBeUndefined();
+    expect(m.courseDocumentId).toBeUndefined();
+    expect(m.chapterId).toBeUndefined();
+  });
+
+  test('قلم Course حتی با parentExternalId غیرتهی به عنوان chapter نگاشت نمی‌شود', () => {
+    const m = mapByeMoneyLineItem({
+      externalItemId: 'course-doc-1',
+      itemType: 'Course',
+      parentExternalId: 'unexpected-parent',
+      title: 'دوره کامل',
+    });
+
+    expect(m.type).toBe('course');
+    expect(m.itemType).toBe('Course');
+    expect(m.parentExternalId).toBeNull();
+    expect(m.documentId).toBe('course-doc-1');
+  });
 });
 
 describe.each([

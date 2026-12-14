@@ -74,6 +74,13 @@ describe('منطق هویتی و مالی خرید فصل با نور', () => {
             expect(isCartItemChapter({ type: 'course' })).toBe(false);
             expect(isCartItemChapter({ itemType: 'Course' })).toBe(false);
         });
+
+        test('تنوع کالای فیزیکی با itemType=Product/product و parentExternalId به product نگاشت می‌شود و فصل نیست', () => {
+            expect(normalizeCartItemType({ itemType: 'Product', parentExternalId: 'prod-doc-1' })).toBe('product');
+            expect(normalizeCartItemType({ itemType: 'product', parentExternalId: 'prod-doc-1' })).toBe('product');
+            expect(isCartItemChapter({ itemType: 'Product', parentExternalId: 'prod-doc-1' })).toBe(false);
+            expect(isCartItemChapter({ type: 'product', parentExternalId: 'prod-doc-1' })).toBe(false);
+        });
     });
 
     describe('بررسی هماهنگی قیمت فصل و تخفیف‌ها (sameCourseCartPrice)', () => {

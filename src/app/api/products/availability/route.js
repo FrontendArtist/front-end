@@ -15,6 +15,7 @@ export async function GET(request) {
         const slug = (searchParams.get('slug') || '').trim();
         const documentId = (searchParams.get('documentId') || '').trim();
         const rawId = (searchParams.get('id') || '').trim();
+        const variantId = (searchParams.get('variantId') || '').trim().toLowerCase();
 
         let filterParam = '';
         if (slug) {
@@ -32,7 +33,10 @@ export async function GET(request) {
             );
         }
 
-        const strapiUrl = `${getStrapiBaseUrl()}/api/products?${filterParam}&status=published&fields[0]=stock&fields[1]=isAvailable&pagination[pageSize]=1`;
+        const variantQuery = variantId
+            ? '&fields[2]=hasVariants&populate[variants][fields][0]=integrationId&populate[variants][fields][1]=stock&populate[variants][fields][2]=isAvailable'
+            : '';
+        const strapiUrl = `${getStrapiBaseUrl()}/api/products?${filterParam}&status=published&fields[0]=stock&fields[1]=isAvailable${variantQuery}&pagination[pageSize]=1`;
         const headers = {};
         if (process.env.STRAPI_API_TOKEN) {
             headers.Authorization = `Bearer ${process.env.STRAPI_API_TOKEN}`;
@@ -57,11 +61,42 @@ export async function GET(request) {
         }
 
         const attrs = item.attributes || item;
+        const parentAvailable = attrs.isAvailable !== false;
+
+        if (variantId) {
+            const rawVariants = Array.isArray(attrs.variants) ? attrs.variants : [];
+            const matchedVariant = attrs.hasVariants === false
+                ? null
+                : rawVariants.find(
+                    (v) => typeof v?.integrationId === 'string' && v.integrationId.trim().toLowerCase() === variantId
+                );
+            if (!matchedVariant) {
+                invalidateProductsCache();
+                return NextResponse.json(
+                    { available: false, stock: 0, isAvailable: false, notFound: true },
+                    { status: 200, headers: NO_STORE_HEADERS }
+                );
+            }
+            const rawVarStock = matchedVariant.stock;
+            const stock = typeof rawVarStock === 'number'
+                ? rawVarStock
+                : (rawVarStock != null && Number.isFinite(Number(rawVarStock)) ? Number(rawVarStock) : null);
+            const isAvailable = parentAvailable && matchedVariant.isAvailable !== false;
+            const available = isAvailable && (stock === null || stock > 0);
+            if (!available) {
+                invalidateProductsCache();
+            }
+            return NextResponse.json(
+                { available, stock, isAvailable },
+                { status: 200, headers: NO_STORE_HEADERS }
+            );
+        }
+
         const rawStock = attrs.stock;
         const stock = typeof rawStock === 'number'
             ? rawStock
             : (rawStock != null && Number.isFinite(Number(rawStock)) ? Number(rawStock) : null);
-        const isAvailable = attrs.isAvailable !== false;
+        const isAvailable = parentAvailable;
         const available = isAvailable && (stock === null || stock > 0);
 
         if (!available) {

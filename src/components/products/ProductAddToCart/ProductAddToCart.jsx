@@ -21,18 +21,30 @@ import styles from './ProductAddToCart.module.scss';
 
 function ProductAddToCartInner({
   product,
+  selectedVariant = null,
   onAvailabilityChange,
   discountExpired = false,
 }) {
   const { id, documentId, slug, image, title, price, categories, stock, isAvailable } = product;
-  const baseFormattedPrice = (typeof price === 'object' ? price?.toman : price) || 0;
-  const numOriginal = product.originalPrice ?? (typeof price === 'object' && price?.original ? price.original : baseFormattedPrice);
+  const variantId = selectedVariant?.integrationId || null;
+  const cartItemId = variantId || id;
+  const displayTitle = selectedVariant?.title ? `${title} - ${selectedVariant.title}` : title;
+  const activePriceSource = selectedVariant ? selectedVariant.price : price;
+  const baseFormattedPrice = (typeof activePriceSource === 'object' ? (activePriceSource?.noor ?? activePriceSource?.toman) : activePriceSource) || 0;
+  const activeOriginalSource = selectedVariant ? selectedVariant.originalPrice : product.originalPrice;
+  const numOriginal = activeOriginalSource ?? (typeof activePriceSource === 'object' && activePriceSource?.original ? activePriceSource.original : baseFormattedPrice);
   const effectivePrice = discountExpired ? numOriginal : baseFormattedPrice;
-  const effectiveDiscountPercent = discountExpired ? 0 : (product.discountPercent || 0);
+  const effectiveDiscountPercent = discountExpired
+    ? 0
+    : ((selectedVariant ? selectedVariant.discountPercent : product.discountPercent) || 0);
+  const activeStock = selectedVariant ? selectedVariant.stock : stock;
+  const activeIsAvailable = selectedVariant
+    ? (isAvailable !== false && selectedVariant.isAvailable !== false)
+    : isAvailable;
 
   const [isHydrated, setIsHydrated] = useState(false);
-  const [liveStock, setLiveStock] = useState(stock);
-  const [liveIsAvailable, setLiveIsAvailable] = useState(isAvailable);
+  const [liveStock, setLiveStock] = useState(activeStock);
+  const [liveIsAvailable, setLiveIsAvailable] = useState(activeIsAvailable);
   const [isCheckingStock, setIsCheckingStock] = useState(false);
   const [stockError, setStockError] = useState('');
 
@@ -41,9 +53,10 @@ function ProductAddToCartInner({
   }, []);
 
   useEffect(() => {
-    setLiveStock(stock);
-    setLiveIsAvailable(isAvailable);
-  }, [stock, isAvailable]);
+    setLiveStock(activeStock);
+    setLiveIsAvailable(activeIsAvailable);
+    setStockError('');
+  }, [activeStock, activeIsAvailable, variantId]);
 
   const orders = useAccountOrderItems();
   const pendingOrder = (() => {
@@ -65,12 +78,24 @@ function ProductAddToCartInner({
       if (!isCardToCard) return false;
 
       const items = order.attributes?.items || order.items || [];
-      return items.some(
-        (item) =>
+      const normalizedActiveVariantId = variantId ? String(variantId).trim().toLowerCase() : null;
+      return items.some((item) => {
+        const itemVariantId = item?.variantId ? String(item.variantId).trim().toLowerCase() : null;
+        if (normalizedActiveVariantId) {
+          if (itemVariantId) {
+            return itemVariantId === normalizedActiveVariantId;
+          }
+          return String(item?.id || '').trim().toLowerCase() === normalizedActiveVariantId;
+        }
+        if (itemVariantId) {
+          return false;
+        }
+        return (
           item.slug === slug ||
           String(item.id) === String(id) ||
           String(item.productId) === String(id)
-      );
+        );
+      });
     });
   })();
 
@@ -79,13 +104,13 @@ function ProductAddToCartInner({
   const removeItem = useCartStore((state) => state.removeItemManually);
 
   const cartItem = useCartStore((state) =>
-    state.items.find((item) => isSameCartKey(item, id, 'product'))
+    state.items.find((item) => isSameCartKey(item, cartItemId, 'product'))
   );
   const isInCart = isHydrated && !!cartItem;
   const currentQuantity = cartItem?.quantity || 0;
 
-  const effectiveStock = typeof liveStock === 'number' ? liveStock : stock;
-  const effectiveAvailable = liveIsAvailable !== undefined ? liveIsAvailable : isAvailable;
+  const effectiveStock = typeof liveStock === 'number' ? liveStock : activeStock;
+  const effectiveAvailable = liveIsAvailable !== undefined ? liveIsAvailable : activeIsAvailable;
   const isOutOfStock =
     effectiveAvailable === false ||
     (typeof effectiveStock === 'number' && effectiveStock <= 0);
@@ -96,7 +121,7 @@ function ProductAddToCartInner({
     setIsCheckingStock(true);
     setStockError('');
     try {
-      const live = await checkProductAvailability({ slug, documentId, id });
+      const live = await checkProductAvailability({ slug, documentId, id, ...(variantId ? { variantId } : {}) });
       if (!live.fallback) {
         if (typeof live.stock === 'number' || live.stock === null) {
           setLiveStock(live.stock);
@@ -157,11 +182,15 @@ function ProductAddToCartInner({
         : null;
 
     addItem({
-      id,
+      id: cartItemId,
+      productId: id,
       documentId: docId,
-      externalCourseId: docId,
+      externalId: variantId || docId,
+      externalCourseId: variantId || docId,
+      variantId,
+      variantTitle: selectedVariant?.title || null,
       slug,
-      title,
+      title: displayTitle,
       price: effectivePrice,
       originalPrice: numOriginal,
       discountPercent: effectiveDiscountPercent,
@@ -188,16 +217,16 @@ function ProductAddToCartInner({
       setStockError(`حداکثر موجودی این محصول ${formatPrice(live.stock)} عدد است`);
       return;
     }
-    updateQuantity(id, currentQuantity + 1, 'product');
+    updateQuantity(cartItemId, currentQuantity + 1, 'product');
   };
 
   const handleDecrement = (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (currentQuantity > 1) {
-      updateQuantity(id, currentQuantity - 1, 'product');
+      updateQuantity(cartItemId, currentQuantity - 1, 'product');
     } else {
-      removeItem(id, 'product');
+      removeItem(cartItemId, 'product');
     }
   };
 
@@ -253,7 +282,7 @@ function ProductAddToCartInner({
           className={styles.addToCartButton}
           onClick={handleAddToCart}
           disabled={isCheckingStock}
-          aria-label={`افزودن ${title} به سبد خرید`}
+          aria-label={`افزودن ${displayTitle} به سبد خرید`}
         >
           <ShoppingCart size={20} aria-hidden="true" />
           <span>{isCheckingStock ? 'در حال بررسی موجودی...' : 'افزودن به سبد خرید'}</span>

@@ -82,6 +82,7 @@ export function normalizeCartItemType(item) {
     const rawType = item.itemType || item.type;
     if (!rawType) return 'course';
     const str = String(rawType).toLowerCase().replace(/_/g, '');
+    if (str === 'product') return 'product';
     return str === 'coursechapter' || str === 'chapter' ? 'course_chapter' : 'course';
 }
 

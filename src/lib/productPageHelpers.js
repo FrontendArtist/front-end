@@ -200,17 +200,56 @@ export function buildProductJsonLd(product) {
     availability = 'https://schema.org/LimitedAvailability';
   }
 
-  const offers = {
-    '@type': 'Offer',
-    priceCurrency: 'IRR',
-    price: Math.round(priceToman * 10),
-    availability,
-    url: pageUrl,
-    itemCondition: 'https://schema.org/NewCondition',
-  };
+  let offers;
+  if (product.hasVariants && Array.isArray(product.variants) && product.variants.length > 0) {
+    const variantOffers = product.variants.map((v) => {
+      const vPriceToman = typeof v.price === 'object'
+        ? (Number(v.price?.toman ?? v.price?.noor) || 0)
+        : (Number(v.priceNoor ?? v.price) || 0);
+      let vAvailability = 'https://schema.org/InStock';
+      if (!v.isAvailable || v.stock === 0) {
+        vAvailability = 'https://schema.org/OutOfStock';
+      } else if (v.stock > 0 && v.stock <= 10) {
+        vAvailability = 'https://schema.org/LimitedAvailability';
+      }
+      const offer = {
+        '@type': 'Offer',
+        name: v.title ? `${product.title} - ${v.title}` : product.title,
+        priceCurrency: 'IRR',
+        price: Math.round(vPriceToman * 10),
+        availability: vAvailability,
+        url: pageUrl,
+        itemCondition: 'https://schema.org/NewCondition',
+      };
+      if (product.discountPercent > 0 && product.discountUntil) {
+        offer.priceValidUntil = product.discountUntil;
+      }
+      return offer;
+    });
+    const irrPrices = variantOffers.map((o) => o.price);
+    offers = {
+      '@type': 'AggregateOffer',
+      priceCurrency: 'IRR',
+      lowPrice: Math.min(...irrPrices),
+      highPrice: Math.max(...irrPrices),
+      offerCount: variantOffers.length,
+      availability,
+      url: pageUrl,
+      offers: variantOffers,
+    };
+  } else {
+    offers = {
+      '@type': 'Offer',
+      priceCurrency: 'IRR',
+      price: Math.round(priceToman * 10),
+      availability,
+      url: pageUrl,
+      itemCondition: 'https://schema.org/NewCondition',
+    };
 
-  if (product.discountPercent > 0 && product.discountUntil) {
-    offers.priceValidUntil = product.discountUntil;
+    if (product.discountPercent > 0 && product.discountUntil) {
+      offers.priceValidUntil = product.discountUntil;
+    }
   }
 
   const jsonLd = {

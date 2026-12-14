@@ -11,7 +11,7 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
         : `pagination[page]=${page}&pagination[pageSize]=${pageSize}`;
 
     const endpointDraft =
-        `/api/products?populate[images][fields][0]=url&populate[images][fields][1]=name&populate[images][fields][2]=id&populate[images][fields][3]=documentId&populate[categories][fields][0]=name&populate[categories][fields][1]=documentId&populate[tags][fields][0]=name&populate[tags][fields][1]=documentId&sort=createdAt:desc&${paginationQuery}&status=draft`;
+        `/api/products?populate[images][fields][0]=url&populate[images][fields][1]=name&populate[images][fields][2]=id&populate[images][fields][3]=documentId&populate[categories][fields][0]=name&populate[categories][fields][1]=documentId&populate[tags][fields][0]=name&populate[tags][fields][1]=documentId&populate[variants][fields][0]=integrationId&populate[variants][fields][1]=title&populate[variants][fields][2]=price&populate[variants][fields][3]=stock&sort=createdAt:desc&${paginationQuery}&status=draft`;
     const endpointPub = `/api/products?fields[0]=documentId&fields[1]=publishedAt&pagination[limit]=500&status=published`;
 
     const [data, pubData] = await Promise.all([
@@ -72,8 +72,11 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
             title: attrs.title,
             slug: attrs.slug,
             price: attrs.price ?? null,
+            discountPercent: attrs.discountPercent ?? 0,
             stock: attrs.stock ?? null,
             isAvailable: attrs.isAvailable ?? false,
+            hasVariants: Boolean(attrs.hasVariants),
+            variants: Array.isArray(attrs.variants) ? attrs.variants : [],
             publishedAt: actualPublishedAt,
             images,
             categories,
@@ -86,7 +89,7 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
 
 export async function getAdminProductById(documentId, jwt) {
     const endpointDraft =
-        `/api/products/${documentId}?populate[images]=true&populate[categories]=true&populate[tags]=true&status=draft`;
+        `/api/products/${documentId}?populate[images]=true&populate[categories]=true&populate[tags]=true&populate[variants]=true&status=draft`;
     const endpointPub = `/api/products/${documentId}?fields[0]=publishedAt&status=published`;
 
     const [data, pubRes] = await Promise.all([
@@ -132,8 +135,17 @@ export async function getAdminProductById(documentId, jwt) {
         title: attrs.title,
         slug: attrs.slug,
         price: attrs.price ?? null,
+        purchasePrice: attrs.purchasePrice ?? null,
+        discountPercent: attrs.discountPercent ?? 0,
+        discountUntil: attrs.discountUntil || null,
+        weight: attrs.weight ?? null,
+        boxTypeId: attrs.boxTypeId || '',
+        isFragile: Boolean(attrs.isFragile),
         stock: attrs.stock ?? null,
         isAvailable: attrs.isAvailable ?? false,
+        hasVariants: Boolean(attrs.hasVariants),
+        variantOptionLabel: attrs.variantOptionLabel || '',
+        variants: Array.isArray(attrs.variants) ? attrs.variants : [],
         description: attrs.description,
         shortDescription: attrs.shortDescription || '',
         specifications: Array.isArray(attrs.specifications) ? attrs.specifications : [],

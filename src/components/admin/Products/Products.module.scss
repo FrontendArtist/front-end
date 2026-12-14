@@ -807,12 +807,23 @@
     background-color: fade(var(--color-primary), 5%);
     border: 1px solid fade(var(--color-primary), 15%);
     border-radius: 8px;
+    cursor: pointer;
+
+    &--disabled {
+        cursor: not-allowed;
+    }
 
     span {
         font-size: var(--font-sm);
         color: var(--color-card-text);
         font-weight: var(--font-weight-medium);
     }
+}
+
+.toggleLabelWithIcon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 /* ── Submit Actions ─────────────────────────────────────────────────────────── */
@@ -981,5 +992,92 @@
     &:disabled {
         opacity: 0.4;
         cursor: not-allowed;
+    }
+}
+
+.productTitleRow {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.variantCountBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    background-color: fade(var(--color-primary), 14%);
+    border: 1px solid fade(var(--color-primary), 30%);
+    color: var(--color-title-hover);
+}
+
+.variantsSection {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.15rem;
+    background-color: fade(var(--color-black), 6%);
+    border: 1px solid fade(var(--color-primary), 24%);
+    border-radius: var(--border-radius);
+}
+
+.variantsList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.variantCard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1rem;
+    background-color: var(--color-bg-primary);
+    border: 1px solid fade(var(--color-primary), 20%);
+    border-radius: var(--border-radius);
+}
+
+.variantCardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid fade(var(--color-primary), 14%);
+}
+
+.variantCardHeaderActions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.variantDefaultRadio,
+.variantAvailCheck {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--font-sm);
+    color: var(--color-card-text);
+    cursor: pointer;
+}
+
+.variantCardGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+
+    @include respond(md) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @include respond(sm) {
+        grid-template-columns: 1fr;
     }
 }

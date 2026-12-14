@@ -54,13 +54,16 @@ export default function PurchasesList() {
         if (!isOrderPaid(order)) return false;
         const items = order.attributes?.items || order.items;
         return Array.isArray(items) && items.some(item => {
+            const rawType = String(item?.itemType || item?.type || '').trim().toLowerCase().replace(/_/g, '');
+            if (rawType === 'product' || item?.__component === 'order.product-order-item') return false;
             const hasIdentity = Boolean(
                 item?.documentId || item?.courseId || item?.slug || item?.id ||
                 item?.integrationId || item?.chapterId || item?.title || item?.courseTitle
             );
             return hasIdentity && (
-                item?.type === 'course' ||
-                item?.type === 'chapter' ||
+                rawType === 'course' ||
+                rawType === 'chapter' ||
+                rawType === 'coursechapter' ||
                 item?.__component === 'order.course-order-item' ||
                 isChapterOrderItem(item)
             );
@@ -124,11 +127,15 @@ export default function PurchasesList() {
     const pushRow = (item, fallbackKey, orderMeta = null) => {
         if (!item || typeof item !== 'object') return;
 
-        const isChapter = isChapterOrderItem(item);
-        const isCourseItem = isChapter ||
+        const rawType = String(item.itemType || item.type || '').trim().toLowerCase().replace(/_/g, '');
+        const isProduct = rawType === 'product' || item.__component === 'order.product-order-item';
+        const isChapter = !isProduct && isChapterOrderItem(item);
+        const isCourseItem = !isProduct && (
+            isChapter ||
             item.__component === 'order.course-order-item' ||
-            item.type === 'course' ||
-            item.type === 'course_chapter';
+            rawType === 'course' ||
+            rawType === 'coursechapter'
+        );
         // اقلام بای‌مانی اسلاگ ندارند و ردیف‌های پروفایل دارند؛ برای یکی‌شدن کلید یک دوره،
         // هویت دوره (نه فصل) از documentId کاتالوگ گرفته می‌شود.
         const catalogDocumentId = isCourseItem && !isChapter

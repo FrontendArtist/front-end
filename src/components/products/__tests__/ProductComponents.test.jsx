@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import ProductGallery from '../ProductGallery/ProductGallery';
 import ProductAddToCart from '../ProductAddToCart/ProductAddToCart';
+import ProductPurchaseBox from '@/modules/products/ProductDetails/ProductPurchaseBox';
 import { useCartStore } from '@/store/useCartStore';
 
 jest.mock('next/image', () => {
@@ -23,13 +24,14 @@ jest.mock('next/link', () => {
 });
 
 jest.mock('@/hooks/useAccountOrders', () => ({
-  useAccountOrderItems: () => [],
+  useAccountOrderItems: jest.fn(() => []),
 }));
 
 jest.mock('@/lib/client/productAvailability', () => ({
   checkProductAvailability: jest.fn(),
 }));
 
+const { useAccountOrderItems } = require('@/hooks/useAccountOrders');
 const { checkProductAvailability } = require('@/lib/client/productAvailability');
 
 describe('ProductGallery', () => {
@@ -133,5 +135,159 @@ describe('ProductAddToCart', () => {
 
     expect(screen.getByText('۱')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /مشاهده سبد خرید/ })).toHaveAttribute('href', '/cart');
+  });
+
+  test('switches variants in ProductPurchaseBox, updates price/stock, and adds 1kg & 2kg as separate cart items', async () => {
+    const v1 = '11111111-1111-4111-8111-111111111111';
+    const v2 = '22222222-2222-4222-8222-222222222222';
+    checkProductAvailability
+      .mockResolvedValueOnce({ available: true, stock: 5, isAvailable: true, fallback: false })
+      .mockResolvedValueOnce({ available: true, stock: 2, isAvailable: true, fallback: false });
+
+    const cheeseProduct = {
+      id: 99,
+      documentId: 'doc-cheese',
+      slug: 'local-cheese',
+      title: 'پنیر محلی',
+      price: { noor: 100, toman: 100, original: 100 },
+      priceNoor: 100,
+      originalPrice: 100,
+      discountPercent: 0,
+      stock: 7,
+      isAvailable: true,
+      hasVariants: true,
+      variantOptionLabel: 'وزن بسته‌بندی',
+      variants: [
+        {
+          id: v1,
+          integrationId: v1,
+          title: '۱ کیلویی',
+          price: { noor: 100, toman: 100, original: 100 },
+          priceNoor: 100,
+          originalPrice: 100,
+          discountPercent: 0,
+          stock: 5,
+          isAvailable: true,
+          isDefault: true,
+        },
+        {
+          id: v2,
+          integrationId: v2,
+          title: '۲ کیلویی',
+          price: { noor: 190, toman: 190, original: 190 },
+          priceNoor: 190,
+          originalPrice: 190,
+          discountPercent: 0,
+          stock: 2,
+          isAvailable: true,
+          isDefault: false,
+        },
+      ],
+      categories: [],
+    };
+
+    render(<ProductPurchaseBox product={cheeseProduct} />);
+
+    expect(screen.getByRole('radiogroup', { name: 'وزن بسته‌بندی' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '۱ کیلویی' })).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'افزودن پنیر محلی - ۱ کیلویی به سبد خرید' }));
+    await waitFor(() => {
+      expect(useCartStore.getState().items).toHaveLength(1);
+    });
+    expect(checkProductAvailability).toHaveBeenCalledWith({
+      slug: 'local-cheese',
+      documentId: 'doc-cheese',
+      id: 99,
+      variantId: v1,
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: '۲ کیلویی' }));
+    expect(screen.getByRole('radio', { name: '۲ کیلویی' })).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'افزودن پنیر محلی - ۲ کیلویی به سبد خرید' }));
+    await waitFor(() => {
+      expect(useCartStore.getState().items).toHaveLength(2);
+    });
+    expect(checkProductAvailability).toHaveBeenLastCalledWith({
+      slug: 'local-cheese',
+      documentId: 'doc-cheese',
+      id: 99,
+      variantId: v2,
+    });
+
+    const items = useCartStore.getState().items;
+    expect(items.map((i) => ({ id: i.id, variantId: i.variantId, documentId: i.documentId, title: i.title, price: i.price }))).toEqual([
+      { id: v1, variantId: v1, documentId: 'doc-cheese', title: 'پنیر محلی - ۱ کیلویی', price: 100 },
+      { id: v2, variantId: v2, documentId: 'doc-cheese', title: 'پنیر محلی - ۲ کیلویی', price: 190 },
+    ]);
+  });
+
+  test('blocks only the variant that has a pending card-to-card order while leaving sibling variants purchasable', () => {
+    const v1 = '11111111-1111-4111-8111-111111111111';
+    const v2 = '22222222-2222-4222-8222-222222222222';
+    useAccountOrderItems.mockReturnValue([
+      {
+        documentId: 'order-c2c-1',
+        orderStatus: 'pending',
+        paymentStatus: 'pending_payment',
+        paymentMethod: 'card_to_card',
+        items: [{ productId: 99, slug: 'local-cheese', variantId: v1 }],
+      },
+    ]);
+
+    const cheeseProduct = {
+      id: 99,
+      documentId: 'doc-cheese',
+      slug: 'local-cheese',
+      title: 'پنیر محلی',
+      price: { noor: 100, toman: 100, original: 100 },
+      priceNoor: 100,
+      originalPrice: 100,
+      discountPercent: 0,
+      stock: 7,
+      isAvailable: true,
+      hasVariants: true,
+      variantOptionLabel: 'وزن بسته‌بندی',
+      variants: [
+        {
+          id: v1,
+          integrationId: v1,
+          title: '۱ کیلویی',
+          price: { noor: 100, toman: 100, original: 100 },
+          priceNoor: 100,
+          originalPrice: 100,
+          discountPercent: 0,
+          stock: 5,
+          isAvailable: true,
+          isDefault: true,
+        },
+        {
+          id: v2,
+          integrationId: v2,
+          title: '۲ کیلویی',
+          price: { noor: 190, toman: 190, original: 190 },
+          priceNoor: 190,
+          originalPrice: 190,
+          discountPercent: 0,
+          stock: 2,
+          isAvailable: true,
+          isDefault: false,
+        },
+      ],
+      categories: [],
+    };
+
+    try {
+      render(<ProductPurchaseBox product={cheeseProduct} />);
+      // Default variant v1 is blocked by pending card-to-card order
+      expect(screen.getByRole('link', { name: /تکمیل پرداخت|ارسال فیش/i })).toHaveAttribute('href', '/profile/orders/order-c2c-1');
+
+      // Switching to sibling variant v2 shows active Add-to-Cart button
+      fireEvent.click(screen.getByRole('radio', { name: '۲ کیلویی' }));
+      expect(screen.getByRole('button', { name: 'افزودن پنیر محلی - ۲ کیلویی به سبد خرید' })).toBeInTheDocument();
+    } finally {
+      useAccountOrderItems.mockReturnValue([]);
+    }
   });
 });

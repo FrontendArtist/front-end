@@ -7,6 +7,20 @@ import { triggerLightUpdate } from '@/store/useLightStore';
 import { invalidateProfileCache } from '@/lib/client/profileClientApi';
 import { useCartStore } from '@/store/useCartStore';
 import { useOrdersStore } from '@/store/useOrdersStore';
+import { getCartItemExternalId } from '@/lib/cartItemIdentity';
+
+function normalizeLineItemType(item) {
+    return String(item?.itemType || item?.type || '').trim().toLowerCase().replace(/_/g, '');
+}
+
+function isProductLineItem(item) {
+    return normalizeLineItemType(item) === 'product';
+}
+
+function isChapterLineItem(item) {
+    const t = normalizeLineItemType(item);
+    return t === 'coursechapter' || t === 'chapter';
+}
 
 export default function useCourseCheckoutResult(courseId, topUpId, requestedCartId = null, urlStatus = null) {
     const { data: session, status } = useSession();
@@ -125,15 +139,14 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                         ? (Array.isArray(data?.courses) ? data.courses.map(course => ({ ...course, externalItemId: course.externalCourseId })) : [])
                         : [{ externalItemId: courseId, purchaseStatus: data?.purchaseStatus }];
                 // سابقهٔ تحویل مالی، دسترسی فعلی پس از حذف دستی در استرپی را ثابت نمی‌کند.
-                if (courses.some(course => course.purchaseStatus === 'Completed' && (course.itemType !== 'Product' && course.type !== 'product'))) {
+                if (courses.some(course => course.purchaseStatus === 'Completed' && !isProductLineItem(course))) {
                     const access = await getCurrentCourseAccess(userId, controller.signal);
                     if (controller.signal.aborted) {
                         return;
                     }
                     courses = courses.map(course => {
-                        const isProduct = course.itemType === 'Product' || course.type === 'product';
-                        if (isProduct || course.purchaseStatus !== 'Completed') return course;
-                        const isChapter = course.itemType === 'CourseChapter' || course.type === 'course_chapter' || Boolean(course.parentExternalId);
+                        if (isProductLineItem(course) || course.purchaseStatus !== 'Completed') return course;
+                        const isChapter = isChapterLineItem(course);
                         const hasAccess = isChapter
                             ? (access.hasChapterAccess ? access.hasChapterAccess(course.externalItemId, course.parentExternalId) : (access.has(course.externalItemId) || (course.parentExternalId && access.has(course.parentExternalId))))
                             : access.has(course.externalItemId);
@@ -142,7 +155,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 }
                 knownCourses = courses;
                 const paid = resolvedCartId ? data.status === 'Paid' || data.topUpStatus === 'Confirmed' : topUpId ? data.topUpStatus === 'Confirmed' : courses.some(c => ['Completed', 'AccessMissing', 'Activating', 'DeliveryPending'].includes(c.purchaseStatus));
-                const digitalCourses = courses.filter(c => c.itemType !== 'Product' && c.type !== 'product');
+                const digitalCourses = courses.filter(c => !isProductLineItem(c));
                 const phase = isFinancialReview && !paid ? 'financialReview'
                     : resolvedCartId && data.status !== 'Paid' && data.topUpStatus === 'Unresolved' ? 'unknown'
                     : resolvedCartId && data.status !== 'Paid' && data.topUpStatus === 'Pending' ? 'paymentPending'
@@ -201,14 +214,11 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 const currentHydratedUserId = useCartStore.getState().hydratedUserId;
                 for (const course of courses.filter(c => {
                     if (!userId || (currentHydratedUserId != null && String(currentHydratedUserId) !== String(userId))) return false;
-                    const isProduct = c.itemType === 'Product' || c.type === 'product';
-                    if (isProduct) return paid;
+                    if (isProductLineItem(c)) return paid;
                     return ['Completed', 'Activating', 'DeliveryPending'].includes(c.purchaseStatus);
                 })) {
                     const matching = useCartStore.getState().items.filter(item => {
-                        const itemExternalId = item.type === 'chapter'
-                            ? (item.integrationId || item.externalCourseId)
-                            : (item.documentId || item.externalCourseId);
+                        const itemExternalId = getCartItemExternalId(item);
                         return itemExternalId === course.externalItemId;
                     });
                     matching.forEach(item => useCartStore.getState().removeItem(item.id, item.type));
