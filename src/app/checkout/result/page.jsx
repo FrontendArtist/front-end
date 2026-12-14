@@ -66,7 +66,15 @@ function CheckoutResultContent() {
     );
     const isVerifiedCourse = isCoursePurchase && checkout.phase === 'completed';
     // سفارش دارای کالای فیزیکی (فقط‌کالا یا مختلط) متن کلی و بی‌طرف می‌گیرد؛ فقط‌دوره متن دوره‌محور فعلی را نگه می‌دارد
-    const isPhysicalEntry = (entry) => entry?.itemType === 'Product' || entry?.type === 'product';
+    const normalizeEntryType = (entry) =>
+        String(entry?.itemType || entry?.type || '').trim().toLowerCase().replace(/_/g, '');
+    const isPhysicalEntry = (entry) =>
+        normalizeEntryType(entry) === 'product' || entry?.__component === 'order.product-order-item';
+    const isChapterEntry = (entry) => {
+        if (isPhysicalEntry(entry)) return false;
+        const t = normalizeEntryType(entry);
+        return t === 'coursechapter' || t === 'chapter';
+    };
     const checkoutEntries = [
         ...(checkout.courses || []),
         ...(Array.isArray(checkout.receipts) ? checkout.receipts : [])
@@ -103,9 +111,7 @@ function CheckoutResultContent() {
     useEffect(() => {
         const missingParentIds = [];
         const checkItem = (item) => {
-            const isChapter = item?.itemType === 'CourseChapter' ||
-                item?.type === 'course_chapter' ||
-                Boolean(item?.parentExternalId);
+            const isChapter = isChapterEntry(item);
             const parentId = item?.parentExternalId;
             const title = item?.title || item?.itemTitle || '';
             if (isChapter && parentId && !title.includes('(') && !remoteCourseTitles[parentId]) {
@@ -139,10 +145,8 @@ function CheckoutResultContent() {
     }, [checkout.courses, checkout.receipts, remoteCourseTitles]);
 
     const resolveResultItemTitle = (course, receipt, defaultIdx) => {
-        const isChapter = course?.itemType === 'CourseChapter' ||
-            course?.type === 'course_chapter' ||
-            receipt?.itemType === 'CourseChapter' ||
-            Boolean(course?.parentExternalId || receipt?.parentExternalId);
+        const isProduct = isPhysicalEntry(course) || isPhysicalEntry(receipt);
+        const isChapter = !isProduct && (isChapterEntry(course) || isChapterEntry(receipt));
 
         const rawTitle = course?.title || receipt?.itemTitle || course?.externalItemId || `قلم ${defaultIdx + 1}`;
 
@@ -261,7 +265,7 @@ function CheckoutResultContent() {
     const hasTotalPrice = mergedItems.some(item => item.receipt?.finalAmountInNoor != null);
 
     const getItemStatusInfo = (item) => {
-        const isProduct = item.course?.itemType === 'Product' || item.course?.type === 'product' || item.receipt?.itemType === 'Product' || item.receipt?.type === 'product';
+        const isProduct = isPhysicalEntry(item.course) || isPhysicalEntry(item.receipt);
 
         if (isFinancialReview) {
             return {
@@ -438,7 +442,7 @@ function CheckoutResultContent() {
                             {mergedItems.map((item) => {
                                 const isExpanded = Boolean(expandedItems[item.id]);
                                 const statusInfo = getItemStatusInfo(item);
-                                const isPhysical = item.course?.itemType === 'Product' || item.course?.type === 'product' || item.receipt?.itemType === 'Product' || item.receipt?.type === 'product';
+                                const isPhysical = isPhysicalEntry(item.course) || isPhysicalEntry(item.receipt);
                                 const deliveryText = isPhysical
                                     ? 'در حال آماده‌سازی'
                                     : (item.receipt?.deliveryStatus === 'Delivered' ? 'دسترسی فعال شد' : (statusInfo.label || 'در انتظار فعال‌سازی'));

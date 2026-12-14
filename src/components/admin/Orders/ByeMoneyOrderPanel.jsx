@@ -46,7 +46,7 @@ import styles from './OrdersTable.module.scss';
 export function canCreateCartShipment(detail, isPaid) {
     if (!isPaid || !detail?.cartId || !Array.isArray(detail?.items)) return false;
     return detail.items.some((item) => {
-        const isProduct = item.itemType === 'Product' || item.type === 'product';
+        const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
         if (!isProduct || !item.purchaseId) return false;
         const totalQty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
         const cancelledQty = Math.min(Number(item.cancelledQuantity) || 0, totalQty);
@@ -320,7 +320,7 @@ export function OrderItemsList({
                 />
             )}
             {detail.items.map((item, idx) => {
-                const isProduct = String(item.itemType || '').toLowerCase() === 'product';
+                const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
                 const isShippedOrDelivered = item.physicalDeliveryStatus === 'Shipped' || item.physicalDeliveryStatus === 'Delivered';
                 const totalQty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
                 const cancelledQty = Math.min(Number(item.cancelledQuantity) || 0, totalQty);

@@ -75,6 +75,21 @@ export function getRememberedChapterCourse(chapterExternalId, parentExternalId) 
     return null;
 }
 
+function normalizeItemType(entry) {
+    if (!entry || typeof entry !== 'object') return '';
+    return String(entry.itemType || entry.type || '').trim().toLowerCase().replace(/_/g, '');
+}
+
+function isExplicitProduct(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    return normalizeItemType(entry) === 'product' || entry.__component === 'order.product-order-item';
+}
+
+function isExplicitChapterType(entry) {
+    const t = normalizeItemType(entry);
+    return t === 'coursechapter' || t === 'chapter';
+}
+
 /**
  * استخراج عنوان نمایشی مناسب برای اقلام سبد خرید
  * تضمین می‌کند که برای خرید فصلی همیشه به شکل «عنوان دوره (فصل مثلا 1)» نمایش داده شود
@@ -86,11 +101,11 @@ export function getRememberedChapterCourse(chapterExternalId, parentExternalId) 
 export function getCartItemDisplayTitle(item, quote) {
     if (!item && !quote) return '';
 
-    const isChapter = item?.type === 'chapter' ||
-        item?.type === 'course_chapter' ||
-        quote?.type === 'course_chapter' ||
-        quote?.itemType === 'CourseChapter' ||
-        Boolean(item?.parentExternalId || quote?.parentExternalId);
+    if (isExplicitProduct(item) || isExplicitProduct(quote)) {
+        return quote?.title || item?.title || '';
+    }
+
+    const isChapter = isExplicitChapterType(item) || isExplicitChapterType(quote);
 
     if (!isChapter) {
         return quote?.title || item?.title || '';
@@ -154,14 +169,16 @@ function isUsableCourseSlug(value) {
 }
 
 function isChapterPurchaseItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    if (isExplicitProduct(item)) return false;
+    const rawType = normalizeItemType(item);
+    if (rawType === 'course') return false;
+    if (rawType === 'chapter' || rawType === 'coursechapter') return true;
     return Boolean(
-        item &&
-        (item.type === 'chapter' ||
-            item.type === 'course_chapter' ||
-            item.itemType === 'CourseChapter' ||
-            item.chapterId ||
-            item.parentExternalId ||
-            String(item.slug || '').includes('-chapter-'))
+        item.chapterId ||
+        item.chapterIntegrationId ||
+        String(item.slug || '').includes('-chapter-') ||
+        String(item.id || '').startsWith('chapter-')
     );
 }
 
@@ -186,7 +203,7 @@ function catalogChapterMatches(chapter, externalIds) {
  * و اسلاگ در آن‌ها وجود ندارد.
  */
 export function findPurchasedCourseInCatalog(item, catalog = []) {
-    if (!item || !Array.isArray(catalog)) return null;
+    if (!item || !Array.isArray(catalog) || isExplicitProduct(item)) return null;
     const isChapter = isChapterPurchaseItem(item);
     const parentDocId = item.parentExternalId || item.courseDocumentId || (isChapter ? item.documentId : null);
     const ownDocId = !isChapter ? (item.documentId || item.externalCourseId || item.courseDocumentId) : null;
@@ -215,7 +232,7 @@ export function findPurchasedCourseInCatalog(item, catalog = []) {
  * اسلاگ قابل‌ناوبری دورهٔ والد را از قلم خرید و کاتالوگ دوره‌ها استخراج می‌کند.
  */
 export function resolvePurchasedCourseSlug(item, catalog = []) {
-    if (!item) return '';
+    if (!item || isExplicitProduct(item)) return '';
     const isChapter = isChapterPurchaseItem(item);
     const slugFromChapterPath = String(item.slug || '').includes('-chapter-')
         ? String(item.slug).split('-chapter-')[0]
@@ -239,6 +256,7 @@ export function resolvePurchasedCourseSlug(item, catalog = []) {
  */
 export function resolvePurchasedCourseTitle(item, catalog = []) {
     if (!item) return '';
+    if (isExplicitProduct(item)) return item.title || '';
     const isChapter = isChapterPurchaseItem(item);
     const catalogMatch = findPurchasedCourseInCatalog(item, catalog);
 

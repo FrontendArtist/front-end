@@ -1,14 +1,23 @@
 import { isOrderPaid } from './constants/orderConstants';
 
+function normalizedOrderItemType(item) {
+  return String(item?.itemType || item?.type || '').trim().toLowerCase().replace(/_/g, '');
+}
+
+function isProductOrderItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  return normalizedOrderItemType(item) === 'product' || item.__component === 'order.product-order-item';
+}
+
 export function isChapterOrderItem(item) {
   if (!item || typeof item !== 'object') return false;
-  const rawType = String(item.itemType || item.type || '').toLowerCase().replace(/_/g, '');
+  if (isProductOrderItem(item)) return false;
+  const rawType = normalizedOrderItemType(item);
+  if (rawType === 'course') return false;
+  if (rawType === 'chapter' || rawType === 'coursechapter') return true;
   return Boolean(
-    rawType === 'chapter' ||
-    rawType === 'coursechapter' ||
     item.chapterId ||
     item.chapterIntegrationId ||
-    item.parentExternalId ||
     String(item.slug || '').includes('-chapter-') ||
     String(item.id || '').startsWith('chapter-') ||
     (item.title && /فصل\s*[\d۰-۹]+/i.test(String(item.title)))
@@ -27,7 +36,7 @@ function normalizeIdentity(value) {
  */
 function chapterItemBelongsToCourse(item, courseId, courseSlug, courseDocumentId) {
   if (!item || typeof item !== 'object') return false;
-  if (item.type === 'product' || item.__component === 'order.product-order-item' || !isChapterOrderItem(item)) return false;
+  if (isProductOrderItem(item) || !isChapterOrderItem(item)) return false;
 
   const targetId = normalizeIdentity(courseId);
   const targetSlug = normalizeIdentity(courseSlug).toLowerCase();
@@ -271,7 +280,7 @@ export function isCoursePurchasedByUser(course, { session = null, orders = [], p
       if (!Array.isArray(items)) continue;
       for (const item of items) {
         if (!item) continue;
-        if (item.type === 'product' || item.__component === 'order.product-order-item') continue;
+        if (isProductOrderItem(item)) continue;
 
         const isChapter = isChapterOrderItem(item);
         if (isChapter) {
@@ -326,17 +335,18 @@ export function isCartItemPurchasedByUser(item, { session = null, orders = [], p
   if (!item || typeof item !== 'object') return false;
 
   // کالای فیزیکی مانع خرید مجدد ندارد
-  if (item.type === 'product' || item.__component === 'order.product-order-item') {
+  if (isProductOrderItem(item)) {
     return false;
   }
 
   // اگر قلم مربوط به یک دوره کامل است
-  if (item.type === 'course' || (!item.type && !isChapterOrderItem(item))) {
+  const rawType = normalizedOrderItemType(item);
+  if (rawType === 'course' || (!rawType && !isChapterOrderItem(item))) {
     return isCoursePurchasedByUser(item, { session, orders, profileCourses, checkChapters: false });
   }
 
   // اگر قلم مربوط به یک فصل است
-  if (item.type === 'chapter' || item.type === 'course_chapter' || isChapterOrderItem(item)) {
+  if (isChapterOrderItem(item)) {
     // ۱. اگر کاربر مالک کل دوره والد باشد، فصل را هم داراست
     const parentCourseObj = {
       id: item.courseId || item.parentCourseId,
