@@ -55,7 +55,9 @@ const ProductIcon = () => (
 );
 
 function ItemRow({ item, view, showItemPhysicalStatus }) {
-    const isProduct = item.type === 'product';
+    const rawType = String(item?.itemType || item?.type || '').trim().toLowerCase().replace(/_/g, '');
+    const isProduct = rawType === 'product' || item?.__component === 'order.product-order-item';
+    const isChapter = !isProduct && (rawType === 'chapter' || rawType === 'coursechapter');
     const cancelledQty = Number(item.cancelledQuantity) || 0;
     const qty = Number(item.quantity) || 1;
     const fullyCancelled = isProduct && (view.physicalCancelled || cancelledQty >= qty);
@@ -65,7 +67,7 @@ function ItemRow({ item, view, showItemPhysicalStatus }) {
     const refundParts = [];
     if (refundedRegular > 0) refundParts.push(formatNoor(refundedRegular));
     if (refundedGift > 0) refundParts.push(`${formatNoor(refundedGift)} هدیه`);
-    const typeLabel = isProduct ? 'کالای فیزیکی' : item.type === 'chapter' ? 'فصل' : 'دوره آموزشی';
+    const typeLabel = isProduct ? 'کالای فیزیکی' : isChapter ? 'فصل' : 'دوره آموزشی';
     const physicalLabel = getPhysicalDeliveryLabel(item.physicalDeliveryStatus);
     const itemReturnStatus = isProduct ? getItemCarrierReturnStatus(item) : 'None';
     const itemReturnBadge = itemReturnStatus === 'PendingReview'

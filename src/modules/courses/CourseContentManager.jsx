@@ -174,9 +174,12 @@ export default function CourseContentManager({ course, styles: propStyles }) {
 
       const items = order.attributes?.items || order.items || [];
       return items.some((item) => {
+        const rawType = String(item?.itemType || item?.type || '').trim().toLowerCase().replace(/_/g, '');
+        if (rawType === 'product' || item?.__component === 'order.product-order-item') return false;
         // اگر آیتم مربوط به فصل باشد، نباید دسترسی کل دوره ایجاد کند
         const isChapterItem = Boolean(
-          item.type === 'chapter' ||
+          rawType === 'chapter' ||
+          rawType === 'coursechapter' ||
           item.chapterId ||
           (item.slug && String(item.slug).includes('-chapter-')) ||
           (item.id && String(item.id).startsWith('chapter-'))

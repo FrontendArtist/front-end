@@ -100,6 +100,10 @@ export async function checkCourseAccess(userId, courseId, courseSlug, sessionUse
           const items = order.items || order.attributes?.items || [];
 
           for (const item of items) {
+            if (!item || typeof item !== 'object') continue;
+            const rawItemType = String(item.itemType || item.type || '').trim().toLowerCase();
+            if (rawItemType === 'product' || item.__component === 'order.product-order-item') continue;
+
             const itemCourseId = item.courseId != null ? String(item.courseId) : '';
             const itemDocId = item.courseDocumentId != null
               ? String(item.courseDocumentId)

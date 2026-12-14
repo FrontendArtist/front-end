@@ -4,12 +4,16 @@
 
 function isChapterLike(item) {
     if (!item || typeof item !== 'object') return false;
+    if (isProductLike(item)) return false;
     const rawType = String(item.itemType || item.type || '').toLowerCase().replace(/_/g, '');
-    return rawType === 'coursechapter' || rawType === 'chapter' || Boolean(item.parentExternalId);
+    return rawType === 'coursechapter' || rawType === 'chapter';
 }
 
 function isProductLike(item) {
-    return String(item.itemType || item.type || '').toLowerCase() === 'product';
+    return Boolean(item && typeof item === 'object' && (
+        String(item.itemType || item.type || '').toLowerCase() === 'product' ||
+        item.__component === 'order.product-order-item'
+    ));
 }
 
 function readAmount(value) {

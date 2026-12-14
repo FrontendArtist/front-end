@@ -387,8 +387,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
                     addToast(`عنوان تنوع ردیف ${i + 1} الزامی است`, 'error');
                     return;
                 }
-                if (v.price === '' || Number(v.price) <= 0) {
-                    addToast(`قیمت فروش تنوع «${v.title}» باید بیشتر از صفر باشد`, 'error');
+                if (v.price === '' || !Number.isFinite(Number(v.price)) || Number(v.price) <= 0 || !Number.isInteger(Number(v.price))) {
+                    addToast(`قیمت فروش تنوع «${v.title}» باید عدد صحیح و بیشتر از صفر (نور) باشد`, 'error');
                     return;
                 }
                 if (v.weight === '' || Number(v.weight) <= 0) {
@@ -565,12 +565,21 @@ export default function ProductForm({ product = null, categories = [], tags = []
                             </div>
                         </div>
 
+<<<<<<< HEAD
                         <div className={styles.formGrid}>
                             {/* ── عنوان ─────────────────────────────────────── */}
                             <div className={styles.field}>
                                 <label htmlFor="pf-title">
                                     عنوان محصول <span className={styles.required}>*</span>
                                 </label>
+=======
+                        {/* ── تنوع محصول (Variants Toggle) ──────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label
+                                htmlFor="pf-has-variants"
+                                className={`${styles.toggleRow} ${saving ? styles['toggleRow--disabled'] : ''}`}
+                            >
+>>>>>>> f048858fbb4e9fe189a173d5d97bf27d666f1739
                                 <input
                                     id="pf-title"
                                     type="text"
@@ -598,8 +607,15 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     dir="ltr"
                                     disabled={saving}
                                 />
+<<<<<<< HEAD
                                 <span className={styles.hint}>
                                     نشانی منحصربه‌فرد محصول با حروف کوچک لاتین یا فارسی.
+=======
+                                <span className={styles.toggleTrack} />
+                                <span className={styles.toggleLabelWithIcon}>
+                                    <Layers size={16} aria-hidden="true" />
+                                    این محصول دارای تنوع / بسته‌بندی با قیمت‌های مختلف است (مثلاً ۱ کیلویی، ۲ کیلویی)
+>>>>>>> f048858fbb4e9fe189a173d5d97bf27d666f1739
                                 </span>
                             </div>
 
@@ -825,6 +841,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                             ))}
                                         </div>
 
+<<<<<<< HEAD
                                         <button
                                             type="button"
                                             className={styles.btnAddSpec}
@@ -1112,6 +1129,87 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                 >
                                                     <X size={12} aria-hidden="true" />
                                                 </button>
+=======
+                                                <div className={styles.variantCardGrid}>
+                                                    <div className={styles.field}>
+                                                        <label>عنوان گزینه <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="text"
+                                                            className={styles.input}
+                                                            placeholder="مثلاً: ۱ کیلویی"
+                                                            value={variant.title}
+                                                            onChange={(e) => updateVariant(index, 'title', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>قیمت فروش (نور) <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            value={variant.price}
+                                                            onChange={(e) => updateVariant(index, 'price', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>قیمت خرید / تأمین (ریال) <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            value={variant.purchasePrice}
+                                                            onChange={(e) => updateVariant(index, 'purchasePrice', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>وزن (گرم) <span className={styles.required}>*</span></label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            placeholder="1000"
+                                                            value={variant.weight}
+                                                            onChange={(e) => updateVariant(index, 'weight', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>موجودی (عدد)</label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            className={styles.input}
+                                                            dir="ltr"
+                                                            value={variant.stock}
+                                                            onChange={(e) => updateVariant(index, 'stock', e.target.value)}
+                                                            disabled={saving}
+                                                        />
+                                                    </div>
+                                                    <div className={styles.field}>
+                                                        <label>جعبه پستکس (اختیاری)</label>
+                                                        <select
+                                                            className={styles.input}
+                                                            value={variant.boxTypeId || ''}
+                                                            onChange={(e) => updateVariant(index, 'boxTypeId', e.target.value)}
+                                                            disabled={saving}
+                                                        >
+                                                            <option value="">ارث‌بری از جعبه پیش‌فرض محصول</option>
+                                                            {POSTEX_BOX_OPTIONS.map((opt) => (
+                                                                <option key={opt} value={opt}>{opt}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                </div>
+>>>>>>> f048858fbb4e9fe189a173d5d97bf27d666f1739
                                             </div>
                                         ))}
                                     </div>
@@ -1233,7 +1331,313 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 </div>
                             </div>
                         </div>
+<<<<<<< HEAD
                     </section>
+=======
+
+                        <div className={styles.field}>
+                            <label>بسته‌بندی شکستنی</label>
+                            <label
+                                htmlFor="pf-fragile"
+                                className={`${styles.toggleRow} ${saving ? styles['toggleRow--disabled'] : ''}`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    className={styles.toggleInput}
+                                    id="pf-fragile"
+                                    checked={isFragile}
+                                    onChange={(e) => !saving && setIsFragile(e.target.checked)}
+                                    disabled={saving}
+                                />
+                                <span className={styles.toggleTrack} />
+                                <span>{isFragile ? 'کالای شکستنی است' : 'عادی (غیرشکستنی)'}</span>
+                            </label>
+                        </div>
+
+                        {/* ── درصد تخفیف ─────────────────────────────────── */}
+                        <div className={styles.field}>
+                            <label htmlFor="pf-discount">
+                                درصد تخفیف (٪)
+                            </label>
+                            <input
+                                id="pf-discount"
+                                type="number"
+                                min="0"
+                                max="100"
+                                className={styles.input}
+                                value={discountPercent}
+                                onChange={(e) => setDiscountPercent(e.target.value)}
+                                placeholder="مثلاً: 20"
+                                dir="ltr"
+                                disabled={saving}
+                            />
+                            <span className={styles.hint}>
+                                عددی بین ۰ تا ۱۰۰ درصد.
+                            </span>
+                        </div>
+
+                        {/* ── مهلت تخفیف ───────────────────────────────── */}
+                        <div className={styles.field}>
+                            <label htmlFor="pf-discount-until">
+                                مهلت زمان تخفیف (انقضا)
+                            </label>
+                            <input
+                                id="pf-discount-until"
+                                type="datetime-local"
+                                className={styles.input}
+                                value={discountUntil}
+                                onChange={(e) => setDiscountUntil(e.target.value)}
+                                dir="ltr"
+                                disabled={saving}
+                            />
+                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                                <button type="button" onClick={() => setQuickDays(3)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۳ روز</button>
+                                <button type="button" onClick={() => setQuickDays(5)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۵ روز</button>
+                                <button type="button" onClick={() => setQuickDays(7)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۷ روز</button>
+                                <button type="button" onClick={() => setQuickDays(30)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۱ ماه</button>
+                                {discountUntil && (
+                                    <button type="button" onClick={() => setDiscountUntil('')} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px', color: 'var(--color-error)' }}>پاک کردن</button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* ── محاسبه زنده تخفیف ────────────────────────── */}
+                        {Number(price) > 0 && Number(discountPercent) > 0 && (
+                            <div className={`${styles.field} ${styles['field--full']}`} style={{
+                                background: 'rgba(245, 158, 11, 0.1)',
+                                border: '1px solid rgba(245, 158, 11, 0.3)',
+                                borderRadius: '8px',
+                                padding: '12px 16px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: '10px'
+                            }}>
+                                <div>
+                                    <span style={{ color: 'var(--admin-accent)', fontWeight: 'var(--font-weight-bold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                        <Tag size={14} aria-hidden="true" />
+                                        قیمت نهایی با تخفیف:
+                                    </span>
+                                    <strong style={{ fontSize: 'var(--font-lg)', color: 'var(--color-card-text)', margin: '0 4px' }}>
+                                        {Math.round(Number(price) * (1 - Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان
+                                    </strong>
+                                </div>
+                                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--color-success-light)' }}>
+                                    سود خریدار: {Math.round(Number(price) * (Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان ({discountPercent}٪)
+                                </span>
+                            </div>
+                        )}
+
+                        {/* ── توضیح کوتاه ─────────────────────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label htmlFor="pf-shortDesc">توضیح کوتاه (Hero Section)</label>
+                            <textarea
+                                id="pf-shortDesc"
+                                className={styles.textarea}
+                                value={shortDescription}
+                                onChange={(e) => setShortDescription(e.target.value)}
+                                placeholder="توضیح مختصر محصول برای نمایش زیر عنوان در هدر صفحه محصول..."
+                                disabled={saving}
+                                rows={2}
+                            />
+                            <span className={styles.hint}>
+                                خلاصه ۱ الی ۲ جمله‌ای که در بخش اصلی بالای صفحه محصول نمایش داده می‌شود.
+                            </span>
+                        </div>
+
+                        {/* ── مشخصات فنی (Key-Value) ───────────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label>مشخصات فنی (جدول ویژگی‌ها)</label>
+                            <div className={styles.specsEditor}>
+                                {specifications.length > 0 ? (
+                                    specifications.map((spec, index) => (
+                                        <div key={index} className={styles.specRow}>
+                                            <input
+                                                type="text"
+                                                className={styles.input}
+                                                placeholder="عنوان (مثلاً نویسنده)"
+                                                value={spec.key || ''}
+                                                onChange={(e) => updateSpec(index, 'key', e.target.value)}
+                                                disabled={saving}
+                                            />
+                                            <input
+                                                type="text"
+                                                className={styles.input}
+                                                placeholder="مقدار (مثلاً مولانا)"
+                                                value={spec.value || ''}
+                                                onChange={(e) => updateSpec(index, 'value', e.target.value)}
+                                                disabled={saving}
+                                            />
+                                            <button
+                                                type="button"
+                                                className={styles.btnRemoveSpec}
+                                                onClick={() => removeSpec(index)}
+                                                disabled={saving}
+                                                title="حذف مشخصه"
+                                            >
+                                                <X size={14} aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <p className={styles.hint} style={{ margin: 0 }}>
+                                        هنوز مشخصه‌ای ثبت نشده است. با دکمه زیر مشخصات فنی اضافه کنید.
+                                    </p>
+                                )}
+
+                                <button
+                                    type="button"
+                                    className={styles.btnAddSpec}
+                                    onClick={addSpec}
+                                    disabled={saving}
+                                >
+                                    + افزودن مشخصه جدید
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* ── توضیحات محصول ────────────────────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label htmlFor="pf-description">توضیحات کامل محصول (Blocks)</label>
+                            <textarea
+                                id="pf-description"
+                                className={styles.textarea}
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                placeholder="توضیحات عمومی محصول را وارد کنید..."
+                                disabled={saving}
+                                rows={4}
+                            />
+                        </div>
+
+                        {/* ── در دسترس بودن ────────────────────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label>دسترس‌پذیری</label>
+                            {/* ⚠️ فقط label/checkbox تاگل را کنترل می‌کند.
+                                div والد نباید onClick داشته باشد — باعث double-toggle می‌شود */}
+                            <label
+                                htmlFor="pf-available"
+                                className={styles.toggleRow}
+                                style={{ cursor: saving ? 'not-allowed' : 'pointer' }}
+                            >
+                                <input
+                                    type="checkbox"
+                                    className={styles.toggleInput}
+                                    id="pf-available"
+                                    checked={isAvailable}
+                                    onChange={(e) => !saving && setIsAvailable(e.target.checked)}
+                                    disabled={saving}
+                                />
+                                <span className={styles.toggleTrack} />
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                    {isAvailable ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
+                                    {isAvailable ? 'محصول در دسترس است' : 'محصول موجود نیست'}
+                                </span>
+                            </label>
+                        </div>
+
+
+                        {/* ── آپلود تصاویر ─────────────────────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label>
+                                تصاویر محصول <span className={styles.required}>*</span>
+                            </label>
+
+                            {/* Drop zone */}
+                            <div
+                                className={`${styles.imageUploadZone} ${isDragging ? styles['imageUploadZone--drag'] : ''}`}
+                                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                                onDragLeave={() => setIsDragging(false)}
+                                onDrop={handleDrop}
+                                onClick={() => !saving && fileInputRef.current?.click()}
+                            >
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    onChange={handleFileChange}
+                                    disabled={saving}
+                                />
+                                <span className={styles.uploadIcon}>🖼️</span>
+                                <p>برای آپلود کلیک کنید یا فایل را اینجا رها کنید</p>
+                                <p style={{ fontSize: '0.75rem', opacity: 0.6 }}>
+                                    فرمت‌های پشتیبانی‌شده: JPG, PNG, WebP
+                                </p>
+                            </div>
+
+                            {/* Preview grid */}
+                            {(existingImages.length > 0 || newFiles.length > 0) && (
+                                <div className={styles.imagePreviewGrid}>
+                                    {/* Existing images */}
+                                    {existingImages.map((img) => (
+                                        <div key={img.documentId} className={styles.imagePreviewItem}>
+                                            <img src={img.url} alt={img.name} />
+                                            <button
+                                                type="button"
+                                                className={styles.imagePreviewItem__remove}
+                                                onClick={() => removeExistingImage(img.documentId)}
+                                                title="حذف تصویر"
+                                                disabled={saving}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+
+                                    {/* New (not yet uploaded) images */}
+                                    {newFiles.map((nf, idx) => (
+                                        <div key={idx} className={styles.imagePreviewItem}>
+                                            <img src={nf.preview} alt={nf.file.name} />
+                                            <button
+                                                type="button"
+                                                className={styles.imagePreviewItem__remove}
+                                                onClick={() => removeNewFile(idx)}
+                                                title="حذف تصویر"
+                                                disabled={saving}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            <span className={styles.hint}>
+                                تصویر اول به عنوان تصویر اصلی محصول نمایش داده می‌شود.
+                            </span>
+                        </div>
+
+                        {/* ── دسته‌بندی‌ها ──────────────────────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label>دسته‌بندی‌ها</label>
+                            <MultiSelect
+                                options={categories.map((c) => ({
+                                    documentId: c.documentId || String(c.id),
+                                    name: c.name || c.title,
+                                }))}
+                                selected={selectedCategories}
+                                onChange={setSelectedCategories}
+                                placeholder="هیچ دسته‌بندی‌ای وجود ندارد."
+                            />
+                        </div>
+
+                        {/* ── تگ‌ها ────────────────────────────────────── */}
+                        <div className={`${styles.field} ${styles['field--full']}`}>
+                            <label>تگ‌ها</label>
+                            <MultiSelect
+                                options={tags.map((t) => ({
+                                    documentId: t.documentId || String(t.id),
+                                    name: t.name || t.title,
+                                }))}
+                                selected={selectedTags}
+                                onChange={setSelectedTags}
+                                placeholder="هیچ تگی وجود ندارد."
+                            />
+                        </div>
+
+                    </div>
+>>>>>>> f048858fbb4e9fe189a173d5d97bf27d666f1739
 
                     {/* ── دکمه‌های عملیات ─────────────────────────────── */}
                     <div className={styles.formActions}>

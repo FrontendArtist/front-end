@@ -80,5 +80,47 @@ describe('نمایش عنوان خرید فصلی در صفحه نتیجه پر�
 
         expect(screen.getByText('طرح الهی (فصل 2)')).toBeTruthy();
     });
+
+    test.each(['Product', 'product'])('برای تنوع کالای فیزیکی با itemType=%s و parentExternalId غیرتهی، عنوان فصل‌دار ساخته نمی‌شود', (itemType) => {
+        localStorage.setItem('chapter_course_titles', JSON.stringify({
+            'parent-prod-1': {
+                courseTitle: 'دوره اشتباه',
+                chapterTitle: null,
+                parentExternalId: 'parent-prod-1'
+            }
+        }));
+        global.fetch = jest.fn();
+        useSearchParams.mockReturnValue(new URLSearchParams('source=noor&cartId=cart-variant-1'));
+        useCourseCheckoutResult.mockReturnValue({
+            phase: 'completed',
+            paid: true,
+            courses: [
+                {
+                    externalItemId: 'variant-1',
+                    title: 'تسبیح - مدل بزرگ',
+                    purchaseStatus: 'Completed',
+                    itemType,
+                    parentExternalId: 'parent-prod-1'
+                }
+            ],
+            receipts: [
+                {
+                    purchaseId: 'p-var-1',
+                    externalItemId: 'variant-1',
+                    itemTitle: 'تسبیح - مدل بزرگ',
+                    finalAmountInNoor: 40,
+                    itemType,
+                    parentExternalId: 'parent-prod-1'
+                }
+            ]
+        });
+
+        render(<CheckoutResultPage />);
+
+        expect(screen.getByText('تسبیح - مدل بزرگ')).toBeTruthy();
+        expect(screen.queryByText(/دوره اشتباه/)).toBeNull();
+        expect(screen.getByText('خرید شما با موفقیت ثبت شد')).toBeTruthy();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
 });
 

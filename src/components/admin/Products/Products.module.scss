@@ -1016,6 +1016,7 @@
 .toggleRow {
     display: flex;
     align-items: center;
+<<<<<<< HEAD
     gap: 0.7rem;
     min-height: var(--admin-control-h);
     padding: 0.55rem 0.85rem;
@@ -1024,6 +1025,18 @@
     border-radius: var(--admin-radius-sm);
     cursor: pointer;
     transition: border-color 0.2s ease, background-color 0.2s ease;
+=======
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background-color: fade(var(--color-primary), 5%);
+    border: 1px solid fade(var(--color-primary), 15%);
+    border-radius: 8px;
+    cursor: pointer;
+
+    &--disabled {
+        cursor: not-allowed;
+    }
+>>>>>>> f048858fbb4e9fe189a173d5d97bf27d666f1739
 
     &:hover {
         border-color: var(--admin-line-strong);
@@ -1052,6 +1065,12 @@
     @include respond(sm) {
         font-size: var(--font-xs);
     }
+}
+
+.toggleLabelWithIcon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 /* ── Submit Actions ─────────────────────────────────────────────────────────── */
@@ -1269,6 +1288,15 @@
         opacity: 0.4;
         cursor: not-allowed;
     }
+}
+
+.productTitleRow {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
 .variantCountBadge {

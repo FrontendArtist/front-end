@@ -194,3 +194,62 @@ test('UUID فصل متعلق به دوره دیگر مجوز دسترسی به �
 
   expect(getPurchasedChapterIds([paid([orderItemForDifferentCourse])], anotherCourse)).toEqual([]);
 });
+
+describe('طبقه‌بندی تنوع کالای فیزیکی با parentExternalId (بر اساس نوع صریح)', () => {
+  test('قلم Product یا product دارای parentExternalId به عنوان فصل شناسایی نمی‌شود', () => {
+    expect(isChapterOrderItem({
+      itemType: 'Product',
+      externalItemId: 'variant-1',
+      parentExternalId: 'product-doc-1',
+      title: 'کتاب طرح الهی - جلد سخت',
+    })).toBe(false);
+
+    expect(isChapterOrderItem({
+      itemType: 'product',
+      externalItemId: 'variant-2',
+      parentExternalId: 'product-doc-1',
+      title: 'کتاب فصل ۱',
+    })).toBe(false);
+
+    expect(isChapterOrderItem({
+      externalItemId: 'item-3',
+      parentExternalId: 'some-doc-1',
+      title: 'آیتم بدون نوع فصل',
+    })).toBe(false);
+  });
+
+  test('فقط قلم با نوع صریح CourseChapter یا course_chapter به عنوان فصل شناسایی می‌شود', () => {
+    expect(isChapterOrderItem({
+      itemType: 'CourseChapter',
+      externalItemId: 'ch-1',
+      parentExternalId: 'course-doc-1',
+      title: 'مقدمه',
+    })).toBe(true);
+
+    expect(isChapterOrderItem({
+      type: 'course_chapter',
+      externalItemId: 'ch-2',
+      parentExternalId: 'course-doc-1',
+      title: 'مقدمه',
+    })).toBe(true);
+  });
+
+  test('کالای فیزیکی با parentExternalId برابر با documentId دوره، مالکیت دوره یا فصل نمی‌سازد', () => {
+    const courseDoc = { id: 118, documentId: 'shared-doc-id', slug: 'khakbeaflak' };
+    const orders = [paid([{
+      itemType: 'Product',
+      type: 'product',
+      externalItemId: 'variant-uuid-1',
+      parentExternalId: 'shared-doc-id',
+      title: 'کتاب - جلد سخت',
+    }])];
+
+    expect(isCoursePurchasedByUser(courseDoc, { orders, checkChapters: true })).toBe(false);
+    expect(isCartItemPurchasedByUser({
+      type: 'product',
+      itemType: 'Product',
+      variantId: 'variant-uuid-1',
+      parentExternalId: 'shared-doc-id',
+    }, { orders })).toBe(false);
+  });
+});

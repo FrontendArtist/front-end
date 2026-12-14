@@ -323,4 +323,69 @@ describe('PurchasesList Component', () => {
         expect(productsToggle).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByText('کتاب طرح الهی')).not.toBeInTheDocument();
     });
+
+    it('keeps Product variants with non-null parentExternalId under physical products and never under courses/chapters', async () => {
+        useOrdersStore.mockReturnValue({
+            orders: [
+                {
+                    id: 'cart:33333333-3333-3333-3333-333333333333',
+                    orderStatus: 'paid',
+                    paymentStatus: 'paid',
+                    items: [
+                        {
+                            id: 'variant-uuid-1',
+                            productExternalId: 'variant-uuid-1',
+                            parentExternalId: 'parent-prod-doc-1',
+                            type: 'product',
+                            itemType: 'Product',
+                            __component: 'order.product-order-item',
+                            title: 'کتاب - جلد سخت',
+                            price: 120,
+                            quantity: 1,
+                        },
+                        {
+                            id: 'variant-uuid-2',
+                            externalItemId: 'variant-uuid-2',
+                            parentExternalId: 'course-doc-118',
+                            itemType: 'product',
+                            title: 'دفترچه یادداشت فصل ۱',
+                            price: 50,
+                            quantity: 2,
+                        }
+                    ]
+                }
+            ],
+            isLoading: false,
+            error: null,
+            fetchOrders: jest.fn(),
+            hasFetched: true,
+        });
+
+        useSession.mockReturnValue({
+            data: { user: { id: 88, courses: [] } },
+            status: 'authenticated'
+        });
+
+        fetchProfileCartData.mockResolvedValue({ courses: [] });
+        global.fetch.mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                data: [
+                    { id: 118, documentId: 'course-doc-118', slug: 'khakbeaflak', title: 'خاک به افلاک', chapters: [] }
+                ]
+            })
+        });
+
+        render(<PurchasesList />);
+
+        await waitFor(() => {
+            expect(screen.getByText('کتاب - جلد سخت')).toBeInTheDocument();
+            expect(screen.getByText('دفترچه یادداشت فصل ۱')).toBeInTheDocument();
+        });
+
+        expect(screen.getByRole('button', { name: /محصولات فیزیکی \(2\)/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /دوره‌های آموزشی/ })).not.toBeInTheDocument();
+        expect(screen.getAllByText('محصول فیزیکی')).toHaveLength(2);
+        expect(screen.queryByText('فصل آموزشی')).not.toBeInTheDocument();
+    });
 });

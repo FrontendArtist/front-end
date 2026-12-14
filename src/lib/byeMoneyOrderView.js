@@ -3,7 +3,10 @@
  * فقط وضعیت و متن را از پاسخ بای‌مانی استخراج می‌کند؛ هیچ مبلغ مالی جدیدی محاسبه نمی‌شود.
  */
 
-const isProduct = (i) => i?.type === 'product' || String(i?.itemType || '').toLowerCase() === 'product';
+const isProduct = (i) =>
+    i?.type === 'product' ||
+    String(i?.itemType || '').toLowerCase() === 'product' ||
+    i?.__component === 'order.product-order-item';
 
 /** پیام واحد ۴۰۹ تأیید دریافت برای مرسولهٔ برگشتی. */
 export const CARRIER_RETURN_CONFIRM_BLOCKED_MESSAGE =
