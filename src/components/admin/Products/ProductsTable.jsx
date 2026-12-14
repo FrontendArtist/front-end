@@ -200,7 +200,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
 
                                     {/* نام */}
                                     <td>
-                                        <div style={{ fontWeight: 'var(--font-weight-medium)', color: 'var(--color-card-text)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                        <div className={styles.productTitleRow}>
                                             <span>{product.title}</span>
                                             {product.hasVariants && Array.isArray(product.variants) && product.variants.length > 0 && (
                                                 <span className={styles.variantCountBadge}>

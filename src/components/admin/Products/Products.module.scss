@@ -807,12 +807,23 @@
     background-color: fade(var(--color-primary), 5%);
     border: 1px solid fade(var(--color-primary), 15%);
     border-radius: 8px;
+    cursor: pointer;
+
+    &--disabled {
+        cursor: not-allowed;
+    }
 
     span {
         font-size: var(--font-sm);
         color: var(--color-card-text);
         font-weight: var(--font-weight-medium);
     }
+}
+
+.toggleLabelWithIcon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 /* ── Submit Actions ─────────────────────────────────────────────────────────── */
@@ -982,6 +993,15 @@
         opacity: 0.4;
         cursor: not-allowed;
     }
+}
+
+.productTitleRow {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
 .variantCountBadge {

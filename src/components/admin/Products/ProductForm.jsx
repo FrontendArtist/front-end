@@ -369,8 +369,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
                     addToast(`عنوان تنوع ردیف ${i + 1} الزامی است`, 'error');
                     return;
                 }
-                if (v.price === '' || Number(v.price) <= 0) {
-                    addToast(`قیمت فروش تنوع «${v.title}» باید بیشتر از صفر باشد`, 'error');
+                if (v.price === '' || !Number.isFinite(Number(v.price)) || Number(v.price) <= 0 || !Number.isInteger(Number(v.price))) {
+                    addToast(`قیمت فروش تنوع «${v.title}» باید عدد صحیح و بیشتر از صفر (نور) باشد`, 'error');
                     return;
                 }
                 if (v.weight === '' || Number(v.weight) <= 0) {
@@ -565,8 +565,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                         <div className={`${styles.field} ${styles['field--full']}`}>
                             <label
                                 htmlFor="pf-has-variants"
-                                className={styles.toggleRow}
-                                style={{ cursor: saving ? 'not-allowed' : 'pointer' }}
+                                className={`${styles.toggleRow} ${saving ? styles['toggleRow--disabled'] : ''}`}
                             >
                                 <input
                                     type="checkbox"
@@ -577,7 +576,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     disabled={saving}
                                 />
                                 <span className={styles.toggleTrack} />
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <span className={styles.toggleLabelWithIcon}>
                                     <Layers size={16} aria-hidden="true" />
                                     این محصول دارای تنوع / بسته‌بندی با قیمت‌های مختلف است (مثلاً ۱ کیلویی، ۲ کیلویی)
                                 </span>
@@ -655,7 +654,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                         <label>قیمت فروش (نور) <span className={styles.required}>*</span></label>
                                                         <input
                                                             type="number"
-                                                            min="0"
+                                                            min="1"
+                                                            step="1"
                                                             className={styles.input}
                                                             dir="ltr"
                                                             value={variant.price}
@@ -667,7 +667,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                         <label>قیمت خرید / تأمین (ریال) <span className={styles.required}>*</span></label>
                                                         <input
                                                             type="number"
-                                                            min="0"
+                                                            min="1"
+                                                            step="1"
                                                             className={styles.input}
                                                             dir="ltr"
                                                             value={variant.purchasePrice}
@@ -692,7 +693,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                         <label>موجودی (عدد)</label>
                                                         <input
                                                             type="number"
-                                                            min="0"
+                                                            min="1"
+                                                            step="1"
                                                             className={styles.input}
                                                             dir="ltr"
                                                             value={variant.stock}
@@ -821,8 +823,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                             <label>بسته‌بندی شکستنی</label>
                             <label
                                 htmlFor="pf-fragile"
-                                className={styles.toggleRow}
-                                style={{ cursor: saving ? 'not-allowed' : 'pointer' }}
+                                className={`${styles.toggleRow} ${saving ? styles['toggleRow--disabled'] : ''}`}
                             >
                                 <input
                                     type="checkbox"
