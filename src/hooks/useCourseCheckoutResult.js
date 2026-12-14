@@ -7,6 +7,7 @@ import { triggerLightUpdate } from '@/store/useLightStore';
 import { invalidateProfileCache } from '@/lib/client/profileClientApi';
 import { useCartStore } from '@/store/useCartStore';
 import { useOrdersStore } from '@/store/useOrdersStore';
+import { getCartItemExternalId } from '@/lib/cartItemIdentity';
 
 export default function useCourseCheckoutResult(courseId, topUpId, requestedCartId = null, urlStatus = null) {
     const { data: session, status } = useSession();
@@ -206,9 +207,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                     return ['Completed', 'Activating', 'DeliveryPending'].includes(c.purchaseStatus);
                 })) {
                     const matching = useCartStore.getState().items.filter(item => {
-                        const itemExternalId = item.type === 'chapter'
-                            ? (item.integrationId || item.externalCourseId)
-                            : (item.documentId || item.externalCourseId);
+                        const itemExternalId = getCartItemExternalId(item);
                         return itemExternalId === course.externalItemId;
                     });
                     matching.forEach(item => useCartStore.getState().removeItem(item.id, item.type));

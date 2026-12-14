@@ -9,7 +9,7 @@ function isChapterLike(item) {
 }
 
 function isProductLike(item) {
-    return String(item.itemType || '').toLowerCase() === 'product';
+    return String(item.itemType || item.type || '').toLowerCase() === 'product';
 }
 
 function readAmount(value) {
@@ -34,6 +34,7 @@ function mapByeMoneyProductItem(item) {
     return {
         id: externalId,
         productExternalId: externalId,
+        parentExternalId: item.parentExternalId || null,
         title: item.title || item.itemTitle || null,
         price: item.finalAmountInNoor ?? item.price ?? item.priceInNoor ?? null,
         unitPrice: item.unitPriceInNoor ?? item.priceInNoor ?? null,

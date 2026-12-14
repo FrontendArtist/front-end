@@ -3,8 +3,15 @@
 export function cartStockErrorMessage(error, items) {
     if (error?.code !== 'CART_STOCK_UNAVAILABLE' || !error.lineError?.externalId) return null;
     const { externalId, reason, availableQuantity } = error.lineError;
+    const normalizedExternalId = String(externalId).toLowerCase();
     const item = (items || []).find(candidate => candidate.type === 'product'
-        && (candidate.documentId || candidate.externalCourseId || (candidate.id != null ? String(candidate.id) : null)) === externalId);
+        && [
+            candidate.variantId,
+            candidate.externalId,
+            candidate.documentId,
+            candidate.externalCourseId,
+            candidate.id != null ? String(candidate.id) : null,
+        ].some(val => val && String(val).toLowerCase() === normalizedExternalId));
     if (!item?.title) return null;
     if (reason === 'INSUFFICIENT_STOCK' && Number.isInteger(availableQuantity)) {
         return `از «${item.title}» فقط ${availableQuantity} عدد موجود است؛ تعداد را در سبد کم کنید.`;

@@ -20,6 +20,15 @@ const PRODUCT_CARD_PARAMS = {
   'fields[6]': 'shortDescription',
   'fields[7]': 'stock',
   'fields[8]': 'isAvailable',
+  'fields[9]': 'hasVariants',
+  'fields[10]': 'variantOptionLabel',
+  'populate[variants][fields][0]': 'integrationId',
+  'populate[variants][fields][1]': 'title',
+  'populate[variants][fields][2]': 'price',
+  'populate[variants][fields][3]': 'stock',
+  'populate[variants][fields][4]': 'isAvailable',
+  'populate[variants][fields][5]': 'isDefault',
+  'populate[variants][fields][6]': 'weight',
   'populate[categories][fields][0]': 'slug',
   'populate[categories][fields][1]': 'name',
   'populate[categories][populate][parent][fields][0]': 'slug',
@@ -56,7 +65,7 @@ export async function getProductBySlug(slug) {
   return withErrorHandling(
     async () => {
       const response = await apiClient(
-        `/api/products?status=published&filters[slug][$eq]=${encodeURIComponent(slug)}&populate[categories][populate]=parent&populate[images]=true`,
+        `/api/products?status=published&filters[slug][$eq]=${encodeURIComponent(slug)}&populate[categories][populate]=parent&populate[images]=true&populate[variants]=true`,
         PRODUCT_CACHE_OPTIONS
       );
       const formattedProducts = formatStrapiProducts(response);

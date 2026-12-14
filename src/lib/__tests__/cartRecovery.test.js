@@ -22,3 +22,13 @@ test('نتیجهٔ تکراری سفارش سبد جدید را پاک نمی‌
     expect(useCartStore.getState().items).toEqual([purchased, other]);
     expect(JSON.parse(localStorage.getItem('cart-storage')).state.processedOrders['7:one']).toBe(true);
 });
+
+test('حذف و تکمیل سفارش تنوع کالا بر اساس variantId بدون تداخل بین تنوع‌های یک محصول انجام می‌شود', () => {
+    const v1 = '11111111-1111-4111-8111-111111111111';
+    const v2 = '22222222-2222-4222-8222-222222222222';
+    const items = [
+        { id: v1, productId: 99, variantId: v1, type: 'product', quantity: 2 },
+        { id: v2, productId: 99, variantId: v2, type: 'product', quantity: 1 },
+    ];
+    expect(removeOrderItems(items, [{ productId: 99, variantId: v1, quantity: 2 }])).toEqual([items[1]]);
+});

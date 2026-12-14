@@ -1,6 +1,24 @@
-// هویت کاتالوگ برای دوره و فصل ثابت است؛ شناسهٔ عددی ممکن است بین نمایش‌ها متفاوت باشد.
+export function getCartItemExternalId(item) {
+    if (!item || typeof item !== 'object') return null;
+    if (item.type === 'chapter' || item.type === 'course_chapter') {
+        return item.integrationId || item.externalCourseId || null;
+    }
+    if (item.type === 'product') {
+        return item.variantId || item.externalId || item.documentId || item.externalCourseId || (item.id != null ? String(item.id) : null);
+    }
+    return item.documentId || item.externalCourseId || (item.id != null ? String(item.id) : null);
+}
+
+// هویت کاتالوگ برای دوره، فصل و تنوع کالا ثابت است؛ شناسهٔ عددی ممکن است بین نمایش‌ها متفاوت باشد.
 export function isSameCartItem(first, second) {
     if (first.type !== second.type) return false;
+    if (first.type === 'product') {
+        const firstVar = first.variantId ? String(first.variantId).toLowerCase() : null;
+        const secondVar = second.variantId ? String(second.variantId).toLowerCase() : null;
+        if (firstVar || secondVar) {
+            return Boolean(firstVar && secondVar && firstVar === secondVar);
+        }
+    }
     if (first.type === 'course') {
         const firstId = first.documentId || first.externalCourseId;
         const secondId = second.documentId || second.externalCourseId;

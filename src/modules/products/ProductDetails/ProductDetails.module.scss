@@ -271,6 +271,82 @@
 }
 
 // =============================================================================
+// انتخاب‌گر تنوع محصول (Variant Selector)
+// =============================================================================
+
+.variantSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(246, 217, 130, 0.14);
+}
+
+.variantHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--font-sm);
+}
+
+.variantLabel {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.variantSelectedName {
+  color: var(--color-title-hover);
+  font-weight: var(--font-weight-bold);
+}
+
+.variantList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.variantOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  color: var(--color-card-text);
+  font-size: var(--font-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    border-color: rgba(246, 217, 130, 0.5);
+    background: rgba(246, 217, 130, 0.08);
+  }
+
+  &--active {
+    border-color: var(--color-title-hover);
+    background: rgba(246, 217, 130, 0.15);
+    color: var(--color-title-hover);
+    box-shadow: 0 0 0 1px rgba(246, 217, 130, 0.28);
+  }
+
+  &--outOfStock {
+    opacity: 0.6;
+    border-style: dashed;
+  }
+}
+
+.variantOptionTitle {
+  line-height: 1.3;
+}
+
+.variantOptionOutTag {
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+// =============================================================================
 // نوار اعتماد و ارسال
 // =============================================================================
 
@@ -343,6 +419,31 @@
     background: var(--color-card-bg);
     border-color: var(--color-border-gold);
     box-shadow: var(--shadow-md);
+  }
+
+  .variantSection {
+    border-bottom-color: var(--color-border-primary);
+  }
+
+  .variantSelectedName {
+    color: var(--color-title-primary);
+  }
+
+  .variantOption {
+    background: var(--color-overlay);
+    border-color: var(--color-border-primary);
+    color: var(--color-text-primary);
+
+    &:hover {
+      border-color: var(--color-gold);
+      background: rgba(199, 154, 43, 0.08);
+    }
+
+    &--active {
+      border-color: var(--color-gold);
+      background: rgba(199, 154, 43, 0.15);
+      color: var(--color-title-primary);
+    }
   }
 
   .stockBadge {

@@ -6,6 +6,7 @@ import { triggerLightUpdate } from '@/store/useLightStore';
 import { invalidateProfileCache } from '@/lib/client/profileClientApi';
 import { getSession } from 'next-auth/react';
 import { isCoursePurchasedByUser, isCartItemPurchasedByUser } from '@/lib/courseAccessUtils';
+import { getCartItemExternalId } from '@/lib/cartItemIdentity';
 
 /**
  * خرید یک دوره با کیف نور یا شارژ کسری و ادامه خودکار خرید در سرور
@@ -203,9 +204,7 @@ export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline =
         if (completedCourseIds.size > 0) {
             const currentItems = useCartStore.getState().items;
             for (const item of currentItems) {
-                const itemExternalId = item.type === 'chapter'
-                    ? (item.integrationId || item.externalCourseId)
-                    : (item.documentId || item.externalCourseId);
+                const itemExternalId = getCartItemExternalId(item);
                 if (itemExternalId && completedCourseIds.has(itemExternalId)) {
                     useCartStore.getState().removeItem(item.id, item.type);
                 }

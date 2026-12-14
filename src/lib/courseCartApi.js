@@ -37,7 +37,7 @@ async function requestCart(path, jwt, { body, method = 'GET', signal } = {}) {
 function buildCartIdentityItems(items, externalCourseIds) {
     if (Array.isArray(items) && items.length > 0) {
         return items.map(item => ({
-            externalId: item.externalId || item.integrationId || item.documentId || item.id,
+            externalId: item.externalId || item.variantId || item.integrationId || item.documentId || item.id,
             type: item.type === 'course_chapter' || item.type === 'chapter' ? 'course_chapter'
                 : item.type === 'product' ? 'product' : 'course',
             quantity: typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1,

@@ -1,6 +1,7 @@
 export const itemKey = (item) => {
     if (item.chapterId || item.type === 'chapter') return `chapter:${item.chapterId || String(item.id).replace('chapter-', '')}`;
     if (item.courseId || item.type === 'course' || item.__component === 'order.course-order-item') return `course:${item.courseId || item.id}`;
+    if (item.variantId) return `product:${String(item.variantId).toLowerCase()}`;
     return `product:${item.productId || item.id}`;
 };
 

@@ -28,7 +28,9 @@ export async function POST(request) {
     }
 
     const {
-        title, slug, price, stock, isAvailable,
+        title, slug, price, purchasePrice, discountPercent, discountUntil,
+        weight, boxTypeId, isFragile, stock, isAvailable,
+        hasVariants, variantOptionLabel, variants,
         description, shortDescription, specifications,
         images, categories, tags, publishedAt,
     } = body;
@@ -38,8 +40,17 @@ export async function POST(request) {
             title,
             slug,
             price: price != null ? Number(price) : null,
+            ...(purchasePrice != null && purchasePrice !== '' ? { purchasePrice: Number(purchasePrice), purchasePriceCurrency: 'IRR' } : {}),
+            ...(discountPercent != null ? { discountPercent: Number(discountPercent) } : {}),
+            discountUntil: discountUntil || null,
+            ...(weight != null && weight !== '' ? { weight: Number(weight) } : {}),
+            ...(boxTypeId ? { boxTypeId } : {}),
+            ...(isFragile !== undefined ? { isFragile: Boolean(isFragile) } : {}),
             stock: stock != null ? Number(stock) : null,
             isAvailable: !!isAvailable,
+            hasVariants: Boolean(hasVariants),
+            variantOptionLabel: variantOptionLabel || null,
+            ...(Array.isArray(variants) ? { variants } : {}),
             description,
             shortDescription: shortDescription || null,
             specifications: Array.isArray(specifications) ? specifications : [],

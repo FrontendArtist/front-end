@@ -130,4 +130,28 @@ describe('productPageHelpers', () => {
     expect(meta.alternates.canonical).toMatch(/\/products\/books\/sample-book$/);
     expect(meta.openGraph.images).toEqual([]);
   });
+
+  test('buildProductJsonLd emits AggregateOffer for products with variants', () => {
+    const jsonLd = buildProductJsonLd({
+      title: 'پنیر محلی',
+      slug: 'local-cheese',
+      shortDescription: 'پنیر تازه',
+      price: { toman: 100 },
+      stock: 8,
+      isAvailable: true,
+      hasVariants: true,
+      variants: [
+        { title: '۱ کیلویی', price: { toman: 100 }, stock: 5, isAvailable: true },
+        { title: '۳ کیلویی', price: { toman: 280 }, stock: 3, isAvailable: true },
+      ],
+      categories: [],
+    });
+
+    expect(jsonLd.offers['@type']).toBe('AggregateOffer');
+    expect(jsonLd.offers.lowPrice).toBe(1000);
+    expect(jsonLd.offers.highPrice).toBe(2800);
+    expect(jsonLd.offers.offerCount).toBe(2);
+    expect(jsonLd.offers.offers).toHaveLength(2);
+    expect(jsonLd.offers.offers[0].name).toBe('پنیر محلی - ۱ کیلویی');
+  });
 });

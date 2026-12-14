@@ -200,8 +200,13 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
 
                                     {/* نام */}
                                     <td>
-                                        <div style={{ fontWeight: 'var(--font-weight-medium)', color: 'var(--color-card-text)' }}>
-                                            {product.title}
+                                        <div style={{ fontWeight: 'var(--font-weight-medium)', color: 'var(--color-card-text)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                            <span>{product.title}</span>
+                                            {product.hasVariants && Array.isArray(product.variants) && product.variants.length > 0 && (
+                                                <span className={styles.variantCountBadge}>
+                                                    {new Intl.NumberFormat('fa-IR').format(product.variants.length)} تنوع
+                                                </span>
+                                            )}
                                         </div>
                                         <div style={{ fontSize: 'var(--font-xs)', opacity: 0.55, direction: 'ltr', textAlign: 'right' }}>
                                             {product.slug}

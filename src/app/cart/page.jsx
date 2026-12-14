@@ -28,6 +28,7 @@ import usePaymentProcessing from '@/hooks/usePaymentProcessing';
 import useReviewNoticeText from '@/hooks/useReviewNoticeText';
 import { checkPaymentConnection, invalidatePaymentConnection } from '@/lib/client/paymentConnection';
 import { cartItemKey } from '@/lib/cartItemKey';
+import { getCartItemExternalId } from '@/lib/cartItemIdentity';
 import styles from './Cart.module.scss';
 import { prepareCourseCart, getCourseCartId, getExistingCourseCartId, getCourseCart, getActiveCourseCart, adoptActiveCourseCart } from '@/lib/courseCartApi';
 import { cartRowExternalId, previewCourseCart, sameCourseCartPrice } from '@/lib/courseCartPreviewApi';
@@ -236,9 +237,7 @@ export default function CartPage() {
     // سبد خرید یکپارچه نوری (دوره، فصل و کالای فیزیکی)
     const isCartEligible = items.length > 0 && items.every(item => item.type === 'course' || item.type === 'chapter' || item.type === 'product');
     const itemsKey = JSON.stringify(items.map(item => ({
-        externalId: item.type === 'chapter'
-            ? (item.integrationId || item.externalCourseId || null)
-            : (item.documentId || item.externalCourseId || (item.id != null ? String(item.id) : null)),
+        externalId: getCartItemExternalId(item),
         type: item.type === 'chapter' ? 'course_chapter' : item.type,
         quantity: item.quantity || 1,
     })));
@@ -258,12 +257,7 @@ export default function CartPage() {
         ? 'برای محاسبه دقیق هزینه ارسال و ثبت سفارش، لطفاً آدرس خود را ویرایش کرده و شهر را از فهرست انتخاب کنید.'
         : 'برای محاسبه هزینه ارسال و ادامه خرید، ابتدا آدرس تحویل سفارش خود را ثبت کنید.';
     const hasLegacyChapter = items.some(item => item.type === 'chapter' && !item.integrationId && !item.externalCourseId);
-    const hasMissingExternalId = items.some((item) => {
-        const extId = item.type === 'chapter'
-            ? (item.integrationId || item.externalCourseId)
-            : (item.documentId || item.externalCourseId || (item.id != null ? String(item.id) : null));
-        return !extId;
-    });
+    const hasMissingExternalId = items.some((item) => !getCartItemExternalId(item));
     const hasInvalidCartItems = isCartEligible && (hasLegacyChapter || hasMissingExternalId);
     const isPreviewLoading = isCartEligible && status === 'authenticated' && !preview;
     const isCurrentWallet = Boolean(walletPreview && session?.user?.jwt && walletPreview.jwt === session.user.jwt);
