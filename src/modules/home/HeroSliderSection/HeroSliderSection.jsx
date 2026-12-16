@@ -4,7 +4,7 @@ import { useState, useRef } from 'react';
 import Link from 'next/link';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, EffectFade, Keyboard, A11y } from 'swiper/modules';
-import { ChevronLeft, ChevronRight, ArrowLeft, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowLeft } from 'lucide-react';
 
 import 'swiper/css';
 import 'swiper/css/effect-fade';
@@ -76,11 +76,6 @@ const HeroSliderSection = () => {
 
               <div className={styles.contentContainer}>
                 <div className={styles.contentBox}>
-                  <span className={styles.badge}>
-                    <Sparkles size={14} aria-hidden="true" />
-                    <span>{slide.tag}</span>
-                  </span>
-
                   <HeadingTag className={styles.title}>{slide.title}</HeadingTag>
 
                   <p className={styles.subtitle}>{slide.subtitle}</p>
