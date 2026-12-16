@@ -154,9 +154,9 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
     return (
         <>
             {/* ─── Products Table Container ──────────────────────────────── */}
-            <AdminTableContainer>
+            <AdminTableContainer className={styles.responsiveSection}>
                 {/* ── Toolbar ───────────────────────────────────────────── */}
-                <AdminToolbar>
+                <AdminToolbar className={styles.responsiveToolbar}>
                     <span className={styles.toolbar__count}>
                         نمایش {new Intl.NumberFormat('fa-IR').format(filtered.length)} از {new Intl.NumberFormat('fa-IR').format(totalProducts || filtered.length)} محصول
                     </span>
@@ -174,7 +174,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                         <p>محصولی یافت نشد.</p>
                     </div>
                 ) : (
-                    <AdminTable headers={headers}>
+                    <AdminTable headers={headers} className={styles.responsiveTable}>
                         {filtered.map((product) => {
                             const imgUrl = product.images?.[0]?.url
                                 ? (product.images[0].url.startsWith('http') ? product.images[0].url : `${STRAPI_URL}${product.images[0].url}`)
@@ -184,7 +184,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                             return (
                                 <tr key={product.documentId}>
                                     {/* تصویر */}
-                                    <td>
+                                    <td data-label="تصویر">
                                         {imgUrl ? (
                                             <img
                                                 src={imgUrl}
@@ -199,7 +199,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                     </td>
 
                                     {/* نام */}
-                                    <td>
+                                    <td className={styles.mobileFullCell}>
                                         <div className={styles.productTitleRow}>
                                             <span>{product.title}</span>
                                             {product.hasVariants && Array.isArray(product.variants) && product.variants.length > 0 && (
@@ -214,7 +214,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                     </td>
 
                                     {/* قیمت */}
-                                    <td className={styles.priceCell}>
+                                    <td data-label="قیمت (تومان)" className={styles.priceCell}>
                                         {product.price != null ? (
                                             product.discountPercent > 0 ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', alignItems: "end" }}>
@@ -237,12 +237,12 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                     </td>
 
                                     {/* موجودی */}
-                                    <td className={styles.stockCell}>
+                                    <td data-label="موجودی" className={styles.stockCell}>
                                         {product.stock ?? '—'}
                                     </td>
 
                                     {/* وضعیت انتشار */}
-                                    <td>
+                                    <td data-label="وضعیت">
                                         <AdminBadge
                                             status={isPublished ? 'منتشر شده' : 'پیش‌نویس'}
                                             variant={isPublished ? 'success' : 'default'}
@@ -250,7 +250,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                     </td>
 
                                     {/* تاگل isAvailable */}
-                                    <td>
+                                    <td data-label="در دسترس" className={styles.mobileFullRow}>
                                         <label className={styles.toggleLabel} title="تغییر دسترس‌پذیری">
                                             <input
                                                 type="checkbox"
@@ -265,7 +265,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                     </td>
 
                                     {/* عملیات */}
-                                    <td>
+                                    <td className={styles.mobileActionsCell}>
                                         <div className={styles.actions}>
                                             <AdminButton
                                                 href={`/admin/products/${product.documentId}`}

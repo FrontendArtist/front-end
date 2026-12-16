@@ -170,9 +170,9 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
     return (
         <>
             {/* ─── Articles Table Container ──────────────────────────────── */}
-            <AdminTableContainer>
+            <AdminTableContainer className={styles.responsiveSection}>
                 {/* ── Toolbar ───────────────────────────────────────────── */}
-                <AdminToolbar>
+                <AdminToolbar className={styles.responsiveToolbar}>
                     <span className={styles.toolbar__count}>
                         {searchQuery.trim()
                             ? `${new Intl.NumberFormat('fa-IR').format(filtered.length)} مقاله یافت‌شده`
@@ -192,7 +192,7 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
                         <p>مقاله‌ای یافت نشد.</p>
                     </div>
                 ) : (
-                    <AdminTable headers={headers}>
+                    <AdminTable headers={headers} className={styles.responsiveTable}>
                         {filtered.map((article) => {
                             const imgUrl = article.cover?.url
                                 ? (article.cover.url.startsWith('http') ? article.cover.url : `${STRAPI_URL}${article.cover.url}`)
@@ -202,7 +202,7 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
                             return (
                                 <tr key={article.documentId}>
                                     {/* تصویر */}
-                                    <td>
+                                    <td data-label="تصویر کاور">
                                         {imgUrl ? (
                                             <img
                                                 src={imgUrl}
@@ -217,7 +217,7 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
                                     </td>
 
                                     {/* عنوان و اسلاگ */}
-                                    <td>
+                                    <td className={styles.mobileFullCell}>
                                         <div style={{ fontWeight: 'var(--font-weight-medium)', color: 'var(--color-card-text)' }}>
                                             {article.title}
                                         </div>
@@ -227,14 +227,14 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
                                     </td>
 
                                     {/* خلاصه */}
-                                    <td>
-                                        <div style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-primary)' }}>
+                                    <td data-label="خلاصه" className={styles.mobileFullRow}>
+                                        <div style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-primary)', minWidth: 0, wordBreak: 'break-word' }}>
                                             {article.excerpt ? (article.excerpt.length > 50 ? `${article.excerpt.substring(0, 50)}...` : article.excerpt) : '—'}
                                         </div>
                                     </td>
 
                                     {/* وضعیت انتشار */}
-                                    <td>
+                                    <td data-label="وضعیت انتشار">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                                             <AdminBadge
                                                 status={isPublished ? 'منتشر شده' : 'پیش‌نویس'}
@@ -255,7 +255,7 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
                                     </td>
 
                                     {/* عملیات */}
-                                    <td>
+                                    <td className={styles.mobileActionsCell}>
                                         <div className={styles.actions}>
                                             <AdminButton
                                                 href={`/admin/articles/${article.documentId}`}

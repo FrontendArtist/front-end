@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * SHARED – PAGE SHELL
@@ -117,7 +118,7 @@
 .table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 820px;
+
 
     th,
     td {
@@ -639,7 +640,7 @@
         grid-column: 1 / -1;
     }
 
-    > label {
+    >label {
         font-size: var(--font-xs);
         font-weight: var(--font-weight-medium);
         color: var(--admin-muted);
@@ -1088,7 +1089,7 @@
             flex-direction: column;
             align-items: stretch;
 
-            > button {
+            >button {
                 width: 100%;
                 justify-content: center;
             }
@@ -1100,7 +1101,7 @@
             padding-top: 0.65rem;
             border-top: 1px solid var(--admin-line);
 
-            > button {
+            >button {
                 width: 100%;
                 justify-content: center;
             }
@@ -1219,6 +1220,31 @@
     @include respond(sm) {
         grid-template-columns: 1fr;
     }
+}
+
+.responsiveSection {
+    @include admin-responsive-section;
+}
+
+.responsiveToolbar {
+    @include admin-responsive-toolbar;
+}
+
+.responsiveTable {
+    @include admin-responsive-table-cards;
+
+    @include respond(md) {
+
+        .thumbnail,
+        .thumbnailPlaceholder {
+            width: 44px;
+            height: 44px;
+        }
+    }
+}
+
+.actions {
+    @include admin-responsive-actions;
 }
 
 .btnRemoveSpec {
@@ -1400,4 +1426,29 @@
     @include respond(sm) {
         grid-template-columns: 1fr;
     }
+}
+
+.responsiveSection {
+    @include admin-responsive-section;
+}
+
+.responsiveToolbar {
+    @include admin-responsive-toolbar;
+}
+
+.responsiveTable {
+    @include admin-responsive-table-cards;
+
+    @include respond(md) {
+
+        .thumbnail,
+        .thumbnailPlaceholder {
+            width: 44px;
+            height: 44px;
+        }
+    }
+}
+
+.actions {
+    @include admin-responsive-actions;
 }
