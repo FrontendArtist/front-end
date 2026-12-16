@@ -32,8 +32,13 @@ import {
     UploadCloud,
     FileText,
     Sparkles,
+    FolderTree,
+    MessageSquare,
+    Star,
+    ArrowUp,
 } from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
+import AdminBadge from '../Shared/AdminBadge';
 import { uploadMedia } from '@/lib/client/admin/mediaClient';
 import { createProduct, updateProduct, deleteProduct } from '@/lib/client/admin/productsClient';
 import { STRAPI_API_URL } from '@/lib/api';
@@ -148,6 +153,7 @@ function createEmptyVariant(isDefault = false) {
         id: undefined,
         integrationId: '',
         title: '',
+        sku: '',
         price: '',
         purchasePrice: '',
         weight: '',
@@ -158,7 +164,7 @@ function createEmptyVariant(isDefault = false) {
     };
 }
 
-export default function ProductForm({ product = null, categories = [], tags = [] }) {
+export default function ProductForm({ product = null, categories = [], tags = [], shippingOrigins = [] }) {
     const router = useRouter();
     const { toasts, addToast } = useToast();
     const fileInputRef = useRef(null);
@@ -172,6 +178,11 @@ export default function ProductForm({ product = null, categories = [], tags = []
     const [weight, setWeight] = useState(product?.weight ?? '');
     const [boxTypeId, setBoxTypeId] = useState(product?.boxTypeId || '');
     const [isFragile, setIsFragile] = useState(Boolean(product?.isFragile));
+    const [shippingOrigin, setShippingOrigin] = useState(() => {
+        if (product?.shippingOrigin?.documentId) return product.shippingOrigin.documentId;
+        const tabriz = shippingOrigins.find((o) => o.originId === 'tabriz');
+        return tabriz?.documentId || shippingOrigins[0]?.documentId || '';
+    });
     const [hasVariants, setHasVariants] = useState(Boolean(product?.hasVariants));
     const [variantOptionLabel, setVariantOptionLabel] = useState(product?.variantOptionLabel || '');
     const [variants, setVariants] = useState(() => {
@@ -180,6 +191,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
             id: v.id,
             integrationId: v.integrationId || '',
             title: v.title || '',
+            sku: v.sku || '',
             price: v.price ?? '',
             purchasePrice: v.purchasePrice ?? '',
             weight: v.weight ?? '',
@@ -342,12 +354,32 @@ export default function ProductForm({ product = null, categories = [], tags = []
         addFiles(e.dataTransfer.files);
     };
 
-    const removeExistingImage = (documentId) => {
-        setExistingImages((prev) => prev.filter((img) => img.documentId !== documentId));
+    const removeExistingImage = (imgKey) => {
+        setExistingImages((prev) =>
+            prev.filter((img) => (img.documentId || String(img.id)) !== imgKey)
+        );
+    };
+
+    const promoteExistingImage = (index) => {
+        if (index <= 0) return;
+        setExistingImages((prev) => {
+            const target = prev[index];
+            if (!target) return prev;
+            return [target, ...prev.filter((_, i) => i !== index)];
+        });
     };
 
     const removeNewFile = (index) => {
         setNewFiles((prev) => prev.filter((_, i) => i !== index));
+    };
+
+    const promoteNewFile = (index) => {
+        if (index <= 0) return;
+        setNewFiles((prev) => {
+            const target = prev[index];
+            if (!target) return prev;
+            return [target, ...prev.filter((_, i) => i !== index)];
+        });
     };
 
     // ── Upload images to Strapi ───────────────────────────────────────────────
@@ -374,6 +406,10 @@ export default function ProductForm({ product = null, categories = [], tags = []
         }
         if (existingImages.length === 0 && newFiles.length === 0) {
             addToast('حداقل یک تصویر الزامی است', 'error');
+            return;
+        }
+        if (shippingOrigins.length > 0 && !shippingOrigin) {
+            addToast('مبدأ ارسال (انبار) الزامی است', 'error');
             return;
         }
         if (hasVariants) {
@@ -405,6 +441,29 @@ export default function ProductForm({ product = null, categories = [], tags = []
                 }
                 if (publish && !v.boxTypeId && !boxTypeId) {
                     addToast(`سایز جعبه پستی برای تنوع «${v.title}» (یا جعبه پیش‌فرض محصول) جهت انتشار الزامی است`, 'error');
+                    return;
+                }
+            }
+        } else {
+            if (purchasePrice === '' || purchasePrice == null) {
+                addToast('قیمت خرید / تأمین (ریال) الزامی است', 'error');
+                return;
+            }
+            if (!Number.isFinite(Number(purchasePrice)) || Number(purchasePrice) < 0) {
+                addToast('قیمت خرید (ریال) نمی‌تواند منفی باشد', 'error');
+                return;
+            }
+            if (publish) {
+                if (price === '' || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+                    addToast('قیمت فروش (نور) جهت انتشار باید بیشتر از صفر باشد', 'error');
+                    return;
+                }
+                if (weight === '' || !Number.isFinite(Number(weight)) || Number(weight) <= 0) {
+                    addToast('وزن کالا (گرم) جهت انتشار باید بیشتر از صفر باشد', 'error');
+                    return;
+                }
+                if (!boxTypeId) {
+                    addToast('سایز جعبه پستی جهت انتشار الزامی است', 'error');
                     return;
                 }
             }
@@ -450,6 +509,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                     ...(!v.integrationId && v.id != null ? { id: v.id } : {}),
                     ...(v.integrationId ? { integrationId: v.integrationId } : {}),
                     title: String(v.title || '').trim(),
+                    sku: String(v.sku || '').trim() || null,
                     price: Number(v.price),
                     ...(v.purchasePrice !== '' && v.purchasePrice != null
                         ? { purchasePrice: Number(v.purchasePrice), purchasePriceCurrency: 'IRR' }
@@ -475,6 +535,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                 } : {}),
                 ...(boxTypeId ? { boxTypeId } : { boxTypeId: null }),
                 isFragile,
+                ...(shippingOrigin ? { shippingOrigin } : {}),
                 hasVariants,
                 variantOptionLabel: hasVariants ? (variantOptionLabel.trim() || null) : null,
                 ...(hasVariants ? { variants: cleanVariants } : {}),
@@ -545,6 +606,10 @@ export default function ProductForm({ product = null, categories = [], tags = []
             return prices.length > 0 ? Math.min(...prices) : 0;
         })()
         : (Number(price) > 0 ? Number(price) : 0);
+
+    const productComments = Array.isArray(product?.comments) ? product.comments : [];
+    const approvedCommentsCount = productComments.filter((c) => c.isApproved).length;
+    const pendingCommentsCount = productComments.length - approvedCommentsCount;
 
     return (
         <>
@@ -755,6 +820,31 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                             />
                                                         </div>
                                                         <div className={styles.field}>
+                                                            <label>کد کالا (SKU)</label>
+                                                            <input
+                                                                type="text"
+                                                                className={styles.input}
+                                                                dir="ltr"
+                                                                placeholder="اختیاری (مثلاً PRD-1KG)"
+                                                                value={variant.sku || ''}
+                                                                onChange={(e) => updateVariant(index, 'sku', e.target.value)}
+                                                                disabled={saving}
+                                                            />
+                                                        </div>
+                                                        <div className={styles.field}>
+                                                            <label>موجودی (عدد)</label>
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                className={styles.input}
+                                                                dir="ltr"
+                                                                placeholder="0"
+                                                                value={variant.stock}
+                                                                onChange={(e) => updateVariant(index, 'stock', e.target.value)}
+                                                                disabled={saving}
+                                                            />
+                                                        </div>
+                                                        <div className={styles.field}>
                                                             <label>قیمت فروش (نور) <span className={styles.required}>*</span></label>
                                                             <input
                                                                 type="number"
@@ -794,19 +884,6 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                             />
                                                         </div>
                                                         <div className={styles.field}>
-                                                            <label>موجودی (عدد)</label>
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                className={styles.input}
-                                                                dir="ltr"
-                                                                placeholder="0"
-                                                                value={variant.stock}
-                                                                onChange={(e) => updateVariant(index, 'stock', e.target.value)}
-                                                                disabled={saving}
-                                                            />
-                                                        </div>
-                                                        <div className={styles.field}>
                                                             <label>جعبه پستکس (اختیاری)</label>
                                                             <select
                                                                 className={styles.select}
@@ -840,7 +917,9 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 <>
                                     {/* ── قیمت فروش ────────────────────────────────── */}
                                     <div className={styles.field}>
-                                        <label htmlFor="pf-price">قیمت فروش (نور)</label>
+                                        <label htmlFor="pf-price">
+                                            قیمت فروش (نور) <span className={styles.required}>*</span>
+                                        </label>
                                         <input
                                             id="pf-price"
                                             type="number"
@@ -856,7 +935,9 @@ export default function ProductForm({ product = null, categories = [], tags = []
 
                                     {/* ── قیمت خرید / تأمین ─────────────────────────── */}
                                     <div className={styles.field}>
-                                        <label htmlFor="pf-purchase-price">قیمت خرید / تأمین (ریال)</label>
+                                        <label htmlFor="pf-purchase-price">
+                                            قیمت خرید / تأمین (ریال) <span className={styles.required}>*</span>
+                                        </label>
                                         <input
                                             id="pf-purchase-price"
                                             type="number"
@@ -871,8 +952,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     </div>
 
                                     {/* ── موجودی ───────────────────────────────────── */}
-                                    <div className={styles.field}>
-                                        <label htmlFor="pf-stock">موجودی (عدد)</label>
+                                    <div className={`${styles.field} ${styles['field--full']}`}>
+                                        <label htmlFor="pf-stock">موجودی انبار (عدد)</label>
                                         <input
                                             id="pf-stock"
                                             type="number"
@@ -881,22 +962,6 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                             value={stock}
                                             onChange={(e) => setStock(e.target.value)}
                                             placeholder="0"
-                                            dir="ltr"
-                                            disabled={saving}
-                                        />
-                                    </div>
-
-                                    {/* ── وزن (گرم) ────────────────────────────────── */}
-                                    <div className={styles.field}>
-                                        <label htmlFor="pf-weight">وزن کالا (گرم)</label>
-                                        <input
-                                            id="pf-weight"
-                                            type="number"
-                                            min="1"
-                                            className={styles.input}
-                                            value={weight}
-                                            onChange={(e) => setWeight(e.target.value)}
-                                            placeholder="500"
                                             dir="ltr"
                                             disabled={saving}
                                         />
@@ -977,7 +1042,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                     </section>
 
                     {/* ═══════════════════════════════════════════════════════════
-                        بخش ۳: ارسال و بسته‌بندی (پستکس)
+                        بخش ۳: ارسال، انبار و بسته‌بندی (پستکس)
                        ═══════════════════════════════════════════════════════════ */}
                     <section className={styles.formSection}>
                         <div className={styles.sectionHeader}>
@@ -985,15 +1050,48 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 <Truck size={18} aria-hidden="true" />
                             </span>
                             <div className={styles.sectionHeading}>
-                                <h2 className={styles.sectionTitle}>ارسال و بسته‌بندی</h2>
-                                <p className={styles.sectionSubtitle}>تنظیمات سایز جعبه پستکس و حساسیت مرسوله</p>
+                                <h2 className={styles.sectionTitle}>ارسال، انبار و بسته‌بندی</h2>
+                                <p className={styles.sectionSubtitle}>مبدأ ارسال (انبار)، وزن مرسوله، سایز جعبه پستکس و حساسیت شکستنی</p>
                             </div>
                         </div>
 
                         <div className={styles.formGrid}>
+                            {/* ── مبدأ ارسال ───────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="pf-shipping-origin">
+                                    مبدأ ارسال (انبار) <span className={styles.required}>*</span>
+                                </label>
+                                <select
+                                    id="pf-shipping-origin"
+                                    className={styles.select}
+                                    value={shippingOrigin}
+                                    onChange={(e) => setShippingOrigin(e.target.value)}
+                                    disabled={saving || shippingOrigins.length === 0}
+                                >
+                                    {shippingOrigins.length === 0 ? (
+                                        <option value="">مبدأ ارسال یافت نشد (پیش‌فرض تبریز)</option>
+                                    ) : (
+                                        <>
+                                            <option value="">انتخاب مبدأ ارسال...</option>
+                                            {shippingOrigins.map((origin) => (
+                                                <option key={origin.documentId} value={origin.documentId}>
+                                                    {origin.displayName}
+                                                    {origin.cityName && origin.cityName !== origin.displayName ? ` (${origin.cityName})` : ''}
+                                                </option>
+                                            ))}
+                                        </>
+                                    )}
+                                </select>
+                                <span className={styles.hint}>
+                                    هزینهٔ ارسال از شهر انبار انتخاب‌شده محاسبه می‌شود.
+                                </span>
+                            </div>
+
+                            {/* ── جعبه پستکس ───────────────────────────────── */}
                             <div className={styles.field}>
                                 <label htmlFor="pf-box-type">
                                     {hasVariants ? 'جعبه پیش‌فرض پستکس (برای تنوع‌ها)' : 'جعبه استاندارد پستکس'}
+                                    {!hasVariants && <span className={styles.required}>*</span>}
                                 </label>
                                 <select
                                     id="pf-box-type"
@@ -1009,6 +1107,31 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 </select>
                             </div>
 
+                            {/* ── وزن (گرم) ────────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="pf-weight">
+                                    وزن کالا (گرم) {!hasVariants && <span className={styles.required}>*</span>}
+                                </label>
+                                {hasVariants ? (
+                                    <div className={styles.infoBox}>
+                                        وزن هر گزینه در بخش تنوع‌ها تنظیم می‌شود و وزن تنوع پیش‌فرض به‌صورت خودکار برای محصول ثبت می‌گردد.
+                                    </div>
+                                ) : (
+                                    <input
+                                        id="pf-weight"
+                                        type="number"
+                                        min="1"
+                                        className={styles.input}
+                                        value={weight}
+                                        onChange={(e) => setWeight(e.target.value)}
+                                        placeholder="500"
+                                        dir="ltr"
+                                        disabled={saving}
+                                    />
+                                )}
+                            </div>
+
+                            {/* ── شکستنی ───────────────────────────────────── */}
                             <div className={styles.field}>
                                 <label>بسته‌بندی شکستنی</label>
                                 <label
@@ -1033,7 +1156,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                     </section>
 
                     {/* ═══════════════════════════════════════════════════════════
-                        بخش ۴: تصاویر و دسته‌بندی‌ها
+                        بخش ۴: تصاویر و گالری محصول
                        ═══════════════════════════════════════════════════════════ */}
                     <section className={styles.formSection}>
                         <div className={styles.sectionHeader}>
@@ -1041,8 +1164,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 <ImageIcon size={18} aria-hidden="true" />
                             </span>
                             <div className={styles.sectionHeading}>
-                                <h2 className={styles.sectionTitle}>تصاویر و دسته‌بندی</h2>
-                                <p className={styles.sectionSubtitle}>گالری تصاویر محصول، دسته‌بندی‌ها و برچسب‌ها</p>
+                                <h2 className={styles.sectionTitle}>تصاویر و گالری محصول</h2>
+                                <p className={styles.sectionSubtitle}>آپلود تصاویر محصول و تعیین تصویر اصلی (کاور)</p>
                             </div>
                         </div>
 
@@ -1077,31 +1200,60 @@ export default function ProductForm({ product = null, categories = [], tags = []
 
                                 {(existingImages.length > 0 || newFiles.length > 0) && (
                                     <div className={styles.imagePreviewGrid}>
-                                        {existingImages.map((img, idx) => (
-                                            <div key={img.documentId} className={styles.imagePreviewItem}>
-                                                <img src={img.url} alt={img.name} />
-                                                {idx === 0 && (
-                                                    <span className={styles.imagePreviewItem__badge}>اصلی</span>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    className={styles.imagePreviewItem__remove}
-                                                    onClick={() => removeExistingImage(img.documentId)}
-                                                    title="حذف تصویر"
-                                                    aria-label="حذف تصویر"
-                                                    disabled={saving}
-                                                >
-                                                    <X size={12} aria-hidden="true" />
-                                                </button>
-                                            </div>
-                                        ))}
+                                        {existingImages.map((img, idx) => {
+                                            const imgKey = img.documentId || String(img.id);
+                                            const productComments = Array.isArray(product?.comments) ? product.comments : [];
+    const approvedCommentsCount = productComments.filter((c) => c.isApproved).length;
+    const pendingCommentsCount = productComments.length - approvedCommentsCount;
+
+    return (
+                                                <div key={imgKey} className={styles.imagePreviewItem}>
+                                                    <img src={img.url} alt={img.name} />
+                                                    {idx === 0 ? (
+                                                        <span className={styles.imagePreviewItem__badge}>اصلی</span>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            className={styles.imagePreviewItem__promote}
+                                                            onClick={() => promoteExistingImage(idx)}
+                                                            title="تنظیم به عنوان تصویر اصلی"
+                                                            aria-label="تنظیم به عنوان تصویر اصلی"
+                                                            disabled={saving}
+                                                        >
+                                                            <ArrowUp size={11} aria-hidden="true" />
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className={styles.imagePreviewItem__remove}
+                                                        onClick={() => removeExistingImage(imgKey)}
+                                                        title="حذف تصویر"
+                                                        aria-label="حذف تصویر"
+                                                        disabled={saving}
+                                                    >
+                                                        <X size={12} aria-hidden="true" />
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
 
                                         {newFiles.map((nf, idx) => (
                                             <div key={idx} className={styles.imagePreviewItem}>
                                                 <img src={nf.preview} alt={nf.file.name} />
-                                                {existingImages.length === 0 && idx === 0 && (
+                                                {existingImages.length === 0 && idx === 0 ? (
                                                     <span className={styles.imagePreviewItem__badge}>اصلی</span>
-                                                )}
+                                                ) : existingImages.length === 0 && idx > 0 ? (
+                                                    <button
+                                                        type="button"
+                                                        className={styles.imagePreviewItem__promote}
+                                                        onClick={() => promoteNewFile(idx)}
+                                                        title="تنظیم به عنوان تصویر اصلی"
+                                                        aria-label="تنظیم به عنوان تصویر اصلی"
+                                                        disabled={saving}
+                                                    >
+                                                        <ArrowUp size={11} aria-hidden="true" />
+                                                    </button>
+                                                ) : null}
                                                 <button
                                                     type="button"
                                                     className={styles.imagePreviewItem__remove}
@@ -1119,34 +1271,6 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 <span className={styles.hint}>
                                     تصویر اول به عنوان تصویر اصلی محصول در فروشگاه نمایش داده می‌شود.
                                 </span>
-                            </div>
-
-                            {/* ── دسته‌بندی‌ها ──────────────────────────────── */}
-                            <div className={styles.field}>
-                                <label>دسته‌بندی‌ها</label>
-                                <MultiSelect
-                                    options={categories.map((c) => ({
-                                        documentId: c.documentId || String(c.id),
-                                        name: c.name || c.title,
-                                    }))}
-                                    selected={selectedCategories}
-                                    onChange={setSelectedCategories}
-                                    placeholder="هیچ دسته‌بندی‌ای وجود ندارد."
-                                />
-                            </div>
-
-                            {/* ── تگ‌ها ────────────────────────────────────── */}
-                            <div className={styles.field}>
-                                <label>برچسب‌ها (تگ‌ها)</label>
-                                <MultiSelect
-                                    options={tags.map((t) => ({
-                                        documentId: t.documentId || String(t.id),
-                                        name: t.name || t.title,
-                                    }))}
-                                    selected={selectedTags}
-                                    onChange={setSelectedTags}
-                                    placeholder="هیچ تگی وجود ندارد."
-                                />
                             </div>
                         </div>
                     </section>
@@ -1234,6 +1358,106 @@ export default function ProductForm({ product = null, categories = [], tags = []
                             </div>
                         </div>
                     </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۶: دسته‌بندی و برچسب‌ها
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <FolderTree size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>دسته‌بندی و برچسب‌ها</h2>
+                                <p className={styles.sectionSubtitle}>طبقه‌بندی محصول برای نمایش در دسته‌ها و جستجوی فروشگاه</p>
+                            </div>
+                        </div>
+
+                        <div className={styles.formGrid}>
+                            {/* ── دسته‌بندی‌ها ──────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label>دسته‌بندی‌ها</label>
+                                <MultiSelect
+                                    options={categories.map((c) => ({
+                                        documentId: c.documentId || String(c.id),
+                                        name: c.name || c.title,
+                                    }))}
+                                    selected={selectedCategories}
+                                    onChange={setSelectedCategories}
+                                    placeholder="هیچ دسته‌بندی‌ای وجود ندارد."
+                                />
+                            </div>
+
+                            {/* ── تگ‌ها ────────────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label>برچسب‌ها (تگ‌ها)</label>
+                                <MultiSelect
+                                    options={tags.map((t) => ({
+                                        documentId: t.documentId || String(t.id),
+                                        name: t.name || t.title,
+                                    }))}
+                                    selected={selectedTags}
+                                    onChange={setSelectedTags}
+                                    placeholder="هیچ تگی وجود ندارد."
+                                />
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۷ (فقط حالت ویرایش): دیدگاه‌های محصول
+                       ═══════════════════════════════════════════════════════════ */}
+                    {isEdit && (
+                        <section className={styles.formSection}>
+                            <div className={styles.commentsHeader}>
+                                <div className={styles.sectionHeader} style={{ borderBottom: 'none', paddingBottom: 0, marginBottom: 0 }}>
+                                    <span className={styles.sectionIcon}>
+                                        <MessageSquare size={18} aria-hidden="true" />
+                                    </span>
+                                    <div className={styles.sectionHeading}>
+                                        <h2 className={styles.sectionTitle}>دیدگاه‌های محصول</h2>
+                                        <p className={styles.sectionSubtitle}>
+                                            مجموع {productComments.length.toLocaleString('fa-IR')} دیدگاه (
+                                            {approvedCommentsCount.toLocaleString('fa-IR')} تاییدشده،{' '}
+                                            {pendingCommentsCount.toLocaleString('fa-IR')} در انتظار تایید)
+                                        </p>
+                                    </div>
+                                </div>
+                                <AdminButton href="/admin/comments" variant="secondary" size="sm">
+                                    مدیریت دیدگاه‌ها
+                                </AdminButton>
+                            </div>
+
+                            {productComments.length > 0 ? (
+                                <div className={styles.commentsList}>
+                                    {productComments.slice(0, 5).map((cm) => (
+                                        <div key={cm.documentId || cm.id} className={styles.commentItem}>
+                                            <div className={styles.commentMeta}>
+                                                <div className={styles.commentAuthorGroup}>
+                                                    <span className={styles.commentAuthor}>{cm.name || 'سالک'}</span>
+                                                    {cm.rating != null && (
+                                                        <span className={styles.commentRating}>
+                                                            <Star size={12} aria-hidden="true" />
+                                                            {Number(cm.rating).toLocaleString('fa-IR')} از ۵
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <AdminBadge
+                                                    status={cm.isApproved ? 'تاییدشده' : 'در انتظار'}
+                                                    variant={cm.isApproved ? 'success' : 'warning'}
+                                                />
+                                            </div>
+                                            <p className={styles.commentContent}>{cm.content}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className={styles.commentsEmpty}>
+                                    هنوز دیدگاهی برای این محصول ثبت نشده است.
+                                </p>
+                            )}
+                        </section>
+                    )}
 
                     {/* ── دکمه‌های عملیات ─────────────────────────────── */}
                     <div className={styles.formActions}>

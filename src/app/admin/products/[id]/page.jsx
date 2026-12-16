@@ -8,7 +8,7 @@
 import { getServerSession } from 'next-auth/next';
 import { Package } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
-import { getAdminProductById, getAdminCategories, getAdminTags } from '@/lib/admin/adminProductsApi';
+import { getAdminProductById, getAdminCategories, getAdminTags, getAdminShippingOrigins } from '@/lib/admin/adminProductsApi';
 import ProductForm from '@/components/admin/Products/ProductForm';
 import { notFound } from 'next/navigation';
 import AdminPage from '@/components/admin/Shared/AdminPage';
@@ -28,11 +28,12 @@ export default async function AdminEditProductPage({ params }) {
     const session = await getServerSession(authOptions);
     const jwt = session?.user?.jwt;
 
-    // واکشی موازی: محصول + دسته‌ها + تگ‌ها
-    const [productResult, categories, tags] = await Promise.all([
+    // واکشی موازی: محصول + دسته‌ها + تگ‌ها + مبدأهای ارسال
+    const [productResult, categories, tags, shippingOrigins] = await Promise.all([
         getAdminProductById(id, jwt),
         getAdminCategories(jwt),
         getAdminTags(jwt),
+        getAdminShippingOrigins(jwt),
     ]);
 
     if (productResult.error || !productResult.product) {
@@ -55,7 +56,12 @@ export default async function AdminEditProductPage({ params }) {
                 }
             />
 
-            <ProductForm product={product} categories={categories} tags={tags} />
+            <ProductForm
+                product={product}
+                categories={categories}
+                tags={tags}
+                shippingOrigins={shippingOrigins}
+            />
         </AdminPage>
     );
 }

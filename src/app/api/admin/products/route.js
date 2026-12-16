@@ -29,7 +29,7 @@ export async function POST(request) {
 
     const {
         title, slug, price, purchasePrice, discountPercent, discountUntil,
-        weight, boxTypeId, isFragile, stock, isAvailable,
+        weight, boxTypeId, isFragile, shippingOrigin, stock, isAvailable,
         hasVariants, variantOptionLabel, variants,
         description, shortDescription, specifications,
         images, categories, tags, publishedAt,
@@ -46,6 +46,7 @@ export async function POST(request) {
             ...(weight != null && weight !== '' ? { weight: Number(weight) } : {}),
             ...(boxTypeId ? { boxTypeId } : {}),
             ...(isFragile !== undefined ? { isFragile: Boolean(isFragile) } : {}),
+            ...(shippingOrigin ? { shippingOrigin } : {}),
             stock: stock != null ? Number(stock) : null,
             isAvailable: !!isAvailable,
             hasVariants: Boolean(hasVariants),
