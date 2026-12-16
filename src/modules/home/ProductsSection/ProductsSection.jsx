@@ -69,6 +69,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
             loop={true}
             breakpoints={{
               320: { slidesPerView: 1, spaceBetween: 15 },
+              440: { slidesPerView: 2, spaceBetween: 15 },
               576: { slidesPerView: 2, spaceBetween: 15 },
               768: { slidesPerView: 3, spaceBetween: 20 },
               1024: { slidesPerView: 3, spaceBetween: 20 },
