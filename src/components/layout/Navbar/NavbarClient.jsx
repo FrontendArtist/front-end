@@ -267,10 +267,6 @@ const NavbarClient = ({ categoriesSnapshot = '[]', articleCategoriesSnapshot = '
             <ul className={styles.mobileNavList}>
               <li><Link href="/" onClick={closeMobileMenu}>صفحه اصلی</Link></li>
               <li><Link href="/roadmap" onClick={closeMobileMenu}>نقشه راه سالک</Link></li>
-<<<<<<< HEAD
-=======
-              <li><Link href="/products" onClick={closeMobileMenu}>فروشگاه</Link></li>
->>>>>>> ppcChanges
               <li><Link href="/courses" onClick={closeMobileMenu}>دوره‌ها</Link></li>
               <li><Link href="/products" onClick={closeMobileMenu}>محصولات</Link></li>
               <li><Link href="/articles" onClick={closeMobileMenu}>مقالات</Link></li>
