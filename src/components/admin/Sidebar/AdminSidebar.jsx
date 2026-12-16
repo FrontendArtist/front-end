@@ -28,6 +28,7 @@ import {
     ChevronDown,      // Submenu toggle indicator
     Users,            // Users management icon
     Package,          // Products icon
+    FolderTree,       // Categories icon
     FileText,         // Articles icon
     BookOpen,         // Courses icon
     LogOut,           // Sign out icon
@@ -99,7 +100,14 @@ const NAV_LINKS = [
         ],
     },
     { href: '/admin/users', label: 'کاربران', icon: Users },
-    { href: '/admin/products', label: 'محصولات', icon: Package },
+    {
+        href: '/admin/products',
+        label: 'محصولات',
+        icon: Package,
+        children: [
+            { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
+        ],
+    },
     { href: '/admin/articles', label: 'مقالات', icon: FileText },
     { href: '/admin/courses', label: 'دوره‌ها', icon: BookOpen },
     { href: '/admin/contact-messages', label: 'پیام ها', icon: Mail },

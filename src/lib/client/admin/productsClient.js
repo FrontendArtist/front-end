@@ -1,8 +1,8 @@
-export async function toggleProductStatus(documentId, isActive) {
+export async function toggleProductStatus(documentId, isAvailable) {
     const res = await fetch(`/api/admin/products/${documentId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive }),
+        body: JSON.stringify({ isAvailable }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'خطا در تغییر وضعیت محصول');

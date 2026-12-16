@@ -88,5 +88,24 @@ describe('AdminSidebar orders and finance menus', () => {
     expect(within(orders).getByRole('link', { name: 'رسیدگی پرداخت‌ها' })).toBeInTheDocument();
     expect(within(orders).queryByRole('link', { name: 'سفارش‌های قدیمی' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'مالی' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'محصولات' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'دسته‌بندی‌ها' })).not.toBeInTheDocument();
+  });
+
+  test('categories submenu appears under products and marks active route', () => {
+    mockPath = '/admin/products';
+    const view = renderWith([]);
+    const productsMenu = screen.getByRole('list', { name: 'زیرمنوی محصولات' });
+    expect(within(productsMenu).getByRole('link', { name: 'دسته‌بندی‌ها' })).toHaveAttribute('href', '/admin/categories');
+
+    mockPath = '/admin/categories';
+    view.rerender(
+      <PermissionsProvider initialPermissions={[]}>
+        <AdminSidebar user={{ name: 'ادمین' }} />
+      </PermissionsProvider>,
+    );
+    expect(screen.getByRole('list', { name: 'زیرمنوی محصولات' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'دسته‌بندی‌ها' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'محصولات' })).not.toHaveAttribute('aria-current');
   });
 });
