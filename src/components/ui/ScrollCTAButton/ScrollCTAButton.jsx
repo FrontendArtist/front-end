@@ -36,7 +36,7 @@ const ScrollCTAButton = ({ targetId, children, className }) => {
       return children;
     }
 
-    return children || 'مشاهده محصولات';
+    return children || 'مشاهده فروشگاه';
   }, [children]);
 
   const buttonClassName = className

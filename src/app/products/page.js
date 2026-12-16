@@ -24,10 +24,10 @@ import { SITE_NAME, SITE_URL, PRODUCTS_PAGE_SIZE } from '@/lib/constants';
 
 // SEO Metadata for the page
 export const metadata = {
-  title: 'محصولات',
+  title: 'فروشگاه',
   description: `لیست کامل محصولات فروشگاه ${SITE_NAME} را مشاهده کنید.`,
   openGraph: {
-    title: `محصولات | ${SITE_NAME}`,
+    title: `فروشگاه | ${SITE_NAME}`,
     description: `لیست کامل محصولات فروشگاه ${SITE_NAME} را مشاهده کنید.`,
     url: `${SITE_URL}/products`,
   },
@@ -90,7 +90,7 @@ export default async function ProductsPage({ searchParams: spPromise }) {
     return (
       <main className={styles.main}>
         <div className="container">
-          <Breadcrumb items={[{ label: 'خانه', href: '/' }, { label: 'محصولات' }]} />
+          <Breadcrumb items={[{ label: 'خانه', href: '/' }, { label: 'فروشگاه' }]} />
           <ServerErrorBlock message="ارتباط با سرور محصولات برقرار نشد" />
         </div>
       </main>
@@ -108,7 +108,7 @@ export default async function ProductsPage({ searchParams: spPromise }) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    "name": `محصولات | ${SITE_NAME}`,
+    "name": `فروشگاه | ${SITE_NAME}`,
     "description": `لیست کامل محصولات فروشگاه ${SITE_NAME} را مشاهده کنید.`,
     "url": `${SITE_URL}/products`,
   };
