@@ -1,4 +1,28 @@
 import { useCartStore, selectTotalPrice, selectFinalTotalPrice, selectItemLevelDiscount } from '../useCartStore';
+import { getCartItemExternalId } from '@/lib/cartItemIdentity';
+
+test('بازیابی سبد نسخهٔ فعلی، محصولات تکراری را با رعایت موجودی ادغام می‌کند', async () => {
+  localStorage.setItem('cart-storage', JSON.stringify({
+    version: useCartStore.persist.getOptions().version,
+    state: {
+      items: [
+        { id: 25, documentId: '25', externalId: '25', quantity: '2', price: 100, stock: 5 },
+        { id: '25', type: 'product', documentId: 'doc-25', quantity: 4, price: 100, stock: 4 },
+      ],
+    },
+  }));
+
+  try {
+    await useCartStore.persist.rehydrate();
+    const { items } = useCartStore.getState();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: 25, type: 'product', documentId: 'doc-25', quantity: 4, stock: 4 });
+    expect(getCartItemExternalId(items[0])).toBe('doc-25');
+  } finally {
+    useCartStore.getState().clearCart();
+    useCartStore.persist.clearStorage();
+  }
+});
 
 describe('useCartStore Noor calculations', () => {
   beforeEach(() => {

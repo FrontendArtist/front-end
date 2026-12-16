@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { isSameCartKey } from '@/lib/cartItemKey';
+import { isSameCartItem } from '@/lib/cartItemIdentity';
 import { checkProductAvailability } from '@/lib/client/productAvailability';
 import { useCartStore } from '@/store/useCartStore';
 import DiscountCountdown from '@/components/ui/DiscountCountdown/DiscountCountdown';
@@ -60,7 +60,8 @@ const ProductCard = ({ product }) => {
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItemManually);
 
-  const cartItem = useCartStore((state) => state.items.find((item) => isSameCartKey(item, id, 'product')));
+  const productIdentity = { type: 'product', id, documentId };
+  const cartItem = useCartStore((state) => state.items.find((item) => isSameCartItem(item, productIdentity)));
   const isInCart = isHydrated && !!cartItem;
   const currentQuantity = cartItem?.quantity || 0;
 
@@ -121,7 +122,7 @@ const ProductCard = ({ product }) => {
       ? live.stock
       : (typeof effectiveStock === 'number' ? effectiveStock : null);
     const productToAdd = {
-      id,
+      ...productIdentity,
       documentId: docId,
       externalCourseId: docId,
       slug,
@@ -130,7 +131,6 @@ const ProductCard = ({ product }) => {
       originalPrice: hasDiscount ? originalPrice : formattedPrice,
       discountPercent: hasDiscount ? discountPercent : 0,
       image: (typeof image === 'string' && image.trim() !== '') ? image : (image?.url || '/images/forempties2.png'),
-      type: 'product',
       stock: resolvedStock,
       categorySlug,
       subcategorySlug,
@@ -150,11 +150,14 @@ const ProductCard = ({ product }) => {
       setStockError('موجودی این محصول به اتمام رسید');
       return;
     }
-    if (typeof live.stock === 'number' && currentQuantity + 1 > live.stock) {
+    const currentItem = useCartStore.getState().items.find((item) => isSameCartItem(item, productIdentity));
+    if (!currentItem) return;
+    const nextQuantity = (Number(currentItem.quantity) || 1) + 1;
+    if (typeof live.stock === 'number' && nextQuantity > live.stock) {
       setStockError(`حداکثر موجودی این محصول ${live.stock} عدد است`);
       return;
     }
-    updateQuantity(id, currentQuantity + 1, 'product');
+    updateQuantity(currentItem.id, nextQuantity, 'product');
   };
 
   const handleDecrement = (e) => {
@@ -162,9 +165,9 @@ const ProductCard = ({ product }) => {
     e.stopPropagation();
 
     if (currentQuantity > 1) {
-      updateQuantity(id, currentQuantity - 1, 'product');
+      updateQuantity(cartItem.id, currentQuantity - 1, 'product');
     } else {
-      removeItem(id, 'product');
+      removeItem(cartItem.id, 'product');
     }
   };
 

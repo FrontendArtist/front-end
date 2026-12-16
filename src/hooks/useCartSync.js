@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { deduplicateCourses } from '@/lib/cartItemIdentity';
+import { deduplicateCartItems } from '@/lib/cartItemIdentity';
 import { useSession } from "next-auth/react";
 import { useCartStore, selectCouponPending } from "@/store/useCartStore";
 import { fetchProfileCartData, updateProfileCartData } from "@/lib/client/profileClientApi";
@@ -45,7 +45,7 @@ const useCartSync = () => {
         if (!active || !profile || String(useCartStore.getState().userId) !== String(userId)) return;
         const current = useCartStore.getState();
         if (!current.pendingCartSync && initialItems.length === 0 && current.items === initialItems && Array.isArray(profile.cartData?.state?.items)) {
-          useCartStore.setState({ items: deduplicateCourses(profile.cartData.state.items), appliedCoupon: null });
+          useCartStore.setState({ items: deduplicateCartItems(profile.cartData.state.items), appliedCoupon: null });
         }
         useCartStore.setState({ hydratedUserId: userId });
       } catch (error) {

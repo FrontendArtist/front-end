@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { isSameCartItem, deduplicateCourses } from '@/lib/cartItemIdentity';
+import { isSameCartItem, deduplicateCartItems } from '@/lib/cartItemIdentity';
 import { isSameCartKey } from '@/lib/cartItemKey';
 import { persist } from 'zustand/middleware';
 import { removeOrderItems } from '@/lib/cartRecovery';
@@ -151,7 +151,7 @@ export const useCartStore = create(
                     updatedItems[existingItemIndex] = {
                         ...existingItem,
                         stock: maxStock !== null ? maxStock : existingItem.stock,
-                        quantity: existingItem.quantity + 1,
+                        quantity: (Number(existingItem.quantity) || 1) + 1,
                     };
 
                     set({ items: updatedItems });
@@ -427,6 +427,7 @@ export const useCartStore = create(
             name: 'cart-storage',
             // مبلغ ذخیره‌شده بازیابی نمی‌شود؛ فقط کد برای بررسی مجدد نگه داشته می‌شود.
             merge: (persisted, current) => ({ ...current, ...persisted,
+                items: Array.isArray(persisted?.items) ? deduplicateCartItems(persisted.items) : current.items,
                 appliedCoupon: persisted?.items?.length && persisted?.appliedCoupon?.code
                     ? { code: persisted.appliedCoupon.code, pending: true } : null,
             }),
@@ -448,7 +449,6 @@ export const useCartStore = create(
                         });
                     }
                 }
-                if (persistedState?.items) persistedState.items = deduplicateCourses(persistedState.items);
                 return persistedState;
             },
 

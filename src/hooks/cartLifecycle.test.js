@@ -20,6 +20,24 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
+test('محصول تکراری دریافتی از پروفایل ادغام و به صورت یک ردیف ذخیره می‌شود', async () => {
+    jest.useFakeTimers();
+    const first = { id: 25, type: 'product', documentId: 'doc-25', quantity: 2 };
+    const second = { id: 'doc-25', type: 'product', externalId: 'doc-25', quantity: 3 };
+    fetchProfileCartData.mockResolvedValue({ cartData: { state: { items: [first, second] } } });
+    const { unmount } = renderHook(() => useCartSync());
+    await act(async () => {});
+
+    const items = useCartStore.getState().items;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: 25, documentId: 'doc-25', quantity: 5 });
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(updateProfileCartData).toHaveBeenCalledWith(expect.objectContaining({
+        state: expect.objectContaining({ items }),
+    }), 7);
+    unmount();
+});
+
 test('حذف ذخیره‌نشده پس از بارگذاری مجدد با سبد قدیمی سرور جایگزین نمی‌شود', async () => {
     jest.useFakeTimers();
     useCartStore.setState({ items: [], pendingCartSync: true, cartSyncRevision: 3 });

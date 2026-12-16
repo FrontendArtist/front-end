@@ -241,7 +241,7 @@ export default function CouponForm({
                         className={styles.select}
                     >
                         <option value="percentage">درصدی (%)</option>
-                        <option value="fixed">مبلغ ثابت (تومان)</option>
+                        <option value="fixed">مبلغ ثابت (نور)</option>
                     </select>
                 </div>
 
@@ -250,7 +250,7 @@ export default function CouponForm({
                     <label className={styles.label}>
                         <span>مقدار تخفیف *</span>
                         <span className={styles.subLabel}>
-                            {discountType === 'percentage' ? 'درصد (بین ۱ تا ۱۰۰)' : 'مبلغ به تومان'}
+                            {discountType === 'percentage' ? 'درصد (بین ۱ تا ۱۰۰)' : 'مبلغ به نور'}
                         </span>
                     </label>
                     <input
@@ -269,7 +269,7 @@ export default function CouponForm({
                 {discountType === 'percentage' && (
                     <div className={styles.fieldGroup}>
                         <label className={styles.label}>
-                            <span>حداکثر سقف تخفیف (تومان)</span>
+                            <span>سقف تخفیف (نور)</span>
                             <span className={styles.subLabel}>اختیاری (برای جلوگیری از تخفیف‌های سنگین)</span>
                         </label>
                         <input
@@ -285,7 +285,7 @@ export default function CouponForm({
                 {/* ── حداقل مبلغ سفارش ───────────────────────────────────────── */}
                 <div className={styles.fieldGroup}>
                     <label className={styles.label}>
-                        <span>حداقل مبلغ سفارش (تومان)</span>
+                        <span>حداقل مبلغ سفارش (نور)</span>
                         <span className={styles.subLabel}>اختیاری</span>
                     </label>
                     <input

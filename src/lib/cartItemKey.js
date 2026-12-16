@@ -5,6 +5,7 @@ export const DEFAULT_CART_ITEM_TYPE = 'product';
 export const cartItemType = (item) => item?.type || DEFAULT_CART_ITEM_TYPE;
 
 export const isSameCartKey = (item, id, type) =>
-    item?.id === id && cartItemType(item) === (type || DEFAULT_CART_ITEM_TYPE);
+    item?.id != null && id != null &&
+    String(item.id) === String(id) && cartItemType(item) === (type || DEFAULT_CART_ITEM_TYPE);
 
 export const cartItemKey = (item) => `${cartItemType(item)}:${item.id}`;

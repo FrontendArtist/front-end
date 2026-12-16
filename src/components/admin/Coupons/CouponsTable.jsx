@@ -273,7 +273,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                         { id: 'all', label: 'همه', count: formatPrice(coupons.length) },
                         { id: 'active', label: 'فعال و معتبر', count: formatPrice(metrics.active) },
                         { id: 'percentage', label: 'درصدی (%)' },
-                        { id: 'fixed', label: 'مبلغ ثابت (تومان)' },
+                        { id: 'fixed', label: 'مبلغ ثابت (نور)' },
                         { id: 'expired', label: 'منقضی شده' },
                         { id: 'limit_reached', label: 'ظرفیت پر شده' },
                     ]}
@@ -328,7 +328,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                                 </span>
                                                 {coupon.minOrderAmount && (
                                                     <span style={{ fontSize: '0.725rem', color: 'rgba(255,255,255,0.5)' }}>
-                                                        حداقل سفارش: {formatPrice(coupon.minOrderAmount)} تومان
+                                                        حداقل سفارش: {formatPrice(coupon.minOrderAmount)} نور
                                                     </span>
                                                 )}
                                             </div>
@@ -339,17 +339,17 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                             {coupon.discountType === 'percentage' ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                                                     <AdminBadge variant="warning">
-                                                        {coupon.discountValue}٪ تخفیف
+                                                        {`${coupon.discountValue}٪ تخفیف`}
                                                     </AdminBadge>
                                                     {coupon.maxDiscountAmount && (
                                                         <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)' }}>
-                                                            سقف: {formatPrice(coupon.maxDiscountAmount)} تومان
+                                                            سقف: {formatPrice(coupon.maxDiscountAmount)} نور
                                                         </span>
                                                     )}
                                                 </div>
                                             ) : (
                                                 <AdminBadge variant="success">
-                                                    {formatPrice(coupon.discountValue)} تومان
+                                                    {`${formatPrice(coupon.discountValue)} نور`}
                                                 </AdminBadge>
                                             )}
                                         </td>

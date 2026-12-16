@@ -1,4 +1,5 @@
 import { useCartStore } from './useCartStore';
+import { deduplicateCartItems, isSameCartItem } from '@/lib/cartItemIdentity';
 import { cancelOrdersAfterRemoval } from '@/lib/client/cartRemovalApi';
 jest.mock('@/lib/client/cartRemovalApi', () => ({ cancelOrdersAfterRemoval: jest.fn() }));
 
@@ -11,6 +12,58 @@ beforeEach(() => {
     jest.clearAllMocks();
     cancelOrdersAfterRemoval.mockResolvedValue(undefined);
     useCartStore.setState({ items: [], userId: null, removalError: null });
+});
+
+test.each([
+    { id: '5' },
+    { id: 10, documentId: 'doc-product' },
+    { id: 11, externalId: 'doc-product' },
+    { id: 12, productId: 5 },
+])('افزودن محصول هم‌هویت، تعداد همان ردیف را افزایش می‌دهد: %o', (identity) => {
+    store().addItem({ ...product, documentId: 'doc-product' });
+    store().addItem({ ...product, ...identity });
+    expect(store().items).toHaveLength(1);
+    expect(store().items[0]).toMatchObject({ id: 5, quantity: 2 });
+});
+
+test('شناسه‌های پایدار متفاوت حتی با id یکسان دو محصول را متمایز می‌کنند', () => {
+    expect(isSameCartItem(
+        { ...product, documentId: 'doc-a' },
+        { ...product, documentId: 'doc-b' },
+    )).toBe(false);
+});
+
+test('محصول ساده و تنوع‌های آن در بازیابی مستقل می‌مانند', () => {
+    const simple = { ...product, documentId: 'doc-product', quantity: 1 };
+    const variant = { ...simple, id: 'variant-a', productId: 5, variantId: 'variant-a' };
+    const otherVariant = { ...variant, id: 'variant-b', variantId: 'variant-b' };
+    const recovered = deduplicateCartItems([simple, variant, otherVariant, { ...variant, variantId: 'VARIANT-A' }]);
+    expect(recovered.map(({ id, quantity }) => [id, quantity])).toEqual([
+        [5, 1], ['variant-a', 2], ['variant-b', 1],
+    ]);
+});
+
+test.each([[5, 'doc-product'], ['doc-product', 5]])(
+    'ردیف کامل، دو ردیف قدیمی با شناسه‌های %s و %s را ادغام می‌کند',
+    (firstId, secondId) => {
+        const recovered = deduplicateCartItems([
+            { id: firstId, quantity: '2' },
+            { id: secondId, quantity: 3 },
+            { ...product, documentId: 'doc-product', stock: 4, quantity: 1 },
+        ]);
+        expect(recovered).toHaveLength(1);
+        expect(recovered[0]).toMatchObject({
+            id: firstId, documentId: 'doc-product', type: 'product', stock: 4, quantity: 4,
+        });
+    },
+);
+
+test('تغییر تعداد و حذف با شناسهٔ عددی و رشته‌ای یکسان عمل می‌کنند', async () => {
+    store().addItem(product);
+    store().updateQuantity('5', 3, 'product');
+    expect(store().items[0].quantity).toBe(3);
+    await store().removeItemManually('5', 'product');
+    expect(store().items).toEqual([]);
 });
 
 test.each([

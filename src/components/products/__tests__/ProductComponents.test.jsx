@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import ProductGallery from '../ProductGallery/ProductGallery';
 import ProductAddToCart from '../ProductAddToCart/ProductAddToCart';
+import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import ProductPurchaseBox from '@/modules/products/ProductDetails/ProductPurchaseBox';
 import { useCartStore } from '@/store/useCartStore';
 
@@ -33,6 +34,30 @@ jest.mock('@/lib/client/productAvailability', () => ({
 
 const { useAccountOrderItems } = require('@/hooks/useAccountOrders');
 const { checkProductAvailability } = require('@/lib/client/productAvailability');
+
+describe.each([
+  ['ProductCard', ProductCard],
+  ['ProductAddToCart', ProductAddToCart],
+])('کنترل تعداد سبد در %s', (_name, ProductComponent) => {
+  test.each([
+    ['تفاوت نوع شناسه', { id: '25' }],
+    ['تطابق شناسهٔ پایدار', { id: 49, documentId: 'doc-25' }],
+  ])('%s، تغییر تعداد و حذف روی ردیف موجود انجام می‌شود', async (_case, identity) => {
+    const product = { id: 25, documentId: 'doc-25', slug: 'sample-book', title: 'کتاب نمونه', price: 100, stock: 5, isAvailable: true };
+    useCartStore.setState({ items: [{ ...identity, type: 'product', quantity: 1 }], userId: null });
+    checkProductAvailability.mockResolvedValue({ available: true, stock: 5, isAvailable: true, fallback: false });
+
+    render(<ProductComponent product={product} />);
+    expect(screen.queryByRole('button', { name: 'افزودن کتاب نمونه به سبد خرید' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'افزایش تعداد' }));
+    await waitFor(() => expect(useCartStore.getState().items).toEqual([{ ...identity, type: 'product', quantity: 2 }]));
+    fireEvent.click(screen.getByRole('button', { name: 'کاهش تعداد' }));
+    expect(useCartStore.getState().items[0].quantity).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'حذف از سبد خرید' }));
+    expect(useCartStore.getState().items).toEqual([]);
+    expect(screen.getByRole('button', { name: 'افزودن کتاب نمونه به سبد خرید' })).toBeInTheDocument();
+  });
+});
 
 describe('ProductGallery', () => {
   test('renders refined placeholder when images are empty or placeholders, and switches cleanly to real images without hook errors', () => {

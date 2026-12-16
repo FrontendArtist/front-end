@@ -12,7 +12,7 @@ import {
   Ban,
   ArrowLeft,
 } from 'lucide-react';
-import { isSameCartKey } from '@/lib/cartItemKey';
+import { isSameCartItem } from '@/lib/cartItemIdentity';
 import { checkProductAvailability } from '@/lib/client/productAvailability';
 import { formatPrice } from '@/lib/formatters';
 import { useCartStore } from '@/store/useCartStore';
@@ -27,7 +27,7 @@ function ProductAddToCartInner({
 }) {
   const { id, documentId, slug, image, title, price, categories, stock, isAvailable } = product;
   const variantId = selectedVariant?.integrationId || null;
-  const cartItemId = variantId || id;
+  const productIdentity = { type: 'product', id: variantId || id, productId: id, documentId, variantId };
   const displayTitle = selectedVariant?.title ? `${title} - ${selectedVariant.title}` : title;
   const activePriceSource = selectedVariant ? selectedVariant.price : price;
   const baseFormattedPrice = (typeof activePriceSource === 'object' ? (activePriceSource?.noor ?? activePriceSource?.toman) : activePriceSource) || 0;
@@ -104,7 +104,7 @@ function ProductAddToCartInner({
   const removeItem = useCartStore((state) => state.removeItemManually);
 
   const cartItem = useCartStore((state) =>
-    state.items.find((item) => isSameCartKey(item, cartItemId, 'product'))
+    state.items.find((item) => isSameCartItem(item, productIdentity))
   );
   const isInCart = isHydrated && !!cartItem;
   const currentQuantity = cartItem?.quantity || 0;
@@ -182,12 +182,10 @@ function ProductAddToCartInner({
         : null;
 
     addItem({
-      id: cartItemId,
-      productId: id,
+      ...productIdentity,
       documentId: docId,
       externalId: variantId || docId,
       externalCourseId: variantId || docId,
-      variantId,
       variantTitle: selectedVariant?.title || null,
       slug,
       title: displayTitle,
@@ -195,7 +193,6 @@ function ProductAddToCartInner({
       originalPrice: numOriginal,
       discountPercent: effectiveDiscountPercent,
       image: imageUrl,
-      type: 'product',
       stock: resolvedStock,
       categorySlug,
       subcategorySlug,
@@ -213,20 +210,23 @@ function ProductAddToCartInner({
       setStockError('موجودی این محصول به اتمام رسیده است');
       return;
     }
-    if (typeof live.stock === 'number' && currentQuantity + 1 > live.stock) {
+    const currentItem = useCartStore.getState().items.find((item) => isSameCartItem(item, productIdentity));
+    if (!currentItem) return;
+    const nextQuantity = (Number(currentItem.quantity) || 1) + 1;
+    if (typeof live.stock === 'number' && nextQuantity > live.stock) {
       setStockError(`حداکثر موجودی این محصول ${formatPrice(live.stock)} عدد است`);
       return;
     }
-    updateQuantity(cartItemId, currentQuantity + 1, 'product');
+    updateQuantity(currentItem.id, nextQuantity, 'product');
   };
 
   const handleDecrement = (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (currentQuantity > 1) {
-      updateQuantity(cartItemId, currentQuantity - 1, 'product');
+      updateQuantity(cartItem.id, currentQuantity - 1, 'product');
     } else {
-      removeItem(cartItemId, 'product');
+      removeItem(cartItem.id, 'product');
     }
   };
 

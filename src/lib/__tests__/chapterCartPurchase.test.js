@@ -1,9 +1,9 @@
-import { isSameCartItem, deduplicateCourses } from '../cartItemIdentity';
+import { isSameCartItem, deduplicateCartItems } from '../cartItemIdentity';
 import { normalizeCartItemType, isCartItemChapter, sameCourseCartPrice } from '../courseCartPreviewApi';
 import { isChapteredCourse } from '../courseUtils';
 
 describe('منطق هویتی و مالی خرید فصل با نور', () => {
-    describe('هویت پایدار فصل و اقلام سبد (isSameCartItem & deduplicateCourses)', () => {
+    describe('هویت پایدار فصل و اقلام سبد (isSameCartItem & deduplicateCartItems)', () => {
         test('دو فصل با integrationId یکسان (حتی با حروف بزرگ/کوچک متفاوت) یکسان شناخته می‌شوند', () => {
             const item1 = {
                 type: 'chapter',
@@ -30,14 +30,14 @@ describe('منطق هویتی و مالی خرید فصل با نور', () => {
             expect(isSameCartItem(chapter, course)).toBe(false);
         });
 
-        test('اقلام تکراری فصل در سبد حذف می‌شوند (deduplicateCourses)', () => {
+        test('اقلام تکراری فصل در سبد حذف می‌شوند', () => {
             const items = [
                 { type: 'chapter', integrationId: 'ch-uuid-1', title: 'فصل ۱' },
                 { type: 'course', documentId: 'c-uuid-1', title: 'دوره ۱' },
                 { type: 'chapter', integrationId: 'ch-uuid-1', title: 'فصل ۱ تکراری' },
                 { type: 'chapter', integrationId: 'ch-uuid-2', title: 'فصل ۲' },
             ];
-            const deduped = deduplicateCourses(items);
+            const deduped = deduplicateCartItems(items);
             expect(deduped).toHaveLength(3);
             expect(deduped.map(i => i.integrationId || i.documentId)).toEqual(['ch-uuid-1', 'c-uuid-1', 'ch-uuid-2']);
         });
