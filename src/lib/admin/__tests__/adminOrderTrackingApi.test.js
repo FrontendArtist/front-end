@@ -129,6 +129,7 @@ describe('getOrderTracking', () => {
                 version: 'v1', city: 'قم', fullAddress: 'خیابان', recipientName: 'علی', recipientPhone: '0912', province: 'قم', postalCode: null, secret: 'X',
             });
             response.data.shippingOrigin = { id: 'ramsar', label: 'رامسر', extra: 'no' };
+            response.data.actualCarrierCostIrr = 0;
             getAdminCourseOrderDetails.mockResolvedValue(response);
             getAdminCourseOrderReceipt.mockResolvedValue({ success: false });
             global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [] }) });
@@ -140,6 +141,7 @@ describe('getOrderTracking', () => {
             expect(JSON.stringify(res.data.shippingAddress)).not.toContain('secret');
             expect(JSON.stringify(res.data.shippingAddress)).not.toContain('v1');
             expect(res.data.shippingOrigin).toEqual({ id: 'ramsar', label: 'رامسر' });
+            expect(res.data.order.actualCarrierCostIrr).toBe(0);
         });
 
         test.each([

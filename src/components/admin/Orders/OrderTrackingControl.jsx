@@ -9,11 +9,15 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { normalizeDigits } from '@/lib/phoneUtils';
 import {
     getPhysicalDeliveryProvider,
     PHYSICAL_DELIVERY_PROVIDERS,
 } from '@/lib/physicalDeliveryProviders';
 import styles from './PhysicalDeliveryControl.module.scss';
+
+const RIALS_PER_TOMAN = 10;
+const costFormatter = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 });
 
 function isProductItem(item) {
     const type = String(item?.itemType || item?.type || '').toLowerCase();
@@ -48,6 +52,21 @@ async function putDeliveryStatus(purchaseId, body) {
     return json.data;
 }
 
+async function putManualCarrierCost(cartId, actualCarrierCostInToman) {
+    const response = await fetch(
+        `/api/admin/carts/${encodeURIComponent(cartId)}/manual-carrier-cost`,
+        {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actualCarrierCostInToman }),
+        }
+    );
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error || 'ثبت هزینهٔ پست ناموفق بود.');
+    }
+}
+
 export default function OrderTrackingControl({ detail, isPaid, onApplied = null }) {
     const targets = useMemo(() => trackablePurchases(detail, isPaid), [detail, isPaid]);
     const signature = targets
@@ -59,78 +78,134 @@ export default function OrderTrackingControl({ detail, isPaid, onApplied = null 
             item.providerParcelId || '',
         ].join(':'))
         .join('|');
+    const loadedCode = targets.map((item) => item.trackingCode).find(Boolean) || '';
+    const loadedProvider = targets.map((item) => item.trackingProvider).find(Boolean) || 'Manual';
+    const loadedParcel = String(targets.map((item) => item.providerParcelId).find(Boolean) || '');
 
     const [trackingCode, setTrackingCode] = useState('');
     const [trackingProvider, setTrackingProvider] = useState('Manual');
     const [providerParcelId, setProviderParcelId] = useState('');
-    const [loadedProvider, setLoadedProvider] = useState('Manual');
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState(null);
+    const savedCost = detail?.actualCarrierCostIrr == null
+        ? null
+        : detail.actualCarrierCostIrr / RIALS_PER_TOMAN;
+    const [costInput, setCostInput] = useState(() => savedCost === null ? '' : costFormatter.format(savedCost));
 
     useEffect(() => {
-        const current = trackablePurchases(detail, isPaid);
-        const code = current.map((item) => item.trackingCode).find(Boolean) || '';
-        const provider = current.map((item) => item.trackingProvider).find(Boolean) || 'Manual';
-        const parcel = current.map((item) => item.providerParcelId).find(Boolean) || '';
-        setTrackingCode(code);
-        setTrackingProvider(provider);
-        setLoadedProvider(provider);
-        setProviderParcelId(String(parcel));
-    }, [signature, detail, isPaid]);
+        setCostInput(savedCost === null ? '' : costFormatter.format(savedCost));
+    }, [detail?.cartId, savedCost]);
 
-    if (targets.length === 0) return null;
+    useEffect(() => {
+        setTrackingCode(loadedCode);
+        setTrackingProvider(loadedProvider);
+        setProviderParcelId(loadedParcel);
+    }, [signature, detail, loadedCode, loadedProvider, loadedParcel]);
 
     const allPreparing = targets.every(
         (item) => !item.physicalDeliveryStatus || item.physicalDeliveryStatus === 'Preparing'
     );
     const requiresProviderReference =
         getPhysicalDeliveryProvider(trackingProvider)?.requiresProviderReference || false;
+    const physicalItems = Array.isArray(detail?.items)
+        ? detail.items.filter((item) => isProductItem(item) && item.purchaseId)
+        : [];
+    const hasProviderShipment = physicalItems.some((item) =>
+        item.providerParcelId || (item.trackingProvider && item.trackingProvider !== 'Manual')
+    );
+    const hasManualShipment = !hasProviderShipment && physicalItems.some((item) =>
+        item.trackingCode && ['Shipped', 'Delivered'].includes(item.physicalDeliveryStatus)
+    );
+    const showCostInput = Boolean(isPaid && detail?.cartId && !hasProviderShipment &&
+        (targets.length > 0 || hasManualShipment) && trackingProvider === 'Manual');
+    const costDigits = normalizeDigits(costInput).replace(/[٬,]/g, '');
+    const enteredCost = /^[0-9]+$/.test(costDigits) ? Number(costDigits) : NaN;
+    const costChanged = showCostInput && costDigits !== '' &&
+        enteredCost !== savedCost && (savedCost === null || costInput !== costFormatter.format(savedCost));
+    const validCost = Number.isSafeInteger(enteredCost * RIALS_PER_TOMAN);
 
-    const submit = async () => {
-        if (busy) return;
+    if (targets.length === 0 && !showCostInput && savedCost === null) return null;
+
+    const save = async () => {
         const code = trackingCode.trim();
-        if (!code) {
+        const reference = providerParcelId.trim();
+        const trackingChanged = code !== loadedCode || trackingProvider !== loadedProvider ||
+            (requiresProviderReference && reference !== loadedParcel);
+        const costOnly = targets.length === 0 || (
+            costChanged && hasManualShipment && !trackingChanged &&
+            targets.every((item) => item.physicalDeliveryStatus === 'Shipped')
+        );
+        if (busy || (costOnly && (!hasManualShipment || !costChanged))) return;
+        if (costChanged && !validCost) {
+            setMessage({ ok: false, text: 'هزینهٔ پست را به‌صورت مبلغ صحیح و غیرمنفی به تومان وارد کنید.' });
+            return;
+        }
+
+        if (!costOnly && !code) {
             setMessage({ ok: false, text: 'کد رهگیری را وارد کنید.' });
             return;
         }
 
-        const reference = providerParcelId.trim();
-        const bodies = targets.map(() => {
-            if (allPreparing) {
-                return {
-                    status: 'Shipped',
-                    trackingCode: code,
-                    trackingProvider: 'Manual',
-                };
-            }
-            const body = { status: 'Shipped', trackingCode: code };
-            if (trackingProvider !== loadedProvider || (requiresProviderReference && reference)) {
-                body.trackingProvider = trackingProvider;
-                if (requiresProviderReference && reference) {
-                    body.providerParcelId = reference;
-                }
-            }
-            return body;
-        });
-
         setBusy(true);
         setMessage(null);
+        let trackingSaved = false;
         try {
-            for (let i = 0; i < targets.length; i += 1) {
-                await putDeliveryStatus(targets[i].purchaseId, bodies[i]);
+            if (!costOnly) {
+                const body = { status: 'Shipped', trackingCode: code };
+                if (allPreparing) {
+                    body.trackingProvider = 'Manual';
+                } else if (trackingProvider !== loadedProvider || (requiresProviderReference && reference)) {
+                    body.trackingProvider = trackingProvider;
+                    if (requiresProviderReference && reference) {
+                        body.providerParcelId = reference;
+                    }
+                }
+                for (const item of targets) {
+                    await putDeliveryStatus(item.purchaseId, body);
+                }
+                trackingSaved = true;
             }
-            setMessage({ ok: true, text: 'کد رهگیری سفارش ثبت شد.' });
+            if (costChanged) {
+                await putManualCarrierCost(detail.cartId, enteredCost);
+            }
+            let text = 'کد رهگیری سفارش ثبت شد.';
+            if (costChanged) {
+                text = costOnly ? 'هزینهٔ پست ثبت شد.' : 'کد رهگیری و هزینهٔ پست ثبت شد.';
+            }
+            setMessage({ ok: true, text });
             if (typeof onApplied === 'function') onApplied();
         } catch (error) {
-            setMessage({ ok: false, text: error?.message || 'ثبت کد رهگیری ناموفق بود.' });
+            const failure = error?.message || 'ذخیرهٔ اطلاعات ارسال ناموفق بود.';
+            setMessage({ ok: false, text: trackingSaved ? `کد رهگیری ثبت شد. ${failure}` : failure });
+            if (trackingSaved && typeof onApplied === 'function') onApplied();
         } finally {
             setBusy(false);
         }
     };
 
+    const costField = showCostInput && (
+        <>
+            <label className={styles.trackingLabel} htmlFor="order-manual-carrier-cost">
+                هزینهٔ واقعی پست (تومان، اختیاری)
+            </label>
+            <input
+                id="order-manual-carrier-cost"
+                className={styles.trackingInput}
+                value={costInput}
+                onChange={(event) => setCostInput(event.target.value)}
+                onBlur={() => {
+                    if (validCost) setCostInput(costFormatter.format(enteredCost));
+                }}
+                inputMode="numeric"
+                dir="ltr"
+                disabled={busy}
+            />
+        </>
+    );
+
     return (
         <div data-testid="order-tracking" className={styles.container}>
-            {allPreparing ? (
+            {targets.length > 0 && (allPreparing ? (
                 <div className={styles.trackingBox} data-testid="manual-tracking-box">
                     <label className={styles.trackingLabel} htmlFor="order-tracking-code">
                         کد رهگیری سفارش
@@ -146,11 +221,12 @@ export default function OrderTrackingControl({ detail, isPaid, onApplied = null 
                         dir="ltr"
                         disabled={busy}
                     />
+                    {costField}
                     <button
                         type="button"
                         data-testid="register-manual-tracking"
                         className={styles.saveCodeBtn}
-                        onClick={submit}
+                        onClick={save}
                         disabled={busy}
                     >
                         ثبت کد رهگیری دستی
@@ -206,16 +282,33 @@ export default function OrderTrackingControl({ detail, isPaid, onApplied = null 
                             />
                         </>
                     )}
+                    {costField}
                     <button
                         type="button"
                         data-testid="save-tracking-code"
                         className={styles.saveCodeBtn}
-                        onClick={submit}
+                        onClick={save}
                         disabled={busy}
                     >
-                        ذخیرهٔ اطلاعات رهگیری
+                        {showCostInput ? 'ذخیرهٔ اطلاعات ارسال' : 'ذخیرهٔ اطلاعات رهگیری'}
                     </button>
                 </div>
+            ))}
+            {targets.length === 0 && showCostInput && (
+                <div className={styles.trackingBox}>
+                    {costField}
+                    <button
+                        type="button"
+                        className={styles.saveCodeBtn}
+                        onClick={save}
+                        disabled={busy || !costChanged}
+                    >
+                        ذخیرهٔ هزینهٔ پست
+                    </button>
+                </div>
+            )}
+            {!showCostInput && savedCost !== null && (
+                <p className={styles.trackingLabel}>هزینهٔ واقعی پست {costFormatter.format(savedCost)} تومان</p>
             )}
             {message && (
                 <p
