@@ -25,7 +25,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
           <header className={styles.header}>
             <h2 className={styles.title}>جدیدترین محصولات</h2>
             <Link href="/products" className={styles.viewAllLink}>
-              مشاهده همه محصولات ...
+              مشاهده همه ...
             </Link>
           </header>
           <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
@@ -41,7 +41,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
           <header className={styles.header}>
             <h2 className={styles.title}>جدیدترین محصولات</h2>
             <Link href="/products" className={styles.viewAllLink}>
-              مشاهده همه محصولات ...
+              مشاهده همه ...
             </Link>
           </header>
           <p style={{ textAlign: 'center', padding: '2rem' }}>در حال حاضر محصولی وجود ندارد.</p>

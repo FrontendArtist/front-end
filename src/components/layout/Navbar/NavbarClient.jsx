@@ -267,8 +267,8 @@ const NavbarClient = ({ categoriesSnapshot = '[]', articleCategoriesSnapshot = '
             <ul className={styles.mobileNavList}>
               <li><Link href="/" onClick={closeMobileMenu}>صفحه اصلی</Link></li>
               <li><Link href="/roadmap" onClick={closeMobileMenu}>نقشه راه سالک</Link></li>
-              <li><Link href="/products" onClick={closeMobileMenu}>محصولات</Link></li>
               <li><Link href="/courses" onClick={closeMobileMenu}>دوره‌ها</Link></li>
+              <li><Link href="/products" onClick={closeMobileMenu}>محصولات</Link></li>
               <li><Link href="/articles" onClick={closeMobileMenu}>مقالات</Link></li>
               <li><Link href="/quran" onClick={closeMobileMenu}>کلام نور</Link></li>
               <li><Link href="/services" onClick={closeMobileMenu}>خدمات</Link></li>
@@ -297,7 +297,7 @@ const NavbarClient = ({ categoriesSnapshot = '[]', articleCategoriesSnapshot = '
               ))}
               <li>
                 <Link href="/products" onClick={closeMobileMenu} className={styles.mobileCategoryTitle} style={{ color: 'var(--color-accent, #f39c12)' }}>
-                  مشاهده همه محصولات
+                  مشاهده همه
                 </Link>
               </li>
             </ul>
@@ -314,7 +314,7 @@ const NavbarClient = ({ categoriesSnapshot = '[]', articleCategoriesSnapshot = '
               ))}
               <li>
                 <Link href="/articles" onClick={closeMobileMenu} className={styles.mobileCategoryTitle} style={{ color: 'var(--color-accent, #f39c12)' }}>
-                  مشاهده همه مقالات
+                  مشاهده همه
                 </Link>
               </li>
             </ul>

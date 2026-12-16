@@ -15,7 +15,7 @@ const ServicesSection = ({ data = [], serverError = false }) => {
           <header className={styles.header}>
             <h2 className={styles.title}>خدمات</h2>
             <Link href="/services" className={styles.viewAllLink}>
-              مشاهده همه خدمات ...
+              مشاهده همه ...
             </Link>
           </header>
           <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
@@ -31,7 +31,7 @@ const ServicesSection = ({ data = [], serverError = false }) => {
           <header className={styles.header}>
             <h2 className={styles.title}>خدمات</h2>
             <Link href="/services" className={styles.viewAllLink}>
-              مشاهده همه خدمات ...
+              مشاهده همه ...
             </Link>
           </header>
           <p style={{ textAlign: 'center', padding: '2rem' }}>در حال حاضر خدماتی وجود ندارد.</p>
@@ -52,7 +52,7 @@ const ServicesSection = ({ data = [], serverError = false }) => {
         <header className={styles.header}>
           <h2 className={styles.title}>خدمات</h2>
           <Link href="/services" className={styles.viewAllLink}>
-            مشاهده همه خدمات ...
+            مشاهده همه ...
           </Link>
         </header>
         <div className={styles.sliderWrapper}>

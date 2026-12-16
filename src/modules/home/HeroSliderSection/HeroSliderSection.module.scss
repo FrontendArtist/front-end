@@ -1,0 +1,483 @@
+@use '../../../styles/base/mixins' as *;
+
+.heroSliderSection {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background-color: var(--color-bg-primary);
+}
+
+.swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.slide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+}
+
+.slideImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--pos-desktop, center center);
+  transform: scale(1);
+  transition: transform 7s ease-out;
+  will-change: transform;
+
+  @include respond(md) {
+    object-position: var(--pos-mobile, center center);
+  }
+}
+
+.slide:global(.swiper-slide-active) .slideImage {
+  transform: scale(1.06);
+}
+
+.slideBackdropLink {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.topVignette {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 150px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 24, 24, 0.6) 0%,
+    rgba(6, 24, 24, 0.22) 55%,
+    transparent 100%
+  );
+}
+
+.contentScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at 85% 75%,
+      rgba(6, 24, 24, 0.62) 0%,
+      rgba(6, 24, 24, 0.22) 45%,
+      transparent 72%
+    ),
+    linear-gradient(
+      to top,
+      rgba(6, 24, 24, 0.92) 0%,
+      rgba(6, 24, 24, 0.52) 38%,
+      rgba(6, 24, 24, 0.14) 70%,
+      transparent 100%
+    );
+
+  @include respond(md) {
+    background: linear-gradient(
+      to top,
+      rgba(6, 24, 24, 0.94) 0%,
+      rgba(6, 24, 24, 0.62) 45%,
+      rgba(6, 24, 24, 0.18) 76%,
+      transparent 100%
+    );
+  }
+}
+
+.bottomFade {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 90px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--color-bg-primary) 0%, transparent 100%);
+}
+
+.contentContainer {
+  @include container;
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding-top: calc(120px + var(--top-banner-height, 0px));
+  padding-bottom: 130px;
+  pointer-events: none;
+
+  @include respond(md) {
+    align-items: center;
+    text-align: center;
+    padding-bottom: 92px;
+  }
+}
+
+.contentBox {
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  pointer-events: auto;
+
+  @include respond(md) {
+    align-items: center;
+    max-width: 100%;
+    gap: 12px;
+  }
+}
+
+.badge,
+.title,
+.subtitle,
+.ctaButton {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.65s ease,
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease,
+    background 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.slide:global(.swiper-slide-active) {
+  .badge {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: 0.12s;
+  }
+
+  .title {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: 0.22s;
+  }
+
+  .subtitle {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: 0.32s;
+  }
+
+  .ctaButton {
+    opacity: 1;
+    transform: translateY(0);
+    transition-delay: 0.42s;
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(6, 24, 24, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(246, 217, 130, 0.38);
+  color: #f6d982;
+  font-size: var(--font-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.02em;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-shafigh), 'Far Shafigh', serif;
+  font-size: clamp(1.85rem, 3.6vw, 3.1rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.3;
+  color: #f6d982;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+}
+
+.subtitle {
+  margin: 0;
+  max-width: 560px;
+  color: rgba(255, 250, 234, 0.9);
+  font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+  line-height: 1.8;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+
+  @include respond(md) {
+    max-width: 480px;
+  }
+}
+
+.ctaButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 13px 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f6d982 0%, #d9a93e 100%);
+  color: #061818;
+  font-size: var(--font-md);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  box-shadow: 0 10px 30px rgba(246, 217, 130, 0.28);
+
+  &:hover {
+    background: linear-gradient(135deg, #fae39c 0%, #e5b74b 100%);
+    box-shadow: 0 14px 36px rgba(246, 217, 130, 0.42);
+    transform: translateY(-2px);
+
+    .ctaIcon {
+      transform: translateX(-4px);
+    }
+  }
+
+  @include respond(sm) {
+    padding: 11px 24px;
+    font-size: var(--font-sm);
+  }
+}
+
+.ctaIcon {
+  transition: transform 0.25s ease;
+}
+
+/* ===== Bottom Controls Overlay ===== */
+.controlsOverlay {
+  @include container;
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  pointer-events: none;
+
+  @include respond(md) {
+    bottom: 20px;
+    gap: 12px;
+  }
+}
+
+.tabsNav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  max-width: 720px;
+  pointer-events: auto;
+
+  @include respond(md) {
+    display: none;
+  }
+}
+
+.tabButton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 250, 234, 0.14);
+  background: rgba(6, 24, 24, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 250, 234, 0.72);
+  cursor: pointer;
+  text-align: right;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.25s ease;
+
+  &:hover {
+    background: rgba(6, 24, 24, 0.68);
+    border-color: rgba(246, 217, 130, 0.4);
+    color: #fffaf0;
+  }
+}
+
+.tabActive {
+  background: rgba(6, 24, 24, 0.72);
+  border-color: rgba(246, 217, 130, 0.55);
+  color: #f6d982;
+}
+
+.tabHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabNumber {
+  font-size: var(--font-xs);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabTrack {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 250, 234, 0.16);
+  overflow: hidden;
+}
+
+.tabProgress {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #d9a93e 0%, #f6d982 100%);
+  transform-origin: right center;
+  animation: slideProgress 6s linear forwards;
+}
+
+/* Mobile pill indicators */
+.mobileDots {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+
+  @include respond(md) {
+    display: flex;
+  }
+}
+
+.dotButton {
+  position: relative;
+  width: 10px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 250, 234, 0.35);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    width 0.3s ease,
+    background 0.3s ease;
+}
+
+.dotActive {
+  width: 34px;
+  background: rgba(246, 217, 130, 0.28);
+}
+
+.dotProgress {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #f6d982;
+  transform-origin: right center;
+  animation: slideProgress 6s linear forwards;
+}
+
+/* Prev / Next circular buttons */
+.navButtons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.navButton {
+  @include flex-center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 217, 130, 0.3);
+  background: rgba(6, 24, 24, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f6d982;
+  cursor: pointer;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.25s ease;
+
+  &:hover {
+    background: #f6d982;
+    border-color: #f6d982;
+    color: #061818;
+    transform: translateY(-2px);
+  }
+
+  @include respond(md) {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@keyframes slideProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slideImage {
+    transition: none;
+  }
+
+  .slide:global(.swiper-slide-active) .slideImage {
+    transform: none;
+  }
+
+  .badge,
+  .title,
+  .subtitle,
+  .ctaButton {
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .tabProgress,
+  .dotProgress {
+    animation: none;
+    transform: scaleX(1);
+  }
+}

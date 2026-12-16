@@ -37,7 +37,7 @@ const ProductCategoriesSection = ({ data = [], serverError = false }) => {
         <header className={styles.header}>
           <h2 className={styles.title}>دسته بندی</h2>
           <Link href="/products" className={styles.viewAllLink}>
-            مشاهده همه دسته بندی ها ...
+            مشاهده همه ...
           </Link>
         </header>
         {hasError ? (
