@@ -24,7 +24,7 @@ export default function EmptyCartState({
             <p className={styles.emptyText}>{description}</p>
             <div className={styles.emptyActions}>
                 <Link href="/products" className={styles.emptyButton}>
-                    محصولات
+                    فروشگاه
                 </Link>
                 <Link href="/courses" className={styles.emptyButton}>
                     دوره‌ها

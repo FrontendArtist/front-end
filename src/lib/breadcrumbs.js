@@ -13,7 +13,7 @@ export const createBreadcrumbs = (paths = []) => {
    * این تابع به جای Slug، از Name (عنوان فارسی) استفاده می‌کند
    */
   export const getProductBreadcrumbs = ({ category, subcategory, product } = {}) => {
-    const items = [{ label: 'محصولات', href: '/products' }];
+    const items = [{ label: 'فروشگاه', href: '/products' }];
   
     // 1. افزودن دسته اصلی
     if (category) {
