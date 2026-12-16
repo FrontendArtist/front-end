@@ -55,9 +55,34 @@ $transition-speed: 0.2s;
     overflow: hidden;
     transition: width $transition-speed ease;
 
-    /* ─── Responsive: Collapse to icon + mini-label on mobile ──────────────── */
+    /* ─── Responsive: Collapsible sidebar with fixed brand toggle on mobile ── */
     @include respond(md) {
-        width: $sidebar-width-sm;
+        width: 0;
+        border-left: 0 solid $sidebar-border;
+        transition:
+            width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+            border-left-width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+
+        .sidebar__profile,
+        .sidebar__nav,
+        .sidebar__footer {
+            min-width: $sidebar-width-sm;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        &.sidebar--open {
+            width: $sidebar-width-sm;
+            border-left-width: 1px;
+
+            .sidebar__profile,
+            .sidebar__nav,
+            .sidebar__footer {
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
 
         // Hide brand title, profile info, and chevrons; nav labels sit under icons
         .sidebar__brand_title,
@@ -67,13 +92,37 @@ $transition-speed: 0.2s;
         }
 
         .sidebar__brand {
+            position: fixed;
+            top: 108px;
+            right: 12px;
+            z-index: 50;
+            width: 40px;
+            height: 40px;
+            padding: 0;
             justify-content: center;
-            padding: 24px 0;
+            background-color: $sidebar-bg;
+            border: 1px solid $sidebar-border;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+            transition:
+                background-color $transition-speed ease,
+                border-color $transition-speed ease,
+                transform $transition-speed ease;
+
+            &:hover {
+                background-color: $sidebar-hover-bg;
+                border-color: $sidebar-accent;
+            }
+        }
+
+        &.sidebar--open .sidebar__brand_icon {
+            transform: rotate(90deg);
         }
 
         .sidebar__profile {
             justify-content: center;
-            padding: 16px 0;
+            padding: 64px 0 16px;
         }
 
         .sidebar__nav_item {
@@ -121,8 +170,14 @@ $transition-speed: 0.2s;
     display: flex;
     align-items: center;
     gap: 12px;
+    width: 100%;
     padding: 28px 24px 20px;
+    background: transparent;
+    border: none;
     border-bottom: 1px solid $sidebar-border;
+    color: inherit;
+    text-align: inherit;
+    cursor: default;
 
     &_icon {
         display: inline-flex;
@@ -131,6 +186,7 @@ $transition-speed: 0.2s;
         font-size: var(--font-xl);
         color: $sidebar-accent;
         flex-shrink: 0;
+        transition: transform $transition-speed ease;
     }
 
     &_title {

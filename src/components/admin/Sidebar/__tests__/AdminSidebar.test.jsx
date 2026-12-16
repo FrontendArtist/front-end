@@ -108,4 +108,16 @@ describe('AdminSidebar orders and finance menus', () => {
     expect(screen.getByRole('link', { name: 'دسته‌بندی‌ها' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'محصولات' })).not.toHaveAttribute('aria-current');
   });
+
+  test('brand button toggles mobile sidebar open state', () => {
+    renderWith([]);
+    const toggleBtn = screen.getByRole('button', { name: 'باز کردن منوی ادمین' });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggleBtn);
+    expect(screen.getByRole('button', { name: 'بستن منوی ادمین' })).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'بستن منوی ادمین' }));
+    expect(screen.getByRole('button', { name: 'باز کردن منوی ادمین' })).toHaveAttribute('aria-expanded', 'false');
+  });
 });
