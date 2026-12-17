@@ -43,6 +43,7 @@ export const ROUTE_PERMISSIONS = {
     '/admin/users': null,
     '/admin/courses': null,
     '/admin/products': null,
+    '/admin/categories': null,
     '/admin/articles': null,
     '/admin/contact-messages': null,
     '/admin/comments': null,

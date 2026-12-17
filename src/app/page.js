@@ -1,6 +1,7 @@
 import ProductsSection from "@/modules/home/ProductsSection/ProductsSection";
 import styles from "./page.module.css";
-import HeroSection from "@/modules/home/HeroSection/HeroSection";
+// import HeroSection from "@/modules/home/HeroSection/HeroSection";
+import HeroSliderSection from "@/modules/home/HeroSliderSection/HeroSliderSection";
 import IntroTextSection from "@/modules/home/IntroTextSection/IntroTextSection";
 import RoadmapSection from "@/modules/home/RoadmapSection/RoadmapSection";
 import AboutMentorSection from "@/modules/home/AboutMentorSection/AboutMentorSection";
@@ -103,7 +104,8 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <HeroSection />
+      {/* <HeroSection /> */}
+      <HeroSliderSection />
       <IntroTextSection />
       <AboutMentorSection />
       <RoadmapSection />

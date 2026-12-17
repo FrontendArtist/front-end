@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * SHARED – PAGE SHELL (same as Products)
@@ -92,7 +93,7 @@
 .table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 820px;
+
 
     th,
     td {
@@ -827,4 +828,29 @@
         font-size: var(--font-md);
         margin: 0;
     }
+}
+
+.responsiveSection {
+    @include admin-responsive-section;
+}
+
+.responsiveToolbar {
+    @include admin-responsive-toolbar;
+}
+
+.responsiveTable {
+    @include admin-responsive-table-cards;
+
+    @include respond(md) {
+
+        .thumbnail,
+        .thumbnailPlaceholder {
+            width: 44px;
+            height: 44px;
+        }
+    }
+}
+
+.actions {
+    @include admin-responsive-actions;
 }

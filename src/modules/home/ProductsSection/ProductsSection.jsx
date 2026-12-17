@@ -25,7 +25,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
           <header className={styles.header}>
             <h2 className={styles.title}>جدیدترین محصولات</h2>
             <Link href="/products" className={styles.viewAllLink}>
-              مشاهده همه محصولات ...
+              مشاهده همه ...
             </Link>
           </header>
           <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
@@ -41,7 +41,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
           <header className={styles.header}>
             <h2 className={styles.title}>جدیدترین محصولات</h2>
             <Link href="/products" className={styles.viewAllLink}>
-              مشاهده همه محصولات ...
+              مشاهده همه ...
             </Link>
           </header>
           <p style={{ textAlign: 'center', padding: '2rem' }}>در حال حاضر محصولی وجود ندارد.</p>
@@ -69,6 +69,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
             loop={true}
             breakpoints={{
               320: { slidesPerView: 1, spaceBetween: 15 },
+              440: { slidesPerView: 2, spaceBetween: 15 },
               576: { slidesPerView: 2, spaceBetween: 15 },
               768: { slidesPerView: 3, spaceBetween: 20 },
               1024: { slidesPerView: 3, spaceBetween: 20 },

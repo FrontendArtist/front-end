@@ -89,7 +89,7 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
 
 export async function getAdminProductById(documentId, jwt) {
     const endpointDraft =
-        `/api/products/${documentId}?populate[images]=true&populate[categories]=true&populate[tags]=true&populate[variants]=true&status=draft`;
+        `/api/products/${documentId}?populate[images]=true&populate[categories]=true&populate[tags]=true&populate[variants]=true&populate[shippingOrigin][populate][city]=true&populate[comments][fields][0]=name&populate[comments][fields][1]=content&populate[comments][fields][2]=rating&populate[comments][fields][3]=isApproved&populate[comments][fields][4]=createdAt&status=draft`;
     const endpointPub = `/api/products/${documentId}?fields[0]=publishedAt&status=published`;
 
     const [data, pubRes] = await Promise.all([
@@ -129,6 +129,38 @@ export async function getAdminProductById(documentId, jwt) {
         return { id: t.id, documentId: t.documentId || String(t.id), name: tAttrs.name };
     });
 
+    const rawShippingOrigin = attrs.shippingOrigin?.data || attrs.shippingOrigin || null;
+    const shippingOrigin = rawShippingOrigin
+        ? (() => {
+            const soAttrs = rawShippingOrigin.attributes || rawShippingOrigin;
+            const cityObj = soAttrs.city?.data || soAttrs.city || null;
+            const cityAttrs = cityObj ? (cityObj.attributes || cityObj) : null;
+            return {
+                id: rawShippingOrigin.id,
+                documentId: rawShippingOrigin.documentId || String(rawShippingOrigin.id),
+                originId: soAttrs.originId || '',
+                displayName: soAttrs.displayName || soAttrs.originId || '',
+                cityName: cityAttrs?.name || '',
+            };
+        })()
+        : null;
+
+    const rawComments = attrs.comments?.data || attrs.comments || [];
+    const comments = Array.isArray(rawComments)
+        ? rawComments.map((cm) => {
+            const cmAttrs = cm.attributes || cm;
+            return {
+                id: cm.id,
+                documentId: cm.documentId || String(cm.id),
+                name: cmAttrs.name || 'سالک',
+                content: cmAttrs.content || '',
+                rating: cmAttrs.rating ?? null,
+                isApproved: Boolean(cmAttrs.isApproved),
+                createdAt: cmAttrs.createdAt || null,
+            };
+        })
+        : [];
+
     const product = {
         id: item.id,
         documentId: item.documentId || String(item.id),
@@ -136,11 +168,13 @@ export async function getAdminProductById(documentId, jwt) {
         slug: attrs.slug,
         price: attrs.price ?? null,
         purchasePrice: attrs.purchasePrice ?? null,
+        purchasePriceCurrency: attrs.purchasePriceCurrency || 'IRR',
         discountPercent: attrs.discountPercent ?? 0,
         discountUntil: attrs.discountUntil || null,
         weight: attrs.weight ?? null,
         boxTypeId: attrs.boxTypeId || '',
         isFragile: Boolean(attrs.isFragile),
+        shippingOrigin,
         stock: attrs.stock ?? null,
         isAvailable: attrs.isAvailable ?? false,
         hasVariants: Boolean(attrs.hasVariants),
@@ -153,6 +187,7 @@ export async function getAdminProductById(documentId, jwt) {
         images,
         categories,
         tags,
+        comments,
     };
 
     return { product, error: false };
@@ -173,6 +208,26 @@ export async function getAdminTags(jwt) {
     return (data.data || []).map((t) => {
         const attrs = t.attributes || t;
         return { id: t.id, documentId: t.documentId || String(t.id), name: attrs.name };
+    });
+}
+
+export async function getAdminShippingOrigins(jwt) {
+    const data = await adminFetch(
+        '/api/shipping-origins?populate[city][fields][0]=name&populate[city][fields][1]=externalId&pagination[limit]=100&sort=id:asc',
+        jwt
+    );
+    if (!data) return [];
+    return (data.data || []).map((o) => {
+        const attrs = o.attributes || o;
+        const cityObj = attrs.city?.data || attrs.city || null;
+        const cityAttrs = cityObj ? (cityObj.attributes || cityObj) : null;
+        return {
+            id: o.id,
+            documentId: o.documentId || String(o.id),
+            originId: attrs.originId || '',
+            displayName: attrs.displayName || attrs.originId || '',
+            cityName: cityAttrs?.name || '',
+        };
     });
 }
 

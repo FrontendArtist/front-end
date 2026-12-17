@@ -28,6 +28,7 @@ import {
     ChevronDown,      // Submenu toggle indicator
     Users,            // Users management icon
     Package,          // Products icon
+    FolderTree,       // Categories icon
     FileText,         // Articles icon
     BookOpen,         // Courses icon
     LogOut,           // Sign out icon
@@ -99,7 +100,14 @@ const NAV_LINKS = [
         ],
     },
     { href: '/admin/users', label: 'کاربران', icon: Users },
-    { href: '/admin/products', label: 'محصولات', icon: Package },
+    {
+        href: '/admin/products',
+        label: 'محصولات',
+        icon: Package,
+        children: [
+            { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
+        ],
+    },
     { href: '/admin/articles', label: 'مقالات', icon: FileText },
     { href: '/admin/courses', label: 'دوره‌ها', icon: BookOpen },
     { href: '/admin/contact-messages', label: 'پیام ها', icon: Mail },
@@ -125,6 +133,7 @@ export default function AdminSidebar({ user, financialOnly = false }) {
      */
     const pathname = usePathname();
     const { hasAllPermissions, roles } = usePermissions();
+    const [isMobileOpen, setIsMobileOpen] = useState(false);
 
     const [openMenus, setOpenMenus] = useState(() => {
         const initial = {};
@@ -194,15 +203,23 @@ export default function AdminSidebar({ user, financialOnly = false }) {
         : (typeof user?.role === 'string' ? user.role : user?.role?.name || user?.role?.type || 'مدیر سیستم');
 
     return (
-        <aside className={styles.sidebar}>
+        <aside
+            className={`${styles.sidebar} ${isMobileOpen ? styles['sidebar--open'] : ''}`}
+        >
 
-            {/* ── Brand / Logo Area ──────────────────────────────────────────── */}
-            <div className={styles.sidebar__brand}>
+            {/* ── Brand / Logo Area (also acts as fixed toggle button on mobile) ── */}
+            <button
+                type="button"
+                className={styles.sidebar__brand}
+                onClick={() => setIsMobileOpen((prev) => !prev)}
+                aria-expanded={isMobileOpen}
+                aria-label={isMobileOpen ? 'بستن منوی ادمین' : 'باز کردن منوی ادمین'}
+            >
                 <span className={styles.sidebar__brand_icon}>
                     <Settings size={20} aria-hidden="true" />
                 </span>
                 <span className={styles.sidebar__brand_title}>پنل ادمین</span>
-            </div>
+            </button>
 
             {/* ── User Profile Mini-Card ─────────────────────────────────────── */}
             <div className={styles.sidebar__profile}>

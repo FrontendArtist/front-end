@@ -140,8 +140,8 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
 
     return (
         <>
-            <AdminTableContainer>
-                <AdminToolbar>
+            <AdminTableContainer className={styles.responsiveSection}>
+                <AdminToolbar className={styles.responsiveToolbar}>
                     <span className={styles.toolbar__count}>
                         نمایش {new Intl.NumberFormat('fa-IR').format(filtered.length)} از {new Intl.NumberFormat('fa-IR').format(totalCourses || filtered.length)} دوره
                     </span>
@@ -158,7 +158,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                         <p>دوره‌ای یافت نشد.</p>
                     </div>
                 ) : (
-                    <AdminTable headers={headers}>
+                    <AdminTable headers={headers} className={styles.responsiveTable}>
                         {filtered.map((course) => {
                             const imgUrl = course.media?.[0]?.url
                                 ? (course.media[0].url.startsWith('http') ? course.media[0].url : `${STRAPI_URL}${course.media[0].url}`)
@@ -168,7 +168,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                             return (
                                 <tr key={course.documentId}>
                                     {/* تصویر */}
-                                    <td>
+                                    <td data-label="تصویر">
                                         {imgUrl ? (
                                             <img
                                                 src={imgUrl}
@@ -183,7 +183,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                     </td>
 
                                     {/* عنوان */}
-                                    <td>
+                                    <td className={styles.mobileFullCell}>
                                         <div style={{ fontWeight: 'var(--font-weight-medium)', color: 'var(--color-card-text)' }}>
                                             {course.title}
                                         </div>
@@ -193,7 +193,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                     </td>
 
                                     {/* قیمت */}
-                                    <td className={styles.priceCell}>
+                                    <td data-label="قیمت (تومان)" className={styles.priceCell}>
                                         {course.price != null ? (
                                             course.discountPercent > 0 && !course.isFree ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -216,7 +216,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                     </td>
 
                                     {/* رایگان */}
-                                    <td>
+                                    <td data-label="نوع">
                                         <AdminBadge
                                             status={course.isFree ? 'رایگان' : 'پولی'}
                                             variant={course.isFree ? 'success' : 'default'}
@@ -224,7 +224,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                     </td>
 
                                     {/* فصل‌بندی */}
-                                    <td>
+                                    <td data-label="فصل‌بندی">
                                         <AdminBadge
                                             status={course.isChaptered ? 'فصل‌بندی' : 'ساده'}
                                             variant={course.isChaptered ? 'info' : 'default'}
@@ -232,7 +232,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                     </td>
 
                                     {/* وضعیت انتشار (ترکیب نشانگر و تاگل) */}
-                                    <td>
+                                    <td data-label="وضعیت انتشار" className={styles.mobileFullRow}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                                             <AdminBadge
                                                 status={isPublished ? 'منتشر شده' : 'پیش‌نویس'}
@@ -253,7 +253,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                     </td>
 
                                     {/* عملیات */}
-                                    <td>
+                                    <td className={styles.mobileActionsCell}>
                                         <div className={styles.actions}>
                                             <AdminButton
                                                 href={`/admin/courses/${course.documentId}`}

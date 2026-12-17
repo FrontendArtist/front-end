@@ -6,7 +6,7 @@
 import { getServerSession } from 'next-auth/next';
 import { Package } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
-import { getAdminCategories, getAdminTags } from '@/lib/admin/adminProductsApi';
+import { getAdminCategories, getAdminTags, getAdminShippingOrigins } from '@/lib/admin/adminProductsApi';
 import ProductForm from '@/components/admin/Products/ProductForm';
 import AdminPage from '@/components/admin/Shared/AdminPage';
 import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
@@ -20,10 +20,11 @@ export default async function AdminNewProductPage() {
     const session = await getServerSession(authOptions);
     const jwt = session?.user?.jwt;
 
-    // واکشی موازی دسته‌بندی‌ها و تگ‌ها
-    const [categories, tags] = await Promise.all([
+    // واکشی موازی دسته‌بندی‌ها، تگ‌ها و مبدأهای ارسال
+    const [categories, tags, shippingOrigins] = await Promise.all([
         getAdminCategories(jwt),
         getAdminTags(jwt),
+        getAdminShippingOrigins(jwt),
     ]);
 
     return (
@@ -35,7 +36,7 @@ export default async function AdminNewProductPage() {
                 backLabel="بازگشت به لیست"
             />
 
-            <ProductForm categories={categories} tags={tags} />
+            <ProductForm categories={categories} tags={tags} shippingOrigins={shippingOrigins} />
         </AdminPage>
     );
 }

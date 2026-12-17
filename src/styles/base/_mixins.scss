@@ -8,7 +8,7 @@ $breakpoint-2xl: 1440px;
 $breakpoint-xl: 1280px;
 $breakpoint-lg: 1024px;
 $breakpoint-md: 768px;
-$breakpoint-sm: 440px;
+$breakpoint-sm: 576px;
 
 @mixin respond($breakpoint) {
   @if $breakpoint ==2xl {
@@ -116,7 +116,7 @@ $breakpoint-sm: 440px;
   }
 
   @include respond(sm) {
-    // ≤440px
+    // ≤576px
     padding-inline: 25px;
   }
 }

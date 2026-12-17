@@ -1,0 +1,797 @@
+@use '@/styles/base/mixins' as *;
+
+.pageSection {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    @include respond(md) {
+        overflow-x: visible;
+        gap: 14px;
+    }
+}
+
+.toolbar {
+    gap: 16px;
+
+    @include respond(md) {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+}
+
+.scopeBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    border-radius: var(--admin-radius);
+    background: var(--admin-surface-subtle);
+    border: 1px solid var(--admin-line);
+
+    @include respond(md) {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+        gap: 12px;
+    }
+}
+
+.categoriesTable {
+    border-spacing: 0 10px;
+
+    th {
+        padding: 8px 18px;
+    }
+
+    td {
+        padding: 16px 18px;
+    }
+
+    @include respond(md) {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        border-spacing: 0;
+
+        thead {
+            display: none;
+        }
+
+        tbody {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            width: 100%;
+        }
+
+        tr {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 14px;
+            padding: 16px;
+            border-radius: var(--admin-radius-lg);
+            background: var(--admin-surface);
+            border: 1px solid var(--admin-line);
+        }
+
+        tbody tr:hover td {
+            background: transparent;
+        }
+
+        td,
+        td:first-child,
+        td:last-child {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 0;
+            border: none;
+            border-radius: 0;
+            background: transparent;
+            min-width: 0;
+            text-align: right;
+        }
+
+        td[data-label]::before {
+            content: attr(data-label);
+            font-size: var(--font-xs);
+            font-weight: var(--font-weight-medium);
+            color: var(--admin-muted);
+            flex-shrink: 0;
+        }
+
+        td.mobileFullCell {
+            grid-column: 1 / -1;
+            order: -1;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--admin-line);
+        }
+
+        td.mobileActionsCell {
+            grid-column: 1 / -1;
+            padding-top: 12px;
+            border-top: 1px solid var(--admin-line);
+            justify-content: flex-start;
+        }
+    }
+
+    @include respond(sm) {
+        tr {
+            grid-template-columns: 1fr;
+            padding: 14px;
+            gap: 12px;
+        }
+    }
+}
+
+.treeControls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    @include respond(md) {
+        width: 100%;
+
+        > * {
+            flex: 1;
+        }
+    }
+}
+
+.thumbnail {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--admin-radius-sm);
+    object-fit: cover;
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    display: block;
+}
+
+.thumbnailPlaceholder {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--admin-radius-sm);
+    background: var(--admin-surface-subtle);
+    border: 1px solid var(--admin-line);
+    color: var(--admin-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nameCell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    overflow: hidden;
+    width: 100%;
+
+    &--d1 {
+        padding-inline-start: 28px;
+
+        @include respond(md) {
+            padding-inline-start: 14px;
+        }
+    }
+
+    &--d2 {
+        padding-inline-start: 56px;
+
+        @include respond(md) {
+            padding-inline-start: 28px;
+        }
+    }
+
+    &--d3 {
+        padding-inline-start: 84px;
+
+        @include respond(md) {
+            padding-inline-start: 42px;
+        }
+    }
+
+    &--d4 {
+        padding-inline-start: 112px;
+
+        @include respond(md) {
+            padding-inline-start: 56px;
+        }
+    }
+}
+
+.collapseBtn {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    color: var(--admin-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+
+    &:hover {
+        color: var(--color-text-primary);
+        border-color: var(--admin-line-strong);
+        background: var(--admin-surface-hover);
+    }
+}
+
+.treeSpacer {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--admin-muted);
+    flex-shrink: 0;
+}
+
+.nameTextWrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.nameTitle {
+    color: var(--color-card-text);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    @include respond(md) {
+        white-space: normal;
+        overflow: visible;
+        line-height: var(--line-height-sm);
+    }
+}
+
+.subCountPill {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+    background: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line-strong);
+    padding: 2px 8px;
+    border-radius: var(--admin-radius-pill);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.slugText {
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    direction: ltr;
+    text-align: right;
+    display: inline-block;
+    max-width: 180px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.parentCell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.parentName {
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 150px;
+}
+
+.numericCell {
+    font-variant-numeric: tabular-nums;
+    font-size: var(--font-sm);
+    color: var(--color-card-text);
+}
+
+.rowActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+
+    @include respond(md) {
+        width: 100%;
+        gap: 8px;
+
+        > * {
+            flex: 1 1 auto;
+        }
+    }
+}
+
+/* ─── Organize (Drag & Drop) Board ───────────────────────────────────────── */
+
+.organizeCard {
+    padding: 24px;
+
+    @include respond(md) {
+        padding: 16px;
+    }
+
+    @include respond(sm) {
+        padding: 14px 12px;
+    }
+}
+
+.organizeWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 6px;
+
+    @include respond(md) {
+        gap: 14px;
+    }
+}
+
+.organizeActionBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    border-radius: var(--admin-radius);
+    border: 1px solid fade(var(--color-warning-amber), 45%);
+    background: fade(var(--color-warning-amber), 12%);
+
+    @include respond(md) {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px 14px;
+        gap: 12px;
+    }
+}
+
+.organizeActionInfo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--color-card-text);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.organizeActionButtons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+
+    @include respond(md) {
+        width: 100%;
+
+        > * {
+            flex: 1;
+        }
+    }
+}
+
+.organizeHeaderBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.organizeHint {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    margin: 0;
+    line-height: var(--line-height-md);
+}
+
+.rootDropZone {
+    border: 2px dashed var(--admin-line-strong);
+    border-radius: var(--admin-radius);
+    background: var(--admin-surface-subtle);
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--admin-muted);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    transition: all 0.2s ease;
+
+    @include respond(md) {
+        padding: 16px 14px;
+        font-size: var(--font-xs);
+        text-align: center;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    &--active {
+        border-color: var(--admin-accent);
+        background: var(--admin-accent-soft);
+        color: var(--color-text-primary);
+    }
+
+    &--disabled {
+        opacity: 0.65;
+    }
+}
+
+.treeList {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.treeBranch {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.treeNode {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 18px;
+    border-radius: var(--admin-radius);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+    cursor: grab;
+
+    &:hover {
+        background: var(--admin-surface-hover);
+        border-color: var(--admin-line-strong);
+    }
+
+    &:active {
+        cursor: grabbing;
+    }
+
+    &--dragging {
+        opacity: 0.45;
+        border-style: dashed;
+    }
+
+    &--dropValid {
+        border-color: var(--admin-accent);
+        background: var(--admin-accent-soft);
+    }
+
+    &--dropInvalid {
+        border-color: var(--color-error);
+        background: fade(var(--color-error), 10%);
+    }
+
+    @include respond(md) {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px 16px;
+    }
+}
+
+.treeNodeMain {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    flex: 1;
+}
+
+.dragHandle {
+    color: var(--admin-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+
+    &:hover {
+        color: var(--color-text-primary);
+        border-color: var(--admin-line-strong);
+        background: var(--admin-surface-hover);
+    }
+
+    &:active {
+        cursor: grabbing;
+    }
+
+    @include respond(md) {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+.floatingDragGhost {
+    position: fixed;
+    z-index: 3000;
+    pointer-events: none;
+    transform: translate(-50%, -130%);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: var(--admin-radius-pill);
+    background: var(--color-bg-primary);
+    border: 2px solid var(--admin-accent);
+    color: var(--color-text-primary);
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-bold);
+    box-shadow: 0 12px 28px fade(var(--color-black), 45%);
+    white-space: nowrap;
+}
+
+.treeNodeInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    flex: 1;
+}
+
+.treeNodeTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.treeNodeMeta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.dropFeedbackPill {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    padding: 4px 12px;
+    border-radius: var(--admin-radius-pill);
+    white-space: nowrap;
+
+    &--valid {
+        background: fade(var(--color-primary), 18%);
+        color: var(--color-text-primary);
+    }
+
+    &--invalid {
+        background: fade(var(--color-error), 18%);
+        color: var(--color-error);
+    }
+}
+
+.treeNodeActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+
+    @include respond(md) {
+        width: 100%;
+        padding-top: 10px;
+        border-top: 1px solid var(--admin-line);
+
+        > * {
+            flex: 1 1 auto;
+        }
+    }
+}
+
+.treeChildren {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-inline-start: 28px;
+    padding-inline-start: 20px;
+    border-inline-start: 2px solid var(--admin-line-strong);
+
+    @include respond(md) {
+        margin-inline-start: 14px;
+        padding-inline-start: 12px;
+        gap: 10px;
+    }
+
+    @include respond(sm) {
+        margin-inline-start: 8px;
+        padding-inline-start: 10px;
+    }
+}
+
+/* ─── Modal Form ─────────────────────────────────────────────────────────── */
+
+.formGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.imageBox {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.imagePreviewWrap {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    border-radius: var(--admin-radius);
+    overflow: hidden;
+    border: 1px solid var(--admin-line-strong);
+    background: var(--admin-surface-subtle);
+    flex-shrink: 0;
+}
+
+.imagePreview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.imageRemoveBtn {
+    position: absolute;
+    top: 4px;
+    inset-inline-end: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--admin-radius-pill);
+    border: none;
+    background: var(--color-error);
+    color: var(--color-white);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.uploadLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    height: var(--admin-control-h);
+    border-radius: var(--admin-radius-sm);
+    border: 1px dashed var(--admin-line-strong);
+    background: var(--admin-surface-subtle);
+    color: var(--color-card-text);
+    font-size: var(--font-sm);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+
+    &:hover {
+        border-color: var(--admin-accent);
+        background: var(--admin-surface-hover);
+    }
+}
+
+.hiddenInput {
+    display: none;
+}
+
+.checkboxRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    font-size: var(--font-sm);
+    color: var(--color-card-text);
+    padding: 12px 14px;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    margin-top: 4px;
+}
+
+.checkboxInput {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--admin-accent);
+    cursor: pointer;
+}
+
+/* ─── Toggle Switch (matching ProductsTable) ─────────────────────────────── */
+
+.toggleLabel {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.toggleInput {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggleTrack {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    border-radius: var(--admin-radius-pill);
+    background-color: fade(var(--color-black), 20%);
+    transition: background-color 0.25s ease, border-color 0.25s ease;
+    border: 1px solid var(--admin-line-strong);
+
+    &::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--admin-radius-pill);
+        background-color: var(--admin-muted);
+        transition: transform 0.25s ease, background-color 0.25s ease;
+    }
+}
+
+.toggleInput:checked + .toggleTrack {
+    background-color: var(--color-success);
+    border-color: var(--color-success);
+
+    &::after {
+        transform: translateX(-20px);
+        background-color: var(--color-white);
+    }
+}
+
+.toggleInput:focus-visible + .toggleTrack {
+    outline: 2px solid var(--admin-accent);
+    outline-offset: 2px;
+}
+
+.toggleInput:disabled + .toggleTrack {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

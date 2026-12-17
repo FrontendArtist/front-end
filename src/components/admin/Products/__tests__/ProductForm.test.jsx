@@ -1,0 +1,199 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import ProductForm from '../ProductForm';
+import { createProduct, updateProduct } from '@/lib/client/admin/productsClient';
+
+const mockPush = jest.fn();
+const mockRefresh = jest.fn();
+
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
+}));
+
+jest.mock('@/lib/client/admin/productsClient', () => ({
+    createProduct: jest.fn(),
+    updateProduct: jest.fn(),
+    deleteProduct: jest.fn(),
+}));
+
+jest.mock('@/lib/client/admin/mediaClient', () => ({
+    uploadMedia: jest.fn(),
+}));
+
+jest.mock('@/lib/api', () => ({
+    STRAPI_API_URL: 'http://localhost:1337',
+}));
+
+const SHIPPING_ORIGINS = [
+    { id: 1, documentId: 'origin-tabriz', originId: 'tabriz', displayName: 'تبریز', cityName: 'تبریز' },
+    { id: 2, documentId: 'origin-ramsar', originId: 'ramsar', displayName: 'انبار رامسر', cityName: 'رامسر' },
+];
+
+const CATEGORIES = [
+    { id: 10, documentId: 'cat-1', name: 'محصولات فرهنگی' },
+];
+
+const TAGS = [
+    { id: 20, documentId: 'tag-1', name: 'ویژه' },
+];
+
+const EXISTING_PRODUCT = {
+    id: 1,
+    documentId: 'prod-1',
+    title: 'کتاب نمونه',
+    slug: 'sample-book',
+    shortDescription: 'توضیح کوتاه تست',
+    description: [{ type: 'paragraph', children: [{ type: 'text', text: 'توضیح کامل تست' }] }],
+    specifications: [{ key: 'جنس', value: 'کاغذ' }],
+    price: 150,
+    purchasePrice: 100000,
+    weight: 450,
+    boxTypeId: 'box4: جعبه سایز 1 (10×10×15)',
+    isFragile: false,
+    shippingOrigin: { id: 1, documentId: 'origin-tabriz', originId: 'tabriz', displayName: 'تبریز', cityName: 'تبریز' },
+    stock: 12,
+    isAvailable: true,
+    hasVariants: false,
+    variantOptionLabel: '',
+    variants: [],
+    discountPercent: 10,
+    discountUntil: null,
+    images: [{ id: 99, documentId: 'img-99', url: '/uploads/test.jpg', name: 'test.jpg' }],
+    categories: [{ id: 10, documentId: 'cat-1', name: 'محصولات فرهنگی' }],
+    tags: [{ id: 20, documentId: 'tag-1', name: 'ویژه' }],
+    comments: [
+        { id: 501, documentId: 'cm-1', name: 'علی', content: 'بسیار عالی', rating: 5, isApproved: true },
+        { id: 502, documentId: 'cm-2', name: 'زهرا', content: 'در انتظار بررسی', rating: 4, isApproved: false },
+    ],
+    publishedAt: '2026-01-01T00:00:00.000Z',
+};
+
+describe('ProductForm', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        createProduct.mockResolvedValue({ data: { documentId: 'new-prod' } });
+        updateProduct.mockResolvedValue({ data: { documentId: 'prod-1' } });
+    });
+
+    it('renders all sections in priority order and shows edit-mode comments without sending comments on submit', async () => {
+        render(
+            <ProductForm
+                product={EXISTING_PRODUCT}
+                categories={CATEGORIES}
+                tags={TAGS}
+                shippingOrigins={SHIPPING_ORIGINS}
+            />
+        );
+
+        expect(screen.getByText('اطلاعات اصلی محصول')).toBeInTheDocument();
+        expect(screen.getByText('قیمت‌گذاری، موجودی و تنوع‌ها')).toBeInTheDocument();
+        expect(screen.getByText('ارسال، انبار و بسته‌بندی')).toBeInTheDocument();
+        expect(screen.getByText('تصاویر و گالری محصول')).toBeInTheDocument();
+        expect(screen.getByText('توضیحات کامل و مشخصات فنی')).toBeInTheDocument();
+        expect(screen.getByText('دسته‌بندی و برچسب‌ها')).toBeInTheDocument();
+        expect(screen.getByText('دیدگاه‌های محصول')).toBeInTheDocument();
+
+        expect(screen.getByText('بسیار عالی')).toBeInTheDocument();
+        expect(screen.getByText('در انتظار بررسی')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'مدیریت دیدگاه‌ها' })).toHaveAttribute('href', '/admin/comments');
+
+        const originSelect = screen.getByLabelText(/مبدأ ارسال/);
+        expect(originSelect).toHaveValue('origin-tabriz');
+
+        fireEvent.change(originSelect, { target: { value: 'origin-ramsar' } });
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره پیش‌نویس' }));
+
+        await waitFor(() => {
+            expect(updateProduct).toHaveBeenCalledTimes(1);
+        });
+
+        const [, payload] = updateProduct.mock.calls[0];
+        expect(payload.shippingOrigin).toBe('origin-ramsar');
+        expect(payload.comments).toBeUndefined();
+    });
+
+    it('defaults shippingOrigin to tabriz in create mode and includes variant sku in payload', async () => {
+        const productWithVariantDraft = {
+            ...EXISTING_PRODUCT,
+            hasVariants: true,
+            variantOptionLabel: 'وزن',
+            variants: [
+                {
+                    id: 7,
+                    integrationId: '11111111-1111-4111-8111-111111111111',
+                    title: '۱ کیلویی',
+                    sku: 'SKU-1KG',
+                    price: 200,
+                    purchasePrice: 120000,
+                    weight: 1000,
+                    boxTypeId: '',
+                    stock: 5,
+                    isAvailable: true,
+                    isDefault: true,
+                },
+            ],
+        };
+
+        render(
+            <ProductForm
+                product={productWithVariantDraft}
+                categories={CATEGORIES}
+                tags={TAGS}
+                shippingOrigins={SHIPPING_ORIGINS}
+            />
+        );
+
+        const skuInput = screen.getByPlaceholderText('اختیاری (مثلاً PRD-1KG)');
+        expect(skuInput).toHaveValue('SKU-1KG');
+
+        fireEvent.change(skuInput, { target: { value: 'SKU-1KG-NEW' } });
+        fireEvent.click(screen.getByRole('button', { name: 'انتشار محصول' }));
+
+        await waitFor(() => {
+            expect(updateProduct).toHaveBeenCalledTimes(1);
+        });
+
+        const [, payload] = updateProduct.mock.calls[0];
+        expect(payload.variants).toHaveLength(1);
+        expect(payload.variants[0].sku).toBe('SKU-1KG-NEW');
+    });
+
+    it('validates purchasePrice and publish-required shipping fields for non-variant products', async () => {
+        const incompleteProduct = {
+            ...EXISTING_PRODUCT,
+            price: '',
+            purchasePrice: '',
+            weight: '',
+            boxTypeId: '',
+        };
+
+        render(
+            <ProductForm
+                product={incompleteProduct}
+                categories={CATEGORIES}
+                tags={TAGS}
+                shippingOrigins={SHIPPING_ORIGINS}
+            />
+        );
+
+        // Missing purchasePrice blocks even draft save
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره پیش‌نویس' }));
+        expect(await screen.findByText('قیمت خرید / تأمین (ریال) الزامی است')).toBeInTheDocument();
+        expect(updateProduct).not.toHaveBeenCalled();
+
+        // Fill purchasePrice, then publish should require price > 0, weight > 0, boxTypeId
+        fireEvent.change(screen.getByLabelText(/قیمت خرید/), { target: { value: '50000' } });
+        fireEvent.click(screen.getByRole('button', { name: 'انتشار محصول' }));
+        expect(await screen.findByText('قیمت فروش (نور) جهت انتشار باید بیشتر از صفر باشد')).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText(/قیمت فروش/), { target: { value: '120' } });
+        fireEvent.click(screen.getByRole('button', { name: 'انتشار محصول' }));
+        expect(await screen.findByText('وزن کالا (گرم) جهت انتشار باید بیشتر از صفر باشد')).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText(/وزن کالا/), { target: { value: '300' } });
+        fireEvent.click(screen.getByRole('button', { name: 'انتشار محصول' }));
+        expect(await screen.findByText('سایز جعبه پستی جهت انتشار الزامی است')).toBeInTheDocument();
+        expect(updateProduct).not.toHaveBeenCalled();
+    });
+});

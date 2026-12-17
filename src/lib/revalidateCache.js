@@ -31,3 +31,10 @@ export function invalidateCacheTags(tags, options = {}) {
 export function invalidateProductsCache() {
   invalidateCacheTags([CACHE_TAGS.products], { immediate: true });
 }
+
+/**
+ * Immediately expire cached category and product queries so category changes reflect on the next request.
+ */
+export function invalidateCategoriesCache() {
+  invalidateCacheTags([CACHE_TAGS.categories, CACHE_TAGS.products], { immediate: true });
+}
