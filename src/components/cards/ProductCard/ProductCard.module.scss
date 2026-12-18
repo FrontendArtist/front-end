@@ -179,6 +179,19 @@
   color: var(--color-text-secondary);
 }
 
+.originBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  font-size: var(--font-xs);
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-card-text) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-card-text) 12%, transparent);
+  border-radius: var(--admin-radius-pill);
+  padding: 0.15rem 0.55rem;
+  margin-bottom: 0.45rem;
+}
+
 @keyframes buttonShineSmall {
   0% {
     left: -100%;

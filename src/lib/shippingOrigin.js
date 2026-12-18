@@ -2,8 +2,14 @@
 
 export function pickShippingOrigin(origin) {
     if (!origin || typeof origin !== 'object') return null;
-    const id = typeof origin.id === 'string' ? origin.id.trim() : '';
-    const label = typeof origin.label === 'string' ? origin.label.trim() : '';
+    const raw = origin.data?.attributes || origin.data || origin.attributes || origin;
+    if (!raw || typeof raw !== 'object') return null;
+    const id = typeof raw.originId === 'string' && raw.originId.trim()
+        ? raw.originId.trim()
+        : (typeof raw.id === 'string' ? raw.id.trim() : '');
+    const label = typeof raw.displayName === 'string' && raw.displayName.trim()
+        ? raw.displayName.trim()
+        : (typeof raw.label === 'string' ? raw.label.trim() : '');
     if (!id && !label) return null;
     return { id: id || null, label: label || null };
 }

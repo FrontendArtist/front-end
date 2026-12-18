@@ -348,7 +348,7 @@ export async function getArticleCTA(article) {
     if (productSlug) {
       try {
         const productRes = await apiClient(
-          `/api/products?filters[slug][$eq]=${encodeURIComponent(productSlug)}&fields[0]=title&fields[1]=slug&fields[2]=price&fields[3]=discountPercent&fields[4]=discountUntil&fields[5]=description&fields[6]=shortDescription&fields[7]=stock&fields[8]=isAvailable&populate[images][fields][0]=url&populate[images][fields][1]=alternativeText&populate[images][fields][2]=formats&populate[categories][fields][0]=slug&populate[categories][fields][1]=name&populate[categories][populate][parent][fields][0]=slug`,
+          `/api/products?filters[slug][$eq]=${encodeURIComponent(productSlug)}&fields[0]=title&fields[1]=slug&fields[2]=price&fields[3]=discountPercent&fields[4]=discountUntil&fields[5]=description&fields[6]=shortDescription&fields[7]=stock&fields[8]=isAvailable&populate[images][fields][0]=url&populate[images][fields][1]=alternativeText&populate[images][fields][2]=formats&populate[categories][fields][0]=slug&populate[categories][fields][1]=name&populate[categories][populate][parent][fields][0]=slug&populate[shippingOrigin][fields][0]=originId&populate[shippingOrigin][fields][1]=displayName`,
           { next: { revalidate: 3600, tags: [CACHE_TAGS.products] } }
         );
         const products = formatStrapiProducts(productRes);

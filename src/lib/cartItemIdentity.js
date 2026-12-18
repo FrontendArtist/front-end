@@ -114,6 +114,7 @@ function mergeProductRows(first, second) {
         externalId: catalogField('externalId'),
         externalCourseId: catalogField('externalCourseId'),
         productId: first.productId ?? second.productId,
+        shippingOrigin: first.shippingOrigin || second.shippingOrigin || null,
         stock,
         quantity: Math.min(quantity, maxQuantity),
     };

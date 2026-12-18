@@ -31,6 +31,7 @@ export const searchGlobal = async (query, type = 'all') => {
                 `&fields[0]=title&fields[1]=slug&fields[2]=price&fields[3]=discountPercent&fields[4]=discountUntil&fields[5]=description&fields[6]=shortDescription&fields[7]=stock&fields[8]=isAvailable` +
                 `&populate[categories][fields][0]=slug&populate[categories][fields][1]=name&populate[categories][populate][parent][fields][0]=slug&populate[categories][populate][parent][fields][1]=name` +
                 `&populate[images][fields][0]=url&populate[images][fields][1]=alternativeText&populate[images][fields][2]=formats` +
+                `&populate[shippingOrigin][fields][0]=originId&populate[shippingOrigin][fields][1]=displayName` +
                 `&pagination[limit]=20`
         });
     }

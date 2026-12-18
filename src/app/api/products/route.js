@@ -52,6 +52,7 @@ export async function GET(req) {
     const sort = searchParams.get('sort') || 'createdAt:desc';
     const category = searchParams.get('category') || '';
     const sub = searchParams.get('sub') || '';
+    const origin = searchParams.get('origin') || '';
 
     let subSlugs = [];
     if (category && !sub) {
@@ -67,6 +68,7 @@ export async function GET(req) {
       categorySlug: category || undefined,
       subCategorySlug: sub || undefined,
       subSlugs,
+      originId: origin || undefined,
     });
 
     return Response.json(result);

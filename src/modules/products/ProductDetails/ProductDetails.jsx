@@ -17,6 +17,7 @@ import ProductSpecs from '@/modules/products/ProductSpecs/ProductSpecs';
 import { formatPrice } from '@/lib/formatters';
 import ProductPurchaseBox from './ProductPurchaseBox';
 import ProductShareButton from './ProductShareButton';
+import ProductCommentsLink from './ProductCommentsLink';
 import styles from './ProductDetails.module.scss';
 
 export default function ProductDetails({
@@ -55,12 +56,16 @@ export default function ProductDetails({
                     <span className={styles.categoryBadge}>{resolvedCategoryName}</span>
                   ))}
 
-                <a href="#product-comments" className={styles.commentsLink}>
+                <ProductCommentsLink
+                  targetId="comments"
+                  fallbackId="product-comments"
+                  className={styles.commentsLink}
+                >
                   <MessageSquare size={14} aria-hidden="true" />
                   <span>
                     {commentsCount > 0 ? `${formatPrice(commentsCount)} دیدگاه` : 'ثبت دیدگاه'}
                   </span>
-                </a>
+                </ProductCommentsLink>
               </div>
 
               <ProductShareButton title={product.title} />
@@ -77,7 +82,11 @@ export default function ProductDetails({
             <ul className={styles.trustStrip} aria-label="مزایای خرید">
               <li className={styles.trustItem}>
                 <Truck size={16} aria-hidden="true" />
-                <span>ارسال به سراسر کشور</span>
+                <span>
+                  {product.shippingOrigin?.label
+                    ? `ارسال از ${product.shippingOrigin.label} به سراسر کشور`
+                    : 'ارسال به سراسر کشور'}
+                </span>
               </li>
               <li className={styles.trustItem}>
                 <ShieldCheck size={16} aria-hidden="true" />

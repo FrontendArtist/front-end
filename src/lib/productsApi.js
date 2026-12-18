@@ -37,6 +37,8 @@ const PRODUCT_CARD_PARAMS = {
   'populate[images][fields][1]': 'alternativeText',
   'populate[images][fields][2]': 'name',
   'populate[images][fields][3]': 'formats',
+  'populate[shippingOrigin][fields][0]': 'originId',
+  'populate[shippingOrigin][fields][1]': 'displayName',
 };
 const PRODUCT_CARD_QUERY = new URLSearchParams(PRODUCT_CARD_PARAMS).toString();
 
@@ -65,7 +67,7 @@ export async function getProductBySlug(slug) {
   return withErrorHandling(
     async () => {
       const response = await apiClient(
-        `/api/products?status=published&filters[slug][$eq]=${encodeURIComponent(slug)}&populate[categories][populate]=parent&populate[images]=true&populate[variants]=true`,
+        `/api/products?status=published&filters[slug][$eq]=${encodeURIComponent(slug)}&populate[categories][populate]=parent&populate[images]=true&populate[variants]=true&populate[shippingOrigin][fields][0]=originId&populate[shippingOrigin][fields][1]=displayName`,
         PRODUCT_CACHE_OPTIONS
       );
       const formattedProducts = formatStrapiProducts(response);
@@ -137,13 +139,38 @@ export async function getProducts({ limit = 4, sort = 'createdAt:desc' } = {}) {
 }
 
 /**
+ * واکشی فهرست مبدأهای ارسال برای فیلتر فروشگاه
+ */
+export async function getShippingOrigins() {
+  return withErrorHandling(
+    async () => {
+      const response = await apiClient(
+        '/api/shipping-origins?fields[0]=originId&fields[1]=displayName&pagination[limit]=100&sort=displayName:asc',
+        PRODUCT_CACHE_OPTIONS
+      );
+      const list = Array.isArray(response?.data) ? response.data : [];
+      return list
+        .map((item) => {
+          const attrs = item?.attributes || item || {};
+          const id = typeof attrs.originId === 'string' ? attrs.originId.trim() : '';
+          const label = typeof attrs.displayName === 'string' ? attrs.displayName.trim() : id;
+          return id ? { id, label: label || id } : null;
+        })
+        .filter(Boolean);
+    },
+    'واکشی مبدأهای ارسال',
+    []
+  );
+}
+
+/**
  * واکشی محصولات با صفحه‌بندی (تابع حساس)
  */
 export async function getProductsPaginated(
   page = 1,
   pageSize = PRODUCTS_PAGE_SIZE,
   sort = 'createdAt:desc',
-  { categorySlug, subCategorySlug, subSlugs = [] } = {}
+  { categorySlug, subCategorySlug, subSlugs = [], originId } = {}
 ) {
   return withErrorHandling(
     async () => {
@@ -169,6 +196,10 @@ export async function getProductsPaginated(
             params.set(`filters[categories][slug][$in][${idx}]`, slug);
           });
         }
+      }
+
+      if (originId && typeof originId === 'string' && originId.trim()) {
+        params.set('filters[shippingOrigin][originId][$eq]', originId.trim());
       }
 
       if (process.env.NODE_ENV === 'development') {

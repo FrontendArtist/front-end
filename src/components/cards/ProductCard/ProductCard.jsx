@@ -33,6 +33,7 @@ const ProductCard = ({ product }) => {
     isAvailable,
     hasVariants: rawHasVariants = false,
     variants = [],
+    shippingOrigin = null,
   } = product;
 
   const hasVariants = Boolean(rawHasVariants && Array.isArray(variants) && variants.length > 0);
@@ -132,6 +133,7 @@ const ProductCard = ({ product }) => {
       discountPercent: hasDiscount ? discountPercent : 0,
       image: (typeof image === 'string' && image.trim() !== '') ? image : (image?.url || '/images/forempties2.png'),
       stock: resolvedStock,
+      shippingOrigin: shippingOrigin || null,
       categorySlug,
       subcategorySlug,
     };
@@ -248,6 +250,9 @@ const ProductCard = ({ product }) => {
 
       <div className={styles.cardContent}>
         <h3 className={`${styles.cardTitle} card-title`}>{title}</h3>
+        {shippingOrigin?.label && (
+          <span className={styles.originBadge}>ارسال از {shippingOrigin.label}</span>
+        )}
 
         <div className={styles.footer}>
           <div className={styles.priceGroup}>

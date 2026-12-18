@@ -194,6 +194,7 @@ function ProductAddToCartInner({
       discountPercent: effectiveDiscountPercent,
       image: imageUrl,
       stock: resolvedStock,
+      shippingOrigin: product.shippingOrigin || null,
       categorySlug,
       subcategorySlug,
     });

@@ -1,5 +1,6 @@
 import { getDiscountedCoursePrice } from './coursePricing';
 import { formatSingleImage } from './strapiUtils';
+import { pickShippingOrigin } from './shippingOrigin';
 
 function formatProductVariants(rawVariants, attrs, parentIsAvailable, discountUntil) {
   if (!Array.isArray(rawVariants) || rawVariants.length === 0) return [];
@@ -167,6 +168,7 @@ export function formatStrapiProducts(apiResponse) {
         images: images,
         image: mainImage,
         categories: categories,
+        shippingOrigin: pickShippingOrigin(attrs.shippingOrigin),
       };
     });
 }
@@ -199,5 +201,6 @@ export function formatStrapiProduct(product) {
     discountPrice,
     discountUntil,
     image: img.url,
+    shippingOrigin: pickShippingOrigin(attr.shippingOrigin),
   };
 }

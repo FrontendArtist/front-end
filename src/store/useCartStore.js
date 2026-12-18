@@ -210,6 +210,34 @@ export const useCartStore = create(
             cancelActiveCartBestEffort: () => cancelActiveByeMoneyCartBestEffort(get().userId),
 
             /**
+             * به‌روزرسانی متادیتای مبدأ ارسال کالاهای سبد بدون ابطال رزرو یا تغییر کوپن.
+             */
+            syncItemOrigins: (originsMap) => {
+                if (!originsMap || typeof originsMap !== 'object') return;
+                const currentItems = get().items;
+                let changed = false;
+                const updatedItems = currentItems.map((item) => {
+                    if (cartItemType(item) !== 'product') return item;
+                    const extId = getCartItemExternalId(item);
+                    const docId = item.documentId ? String(item.documentId) : null;
+                    const varId = item.variantId ? String(item.variantId).toLowerCase() : null;
+                    const fresh = (varId && originsMap[varId]) || (extId && originsMap[String(extId).toLowerCase()]) || (extId && originsMap[extId]) || (docId && originsMap[docId]);
+                    if (!fresh || (!fresh.id && !fresh.label)) return item;
+                    if (item.shippingOrigin?.id === fresh.id && item.shippingOrigin?.label === fresh.label) {
+                        return item;
+                    }
+                    changed = true;
+                    return { ...item, shippingOrigin: fresh };
+                });
+                if (changed) {
+                    rawSet((state) => ({
+                        items: updatedItems,
+                        cartSyncRevision: (state.cartSyncRevision || 0) + 1,
+                    }));
+                }
+            },
+
+            /**
              * بروزرسانی قیمت دوره‌های موجود در سبد خرید بر اساس وضعیت کاربر (خارجی یا داخلی)
              */
             updateUserPricing: (isForeign) => {

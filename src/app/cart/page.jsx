@@ -40,6 +40,10 @@ import { cartStockErrorMessage } from '@/lib/cartStockError';
 import { quotedShippingAddress, quotedShippingOriginText } from '@/lib/shippingOrigin';
 import { isFullAddressLongEnough } from '@/lib/fullAddress';
 import { buyerFacingText } from '@/lib/buyerFacingText';
+import { groupCartItems } from '@/lib/cartGrouping';
+import { previewCheckoutBatch, getActiveCheckoutBatch, patchCheckoutBatch, hydrateCartItemOrigins } from '@/lib/checkoutBatchApi';
+import { getTopUpCheckout } from '@/lib/courseCheckoutApi';
+import { startMultiOriginCheckout } from '@/lib/multiOriginCheckoutOrchestrator';
 
 function isAddressError(message) {
     if (typeof message !== 'string' || !message.trim()) return false;
@@ -212,10 +216,72 @@ export default function CartPage() {
     const [userAddress, setUserAddress] = useState(null);
     const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
     const [addressModalMode, setAddressModalMode] = useState('edit');
+    const [activeBatch, setActiveBatch] = useState(null);
+    const { groups: cartGroups, isMultiGroup } = groupCartItems(items);
     const openAddressModal = (mode = 'edit') => {
         setAddressModalMode(mode);
         setIsAddressModalOpen(true);
     };
+
+    const physicalItemIdsKey = items
+        .filter((item) => item.type === 'product')
+        .map((item) => String(getCartItemExternalId(item) || item.id || ''))
+        .sort()
+        .join('|');
+
+    // هیدراتاسیون مبدأ ارسال کالاهای سبد برای سبدهای قدیمی و تشخیص تغییر مبدأ توسط ادمین
+    useEffect(() => {
+        if (!hasPhysicalProducts || typeof fetch !== 'function') return;
+        const controller = new AbortController();
+        hydrateCartItemOrigins(items, controller.signal)
+            .then((origins) => {
+                if (!controller.signal.aborted && origins && Object.keys(origins).length > 0) {
+                    useCartStore.getState().syncItemOrigins?.(origins);
+                }
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [hasPhysicalProducts, physicalItemIdsKey]);
+
+    // بررسی وجود دسته تسویه ناتمام (پس از پرداخت بانکی موفق یا بسته شدن تب در میانه ثبت سفارش‌ها)
+    useEffect(() => {
+        if (status !== 'authenticated' || !session?.user?.jwt || typeof fetch !== 'function') {
+            setActiveBatch(null);
+            return;
+        }
+        const controller = new AbortController();
+        const jwt = session.user.jwt;
+        getActiveCheckoutBatch(controller.signal)
+            .then(async (batch) => {
+                if (controller.signal.aborted) return;
+                if (!batch?.batchId) {
+                    setActiveBatch(null);
+                    return;
+                }
+                if (batch.status === 'processing' || batch.status === 'partial') {
+                    setActiveBatch(batch);
+                    return;
+                }
+                if (batch.status === 'awaiting_topup' && batch.topUpRequestId) {
+                    try {
+                        const topUp = await getTopUpCheckout(batch.topUpRequestId, jwt, controller.signal);
+                        if (controller.signal.aborted) return;
+                        if (topUp?.topUpStatus === 'Confirmed' || topUp?.isUnderReview || topUp?.topUpStatus === 'UnderReview') {
+                            setActiveBatch(batch);
+                            return;
+                        }
+                        if (['Rejected', 'Unresolved', 'ManuallyRefunded'].includes(topUp?.topUpStatus)) {
+                            patchCheckoutBatch(batch.batchId, { action: 'cancel' }).catch(() => null);
+                        }
+                    } catch {
+                        // اگر استعلام وضعیت شارژ موقتاً در دسترس نبود، بنر کاذب نمایش نمی‌دهیم
+                    }
+                }
+                setActiveBatch(null);
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [status, session?.user?.jwt]);
 
     // دریافت آدرس کاربر از پروفایل در صورت وجود کالای فیزیکی در سبد
     useEffect(() => {
@@ -242,7 +308,7 @@ export default function CartPage() {
         quantity: item.quantity || 1,
     })));
     const couponCode = appliedCoupon?.code || null;
-    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision, hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null]);
+    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision, isMultiGroup, hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null]);
     const preview = checkoutPreview?.key === previewKey ? checkoutPreview : null;
     const deliveryAddress = quotedShippingAddress(preview?.data, userAddress);
     const shippingOriginName = quotedShippingOriginText(preview?.data);
@@ -364,6 +430,29 @@ export default function CartPage() {
             return;
         }
         const controller = new AbortController();
+        if (isMultiGroup) {
+            previewCheckoutBatch({ items: parsedItems, couponCode }, controller.signal)
+                .then((data) => {
+                    if (controller.signal.aborted) return;
+                    if (couponCode && !data.couponError) {
+                        useCartStore.getState().applyCoupon({
+                            code: couponCode,
+                            discountAmount: data.couponDiscountInNoor,
+                            awaitingQuote: false,
+                        });
+                    }
+                    setCheckoutPreview({ key: previewKey, data });
+                })
+                .catch((error) => {
+                    if (controller.signal.aborted) return;
+                    const message = buyerFacingText(error.message, error.reason);
+                    if (couponCode) {
+                        useCartStore.setState({ appliedCoupon: null, couponError: message });
+                    }
+                    setCheckoutPreview({ key: previewKey, error: message });
+                });
+            return () => controller.abort();
+        }
         const addressVersion = profileAddressVersion(hasPhysicalProducts, userAddress);
         const existingId = getExistingCourseCartId(session.user.id, null, couponCode, courseCartRevision, parsedItems, addressVersion);
         const loadPreview = async () => {
@@ -428,7 +517,7 @@ export default function CartPage() {
                 setCheckoutPreview({ key: previewKey, error: message });
             });
         return () => controller.abort();
-    }, [isCartEligible, itemsKey, couponCode, session?.user?.jwt, status, previewKey]);
+    }, [isCartEligible, itemsKey, couponCode, session?.user?.jwt, status, previewKey, isMultiGroup]);
 
     /**
      * شروع پرداخت برای سبد یکپارچه نوری
@@ -505,6 +594,24 @@ export default function CartPage() {
                         return;
                     }
                     paymentAddress = addr;
+                }
+
+                if (isMultiGroup) {
+                    const payOnlineMulti = effectivePrice > 0 && needsOnlinePayment;
+                    setProcessingPhase(effectivePrice === 0 ? 'free' : payOnlineMulti ? 'gateway' : 'wallet');
+                    await startMultiOriginCheckout({
+                        items: parsedItems,
+                        couponCode,
+                        jwt: session.user.jwt,
+                        router,
+                        payOnline: payOnlineMulti,
+                        onStageChange: (stage) => {
+                            if (currentPreviewKey.current === paymentKey) {
+                                setProcessingPhase(stage);
+                            }
+                        },
+                    });
+                    return;
                 }
 
                 const externalCourseIds = parsedItems
@@ -721,6 +828,161 @@ export default function CartPage() {
         (item) => item.type === 'course' || item.type === 'chapter'
     );
 
+    const renderProductRow = (item) => (
+        <div key={cartItemKey(item)} className={styles.cartItem}>
+            <Link href={constructProductUrl(item)} className={styles.itemImage}>
+                <Image
+                    src={item.image || '/images/forempties2.png'}
+                    alt={item.title || 'تصویر محصول'}
+                    fill
+                    sizes="(max-width: 768px) 100px, 120px"
+                    className={styles.image}
+                />
+            </Link>
+
+            <Link href={constructProductUrl(item)} className={styles.itemInfo}>
+                <h3 className={styles.itemTitle}>{item.title}</h3>
+                <div className={styles.itemPrice}>
+                    <PriceWithHint price={item.price} size="sm" hideHint={true} />
+                </div>
+            </Link>
+
+            <div className={styles.quantityController}>
+                <button
+                    onClick={() => handleDecrement(item.id, item.quantity, item.type)}
+                    className={styles.quantityButton}
+                    aria-label="کاهش تعداد"
+                >
+                    -
+                </button>
+                <span className={styles.quantityDisplay}>{item.quantity}</span>
+                <button
+                    onClick={() => handleIncrement(item.id, item.quantity, item.type)}
+                    className={styles.quantityButton}
+                    disabled={typeof item.stock === 'number' && item.quantity >= item.stock}
+                    style={typeof item.stock === 'number' && item.quantity >= item.stock ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+                    aria-label="افزایش تعداد"
+                >
+                    +
+                </button>
+            </div>
+
+            <div className={styles.itemTotal}>
+                <PriceWithHint price={(Number(item.price) || 0) * (Number(item.quantity) || 1)} size="sm" hideHint={true} />
+            </div>
+
+            <button
+                onClick={() => handleRemove(item.id, item.type)}
+                className={styles.removeButton}
+                aria-label="حذف از سبد"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+            </button>
+        </div>
+    );
+
+    const renderDigitalRow = (item) => {
+        const itemExternalId = item.type === 'chapter'
+            ? (item.integrationId || item.externalCourseId)
+            : (item.documentId || item.externalCourseId);
+        const quote = isCartEligible
+            ? (isMultiGroup
+                ? preview?.data?.groups?.find((g) => g.isDigital)?.quotedItems?.find((q) => cartRowExternalId(q) === itemExternalId)
+                : (preview?.data?.items || preview?.data?.courses)?.find((course) => cartRowExternalId(course) === itemExternalId))
+            : null;
+        const price = !isCartEligible || status !== 'authenticated'
+            ? item.price
+            : quote
+                ? (quote.basePriceInNoor != null ? quote.basePriceInNoor : quote.priceInNoor)
+                : isPreviewLoading
+                    ? undefined
+                    : null;
+        const coursePageSlug = item.slug ? item.slug.split('-chapter-')[0] : '';
+        const itemHref = item.type === 'chapter' ? `/courses/${coursePageSlug}` : `/courses/${item.slug}`;
+        const isLegacyChapter = item.type === 'chapter' && !item.integrationId && !item.externalCourseId;
+        const isOwned = status === 'authenticated' && isCartItemPurchasedByUser(item, { session, orders });
+        const itemTitle = getCartItemDisplayTitle(item, quote);
+
+        return (
+            <div key={cartItemKey(item)} className={`${styles.cartItem} ${isOwned ? styles.ownedItemRow : ''}`}>
+                <Link href={itemHref} className={styles.itemImage}>
+                    <Image
+                        src={item.image || '/images/forempties2.png'}
+                        alt={itemTitle}
+                        fill
+                        sizes="(max-width: 768px) 100px, 120px"
+                        className={styles.image}
+                    />
+                </Link>
+
+                <Link href={itemHref} className={styles.itemInfo}>
+                    <h3 className={styles.itemTitle}>{itemTitle}</h3>
+                    <div className={styles.itemPrice}>
+                        {price === undefined
+                            ? 'در انتظار بررسی قیمت'
+                            : price === null
+                                ? 'نامشخص'
+                                : <PriceWithHint price={price} size="sm" hideHint={true} />}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span className={styles.courseLabel}>
+                            {item.type === 'chapter' ? 'فصل آموزشی' : (item.isChaptered ? 'دوره آموزشی (پکیج کامل)' : 'دوره آموزشی')}
+                        </span>
+                        {isOwned && <span className={styles.ownedBadge}>خریداری‌شده</span>}
+                    </div>
+                    {item.deductedAmount > 0 && (
+                        <span style={{ fontSize: '0.8rem', color: '#38bdf8', marginTop: '3px', display: 'block' }}>
+                            (کسر هزینه <PriceWithHint price={item.deductedAmount} size="sm" hideHint={true} /> بابت فصل‌های قبلی)
+                        </span>
+                    )}
+                    {isOwned && (
+                        <div className={styles.itemOwnedWarning} role="alert">
+                            این {item.type === 'chapter' ? 'فصل' : 'دوره'} قبلاً خریداری شده است. برای ادامه تسویه، لطفاً این قلم را از سبد حذف کنید.
+                        </div>
+                    )}
+                    {isLegacyChapter && (
+                        <div style={{
+                            marginTop: '6px',
+                            padding: '4px 8px',
+                            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                            border: '1px solid rgba(239, 68, 68, 0.4)',
+                            borderRadius: '6px',
+                            color: '#fca5a5',
+                            fontSize: '0.75rem',
+                            lineHeight: '1.4',
+                        }}>
+                            شناسهٔ این فصل به‌روزرسانی شده است؛ لطفاً این قلم را حذف کرده و مجدداً از صفحهٔ دوره انتخاب کنید.
+                        </div>
+                    )}
+                </Link>
+
+                <div className={styles.spacer}></div>
+
+                <div className={styles.itemTotal}>
+                    {price === undefined
+                        ? 'در انتظار بررسی قیمت'
+                        : price === null
+                            ? 'نامشخص'
+                            : <PriceWithHint price={price} size="sm" hideHint={true} />}
+                </div>
+
+                <button
+                    onClick={() => handleRemove(item.id, item.type)}
+                    className={styles.removeButton}
+                    aria-label="حذف از سبد"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                </button>
+            </div>
+        );
+    };
+
     const breadcrumbItems = [
         { label: 'خانه', href: '/' },
         { label: 'سبد خرید' }
@@ -760,189 +1022,91 @@ export default function CartPage() {
                 {/* ستون اصلی: لیست آیتم‌ها */}
                 <div className={styles.itemsColumn}>
 
-                    {/* بخش محصولات */}
-                    {products.length > 0 && (
-                        <div className={styles.section}>
-                            <h2 className={styles.sectionTitle}>محصولات ({products.length})</h2>
-                            <div className={styles.itemsList}>
-                                {products.map((item) => (
-                                    <div key={cartItemKey(item)} className={styles.cartItem}>
-                                        {/* تصویر محصول - لینک به صفحه جزئیات */}
-                                        <Link href={constructProductUrl(item)} className={styles.itemImage}>
-                                            <Image
-                                                src={item.image || '/images/forempties2.png'}
-                                                alt={item.title || 'تصویر محصول'}
-                                                fill
-                                                sizes="(max-width: 768px) 100px, 120px"
-                                                className={styles.image}
-                                            />
-                                        </Link>
-
-                                        {/* اطلاعات محصول - لینک به صفحه جزئیات */}
-                                        <Link href={constructProductUrl(item)} className={styles.itemInfo}>
-                                            <h3 className={styles.itemTitle}>{item.title}</h3>
-                                            <div className={styles.itemPrice}>
-                                                <PriceWithHint price={item.price} size="sm" hideHint={true} />
-                                            </div>
-                                        </Link>
-
-                                        {/* کنترلر تعداد */}
-                                        <div className={styles.quantityController}>
-                                            <button
-                                                onClick={() => handleDecrement(item.id, item.quantity, item.type)}
-                                                className={styles.quantityButton}
-                                                aria-label="کاهش تعداد"
-                                            >
-                                                -
-                                            </button>
-                                            <span className={styles.quantityDisplay}>{item.quantity}</span>
-                                            <button
-                                                onClick={() => handleIncrement(item.id, item.quantity, item.type)}
-                                                className={styles.quantityButton}
-                                                disabled={typeof item.stock === 'number' && item.quantity >= item.stock}
-                                                style={typeof item.stock === 'number' && item.quantity >= item.stock ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
-                                                aria-label="افزایش تعداد"
-                                            >
-                                                +
-                                            </button>
-                                        </div>
-
-                                        {/* قیمت کل (قیمت × تعداد) */}
-                                        <div className={styles.itemTotal}>
-                                            <PriceWithHint price={(Number(item.price) || 0) * (Number(item.quantity) || 1)} size="sm" hideHint={true} />
-                                        </div>
-
-                                        {/* دکمه حذف */}
-                                        <button
-                                            onClick={() => handleRemove(item.id, item.type)}
-                                            className={styles.removeButton}
-                                            aria-label="حذف از سبد"
-                                        >
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                                <polyline points="3 6 5 6 21 6"></polyline>
-                                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                            </svg>
-                                        </button>
-                                    </div>
-                                ))}
+                    {activeBatch?.batchId && (activeBatch?.topUpRequestId || activeBatch?.status === 'partial' || activeBatch?.status === 'processing') && (
+                        <div className={styles.activeBatchBanner} role="region" aria-label="تکمیل پرداخت قبلی">
+                            <div className={styles.activeBatchInfo}>
+                                <strong>پرداخت قبلی شما در انتظار تکمیل ثبت سفارش‌هاست</strong>
+                                <span>برای بررسی وضعیت و ثبت نهایی مرسوله‌های باقی‌مانده ادامه دهید.</span>
                             </div>
+                            <Link
+                                href={
+                                    activeBatch.topUpRequestId
+                                        ? `/checkout/result?batchId=${encodeURIComponent(activeBatch.batchId)}&topUpId=${encodeURIComponent(activeBatch.topUpRequestId)}`
+                                        : `/checkout/result?source=noor&batchId=${encodeURIComponent(activeBatch.batchId)}`
+                                }
+                                className={styles.activeBatchLink}
+                            >
+                                تکمیل و مشاهده سفارش‌ها
+                            </Link>
                         </div>
                     )}
 
-                    {/* بخش دوره‌ها و فصل‌های آموزشی */}
-                    {coursesAndChapters.length > 0 && (
-                        <div className={styles.section}>
-                            <h2 className={styles.sectionTitle}>
-                                دوره‌ها و فصل‌های آموزشی ({coursesAndChapters.length})
-                            </h2>
-                            <div className={styles.itemsList}>
-                                {coursesAndChapters.map((item) => {
-                                    const itemExternalId = item.type === 'chapter'
-                                        ? (item.integrationId || item.externalCourseId)
-                                        : (item.documentId || item.externalCourseId);
-                                    const quote = isCartEligible ? (preview?.data?.items || preview?.data?.courses)?.find(course =>
-                                        cartRowExternalId(course) === itemExternalId) : null;
-                                    // قیمت پایه هر دوره/فصل ثابت است؛ تخفیف دوره و کوپن فقط در خلاصهٔ سبد نمایش داده می‌شوند.
-                                    const price = !isCartEligible || status !== 'authenticated'
-                                        ? item.price
-                                        : quote
-                                            ? (quote.basePriceInNoor != null ? quote.basePriceInNoor : quote.priceInNoor)
-                                            : isPreviewLoading
-                                                ? undefined
-                                                : null;
-                                    const coursePageSlug = item.slug ? item.slug.split('-chapter-')[0] : '';
-                                    const itemHref = item.type === 'chapter' ? `/courses/${coursePageSlug}` : `/courses/${item.slug}`;
-                                    const isLegacyChapter = item.type === 'chapter' && !item.integrationId && !item.externalCourseId;
-                                    const isOwned = status === 'authenticated' && isCartItemPurchasedByUser(item, { session, orders });
-                                    const itemTitle = getCartItemDisplayTitle(item, quote);
-
-                                    return (
-                                        <div key={cartItemKey(item)} className={`${styles.cartItem} ${isOwned ? styles.ownedItemRow : ''}`}>
-                                            {/* تصویر دوره/فصل - لینک به صفحه جزئیات */}
-                                            <Link href={itemHref} className={styles.itemImage}>
-                                                <Image
-                                                    src={item.image || '/images/forempties2.png'}
-                                                    alt={itemTitle}
-                                                    fill
-                                                    sizes="(max-width: 768px) 100px, 120px"
-                                                    className={styles.image}
-                                                />
-                                            </Link>
-
-                                            {/* اطلاعات دوره/فصل - لینک به صفحه جزئیات */}
-                                            <Link href={itemHref} className={styles.itemInfo}>
-                                                <h3 className={styles.itemTitle}>{itemTitle}</h3>
-                                                <div className={styles.itemPrice}>
-                                                    {price === undefined
-                                                        ? 'در انتظار بررسی قیمت'
-                                                        : price === null
-                                                            ? 'نامشخص'
-                                                            : <PriceWithHint price={price} size="sm" hideHint={true} />}
-                                                </div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                                    <span className={styles.courseLabel}>
-                                                        {item.type === 'chapter' ? 'فصل آموزشی' : (item.isChaptered ? 'دوره آموزشی (پکیج کامل)' : 'دوره آموزشی')}
-                                                    </span>
-                                                    {isOwned && (
-                                                        <span className={styles.ownedBadge}>
-                                                            خریداری‌شده
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                {item.deductedAmount > 0 && (
-                                                    <span style={{ fontSize: '0.8rem', color: '#38bdf8', marginTop: '3px', display: 'block' }}>
-                                                        (کسر هزینه <PriceWithHint price={item.deductedAmount} size="sm" hideHint={true} /> بابت فصل‌های قبلی)
-                                                    </span>
-                                                )}
-                                                {isOwned && (
-                                                    <div className={styles.itemOwnedWarning} role="alert">
-                                                        این {item.type === 'chapter' ? 'فصل' : 'دوره'} قبلاً خریداری شده است. برای ادامه تسویه، لطفاً این قلم را از سبد حذف کنید.
-                                                    </div>
-                                                )}
-                                                {isLegacyChapter && (
-                                                    <div style={{
-                                                        marginTop: '6px',
-                                                        padding: '4px 8px',
-                                                        backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                                        border: '1px solid rgba(239, 68, 68, 0.4)',
-                                                        borderRadius: '6px',
-                                                        color: '#fca5a5',
-                                                        fontSize: '0.75rem',
-                                                        lineHeight: '1.4',
-                                                    }}>
-                                                        شناسهٔ این فصل به‌روزرسانی شده است؛ لطفاً این قلم را حذف کرده و مجدداً از صفحهٔ دوره انتخاب کنید.
-                                                    </div>
-                                                )}
-                                            </Link>
-
-                                            {/* فضای خالی به جای کنترلر تعداد */}
-                                            <div className={styles.spacer}></div>
-
-                                            {/* قیمت */}
-                                            <div className={styles.itemTotal}>
-                                                {price === undefined
-                                                    ? 'در انتظار بررسی قیمت'
-                                                    : price === null
-                                                        ? 'نامشخص'
-                                                        : <PriceWithHint price={price} size="sm" hideHint={true} />}
-                                            </div>
-
-                                            {/* دکمه حذف */}
-                                            <button
-                                                onClick={() => handleRemove(item.id, item.type)}
-                                                className={styles.removeButton}
-                                                aria-label="حذف از سبد"
-                                            >
-                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                                    <polyline points="3 6 5 6 21 6"></polyline>
-                                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2 2v2"></path>
-                                                </svg>
-                                            </button>
+                    {isMultiGroup ? (
+                        cartGroups.map((group) => {
+                            const groupQuote = preview?.data?.groups?.find((g) => g.groupKey === group.groupKey) || null;
+                            return (
+                                <div
+                                    key={group.groupKey}
+                                    className={styles.section}
+                                    data-testid={`shipment-group-${group.isDigital ? 'digital' : group.originId}`}
+                                >
+                                    <div className={styles.shipmentHeader}>
+                                        <div className={styles.shipmentTitleWrap}>
+                                            <h2 className={`${styles.sectionTitle} ${styles.shipmentTitle}`}>
+                                                <span>
+                                                    {group.isDigital
+                                                        ? group.originLabel
+                                                        : `سفارش‌های ارسالی از ${group.originLabel}`}
+                                                </span>
+                                                <span className={styles.shipmentCountBadge}>
+                                                    {formatPrice(group.items.length)}
+                                                </span>
+                                            </h2>
                                         </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
+                                        <span className={styles.shipmentShippingBadge}>
+                                            {group.isDigital
+                                                ? 'بدون هزینه ارسال'
+                                                : status !== 'authenticated'
+                                                    ? 'ارسال پس از ورود محاسبه می‌شود'
+                                                    : isPreviewLoading
+                                                        ? 'در حال محاسبه ارسال...'
+                                                        : !groupQuote
+                                                            ? (hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص')
+                                                            : groupQuote.shippingAmountInNoor === 0
+                                                                ? 'ارسال رایگان'
+                                                                : `هزینه ارسال: ${formatPrice(groupQuote.shippingAmountInNoor)} نور`}
+                                        </span>
+                                    </div>
+                                    <div className={styles.itemsList}>
+                                        {group.isDigital
+                                            ? group.items.map(renderDigitalRow)
+                                            : group.items.map(renderProductRow)}
+                                    </div>
+                                </div>
+                            );
+                        })
+                    ) : (
+                        <>
+                            {products.length > 0 && (
+                                <div className={styles.section}>
+                                    <h2 className={styles.sectionTitle}>محصولات ({products.length})</h2>
+                                    <div className={styles.itemsList}>
+                                        {products.map(renderProductRow)}
+                                    </div>
+                                </div>
+                            )}
+
+                            {coursesAndChapters.length > 0 && (
+                                <div className={styles.section}>
+                                    <h2 className={styles.sectionTitle}>
+                                        دوره‌ها و فصل‌های آموزشی ({coursesAndChapters.length})
+                                    </h2>
+                                    <div className={styles.itemsList}>
+                                        {coursesAndChapters.map(renderDigitalRow)}
+                                    </div>
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
 
@@ -1075,7 +1239,7 @@ export default function CartPage() {
                                         </p>
                                     </div>
                                 )}
-                                {shippingOriginName && (
+                                {shippingOriginName && !isMultiGroup && (
                                     <div className={styles.shippingOriginBox} data-testid="shipping-origin">
                                         مبدأ ارسال: {shippingOriginName}
                                     </div>
@@ -1128,24 +1292,38 @@ export default function CartPage() {
 
                             {/* ردیف هزینه ارسال در صورت وجود کالای فیزیکی در سبد */}
                             {hasPhysicalProducts && (
-                                <div className={styles.summaryRow}>
-                                    <span>
-                                        {buyerFacingText(preview?.data?.shippingRuleLabel) === 'برآورد هزینه ارسال'
-                                            ? 'برآورد هزینهٔ ارسال و بسته‌بندی:'
-                                            : 'هزینهٔ ارسال و بسته‌بندی:'}
-                                    </span>
-                                    {status !== 'authenticated' ? (
-                                        <span className={styles.summaryMutedValue}>پس از ورود محاسبه می‌شود</span>
-                                    ) : isPreviewLoading ? (
-                                        <span className={styles.summaryMutedValue}>در انتظار بررسی</span>
-                                    ) : isCartEligible && !preview?.data ? (
-                                        <span className={styles.summaryMutedValue}>{hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'}</span>
-                                    ) : (preview?.data?.shippingAmountInNoor === 0 ? (
-                                        <span className={styles.freeShippingBadge}>رایگان</span>
-                                    ) : (
-                                        <PriceWithHint price={preview?.data?.shippingAmountInNoor ?? 0} size="sm" hideHint={true} />
-                                    ))}
-                                </div>
+                                <>
+                                    <div className={styles.summaryRow}>
+                                        <span>
+                                            {buyerFacingText(preview?.data?.shippingRuleLabel) === 'برآورد هزینه ارسال'
+                                                ? 'برآورد هزینهٔ ارسال و بسته‌بندی:'
+                                                : isMultiGroup
+                                                    ? 'جمع هزینهٔ ارسال مرسوله‌ها:'
+                                                    : 'هزینهٔ ارسال و بسته‌بندی:'}
+                                        </span>
+                                        {status !== 'authenticated' ? (
+                                            <span className={styles.summaryMutedValue}>پس از ورود محاسبه می‌شود</span>
+                                        ) : isPreviewLoading ? (
+                                            <span className={styles.summaryMutedValue}>در انتظار بررسی</span>
+                                        ) : isCartEligible && !preview?.data ? (
+                                            <span className={styles.summaryMutedValue}>{hasAddressPreviewError ? 'پس از ثبت آدرس' : 'نامشخص'}</span>
+                                        ) : (preview?.data?.shippingAmountInNoor === 0 ? (
+                                            <span className={styles.freeShippingBadge}>رایگان</span>
+                                        ) : (
+                                            <PriceWithHint price={preview?.data?.shippingAmountInNoor ?? 0} size="sm" hideHint={true} />
+                                        ))}
+                                    </div>
+                                    {isMultiGroup && Array.isArray(preview?.data?.groups) && preview.data.groups
+                                        .filter((g) => !g.isDigital)
+                                        .map((g) => (
+                                            <div key={g.groupKey} className={`${styles.summaryRow} ${styles.summarySubRow}`}>
+                                                <span>ارسال از {g.originLabel}:</span>
+                                                {g.shippingAmountInNoor === 0
+                                                    ? <span className={styles.freeShippingBadge}>رایگان</span>
+                                                    : <PriceWithHint price={g.shippingAmountInNoor} size="sm" hideHint={true} />}
+                                            </div>
+                                        ))}
+                                </>
                             )}
 
                             {/* بخش کد تخفیف */}
@@ -1339,8 +1517,8 @@ export default function CartPage() {
                                                                                     : balance == null
                                                                                         ? 'ادامه پرداخت'
                                                                                         : needsOnlinePayment
-                                                                                            ? 'پرداخت آنلاین و خرید'
-                                                                                            : 'خرید با کیف نور';
+                                                                                            ? (isMultiGroup ? `پرداخت آنلاین و ثبت ${formatPrice(cartGroups.length)} سفارش` : 'پرداخت آنلاین و خرید')
+                                                                                            : (isMultiGroup ? `خرید با کیف نور (${formatPrice(cartGroups.length)} سفارش)` : 'خرید با کیف نور');
 
                                 return (
                                     <button

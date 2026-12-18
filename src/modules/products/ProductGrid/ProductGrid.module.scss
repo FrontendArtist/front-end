@@ -17,6 +17,176 @@
   }
 }
 
+.toolbarControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--admin-gap);
+
+  >div:first-child {
+    margin-bottom: 0;
+  }
+}
+
+.originDropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.originFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--border-radius);
+  background: color-mix(in srgb, var(--color-card-text) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-card-text) 14%, transparent);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--font-sm);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover,
+  &:focus-visible,
+  &.originFilterOpen {
+    border-color: var(--color-title-hover);
+    background: color-mix(in srgb, var(--color-card-text) 8%, transparent);
+    outline: none;
+  }
+
+  &.originFilterOpen {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-title-hover) 14%, transparent);
+  }
+}
+
+.originFilterIcon {
+  color: var(--color-title-hover);
+  flex-shrink: 0;
+}
+
+.originFilterLabel {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-size: var(--font-xs);
+}
+
+.originFilterValue {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.originChevron {
+  color: var(--color-text-secondary);
+  margin-right: 2px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.originChevronOpen {
+  transform: rotate(180deg);
+  color: var(--color-title-hover);
+}
+
+.originMenu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 160px;
+  max-height: 260px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  border-radius: var(--border-radius);
+  background: var(--color-bg-primary);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--color-title-hover) 24%, transparent);
+  box-shadow: var(--shadow-card-strong);
+  z-index: 40;
+  animation: originMenuIn 0.16s ease-out;
+}
+
+@keyframes originMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.originOption {
+  width: 100%;
+  color: var(--color-text-primary);
+  text-align: right;
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: var(--admin-radius-sm);
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: .40rem .75rem;
+  font-family: inherit;
+  font-size: var(--font-sm);
+  font-weight: var(--font-weight-medium);
+  transition: background .15s, color .15s;
+  display: flex;
+  margin: 2px 0;
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--color-card-text) 8%, transparent);
+    outline: none;
+  }
+}
+
+.originOptionActive {
+  background: color-mix(in srgb, var(--color-title-hover) 14%, transparent);
+  color: var(--color-title-hover);
+  font-weight: var(--font-weight-bold);
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--color-title-hover) 20%, transparent);
+  }
+}
+
+.originOptionCheck {
+  color: var(--color-title-hover);
+  flex-shrink: 0;
+}
+
+.emptyWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--admin-gap);
+}
+
+.resetOriginButton {
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--admin-radius-sm);
+  border: 1px solid var(--color-title-hover);
+  background: transparent;
+  color: var(--color-title-hover);
+  font-family: inherit;
+  font-size: var(--font-sm);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+
+  &:hover {
+    background: var(--color-title-hover);
+    color: var(--color-bg-primary);
+  }
+}
+
 .sortControls {
   display: flex;
   gap: 1rem;

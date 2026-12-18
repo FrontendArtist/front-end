@@ -809,3 +809,86 @@
         border-color: rgba(246, 217, 130, 0.7);
     }
 }
+
+.spinIcon {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.batchDecisionBox {
+    background: color-mix(in srgb, var(--color-warning-amber) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning-amber) 30%, transparent);
+    border-radius: var(--border-radius);
+    padding: 16px 20px;
+    margin: 16px 0 24px;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-gap);
+}
+
+.batchUnavailableList {
+    margin: 0;
+    padding-right: 18px;
+    color: var(--color-warning);
+    font-size: var(--font-sm);
+    line-height: var(--line-height-md);
+}
+
+.batchDecisionActions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.batchOrdersList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-gap);
+    width: 100%;
+    margin: 18px 0 22px;
+    text-align: right;
+}
+
+.batchOrderCard {
+    background: color-mix(in srgb, var(--color-card-text) 4%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-card-text) 12%, transparent);
+    border-radius: var(--border-radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.batchOrderHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.batchOrderTitle {
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-sm);
+    color: var(--color-card-text);
+}
+
+.batchOrderMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--font-xs);
+    color: var(--color-text-secondary);
+}
+
+.batchOrderLink {
+    font-size: var(--font-xs);
+    color: var(--color-gold);
+    text-decoration: underline;
+    align-self: flex-start;
+}

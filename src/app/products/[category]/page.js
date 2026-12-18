@@ -7,7 +7,7 @@
  */
 
 import Breadcrumb from '@/components/ui/BreadCrumb/Breadcrumb';
-import { getProductsPaginated } from '@/lib/productsApi';
+import { getProductsPaginated, getShippingOrigins } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
@@ -29,9 +29,13 @@ export default async function CategoryPage({ params, searchParams }) {
 
   const page = Number(sp?.page || 1);
   const sort = sp?.sort || 'createdAt:desc';
+  const origin = sp?.origin || '';
 
-  // Fetch category tree to find subcategories for this category
-  const tree = await getCategoryTree();
+  // Fetch category tree and shipping origins
+  const [tree, origins] = await Promise.all([
+    getCategoryTree(),
+    getShippingOrigins(),
+  ]);
   const currentCategory = tree.find(c => c.slug === category);
 
   let subSlugs = [];
@@ -47,7 +51,8 @@ export default async function CategoryPage({ params, searchParams }) {
   // We pass categorySlug to filter by this category (and its subcategories via subSlugs logic in API)
   const { data, meta } = await getProductsPaginated(page, PRODUCTS_PAGE_SIZE, sort, {
     categorySlug: category,
-    subSlugs
+    subSlugs,
+    originId: origin || undefined,
   });
 
   return (
@@ -59,7 +64,9 @@ export default async function CategoryPage({ params, searchParams }) {
           initialProducts={data}
           initialMeta={meta}
           categoriesSnapshot={JSON.stringify(tree)}
+          originsSnapshot={JSON.stringify(origins)}
           initialSort={sort}
+          initialOrigin={origin}
           initialCategory={category}
           initialSubCategory=""
         />

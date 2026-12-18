@@ -5,7 +5,9 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import useCompletedOrderCart from '@/hooks/useCompletedOrderCart';
 import useCourseCheckoutResult from '@/hooks/useCourseCheckoutResult';
+import useBatchCheckoutResult from '@/hooks/useBatchCheckoutResult';
 import useReviewNoticeText from '@/hooks/useReviewNoticeText';
+import { formatPrice } from '@/lib/formatters';
 import { formatChapterDisplayTitle, getRememberedChapterCourse } from '@/lib/courseTitleUtils';
 
 import { 
@@ -42,7 +44,18 @@ function CheckoutResultContent() {
     const isWalletPurchase = searchParams.get('source') === 'noor';
     const courseId = isWalletPurchase ? searchParams.get('courseId') || '' : '';
     const cartId = searchParams.get('cartId') || '';
-    const checkout = useCourseCheckoutResult(courseId, isTopUp ? topUpId : '', cartId, status);
+    const batchId = searchParams.get('batchId') || '';
+    const batchCheckout = useBatchCheckoutResult({
+        batchId,
+        topUpId: isTopUp || batchId ? topUpId : '',
+        urlStatus: status,
+    });
+    const checkout = useCourseCheckoutResult(
+        batchId ? '' : courseId,
+        batchId ? '' : (isTopUp ? topUpId : ''),
+        batchId ? '' : cartId,
+        status,
+    );
     const isCoursePurchase = Boolean(cartId) || isWalletPurchase || checkout.courses.length > 0;
     const isFinancialReview = status === 'financial_review' || checkout.phase === 'financialReview' || Boolean(checkout.isUnderReview);
     const isPendingSync = status === 'pending_sync' || checkout.phase === 'pendingSync';
@@ -357,6 +370,170 @@ function CheckoutResultContent() {
             <div className={styles.loadingWrapper}>
                 <div className={styles.spinner} />
                 <p>در حال پردازش و استعلام نتیجه تراکنش...</p>
+            </div>
+        );
+    }
+
+    if (batchCheckout.isBatchMode) {
+        const bp = batchCheckout.phase;
+        const isBatchSuccess = bp === 'completed';
+        const isBatchPending = ['loading', 'confirming_topup', 'checking_availability', 'processing'].includes(bp);
+        const isBatchDecision = bp === 'needs_decision';
+        const isBatchReview = bp === 'financialReview';
+        const isBatchCancel = bp === 'cancelled';
+        const cardTone = isBatchSuccess ? styles.success
+            : isBatchCancel ? styles.cancel
+            : (isBatchDecision || isBatchReview) ? styles.financialReview
+            : isBatchPending ? styles.pending
+            : styles.failed;
+
+        return (
+            <div className={styles.resultPage}>
+                <div className={styles.container}>
+                    <div className={`${styles.card} ${cardTone}`}>
+                        <div className={`${styles.iconWrapper} ${cardTone}`}>
+                            {isBatchSuccess ? <CheckCircle2 size={44} />
+                                : isBatchPending ? <Loader2 size={44} className={styles.spinIcon} />
+                                : (isBatchDecision || isBatchReview) ? <AlertTriangle size={44} />
+                                : <XCircle size={44} />}
+                        </div>
+
+                        <h1 className={styles.title}>
+                            {bp === 'confirming_topup' ? 'در حال تایید پرداخت بانکی...'
+                                : bp === 'checking_availability' ? 'در حال بررسی موجودی مرسوله‌ها...'
+                                : bp === 'processing' ? 'در حال ثبت نهایی سفارش‌ها...'
+                                : bp === 'needs_decision' ? 'موجودی یکی از مرسوله‌ها تغییر کرده است'
+                                : bp === 'completed' ? `${formatPrice(batchCheckout.paidGroups.length)} سفارش شما با موفقیت ثبت شد`
+                                : bp === 'partial_failure' ? 'برخی سفارش‌ها ثبت شدند'
+                                : bp === 'cancelled' ? 'ثبت سفارش‌ها لغو شد'
+                                : bp === 'financialReview' ? 'پرداخت در انتظار بررسی مالی'
+                                : 'تکمیل سفارش‌ها انجام نشد'}
+                        </h1>
+
+                        {bp === 'processing' && batchCheckout.progress && (
+                            <p className={styles.subtitle}>
+                                در حال ثبت مرسوله {formatPrice((batchCheckout.progress.index || 0) + 1)} از {formatPrice(batchCheckout.progress.total || 1)}
+                                {batchCheckout.progress.group?.originLabel ? ` — ${batchCheckout.progress.group.originLabel}` : ''}
+                            </p>
+                        )}
+
+                        {bp === 'needs_decision' && (
+                            <div className={styles.batchDecisionBox} role="alert" data-testid="batch-stock-decision">
+                                <p className={styles.deductionAlertText}>
+                                    مبلغ پرداختی شما با موفقیت در <strong>کیف پول نور</strong> ثبت شده است. پیش از ثبت سفارش‌ها، موجودی اقلام زیر به اتمام رسیده یا کاهش یافته است:
+                                </p>
+                                <ul className={styles.batchUnavailableList}>
+                                    {batchCheckout.unavailableItems.map((u) => (
+                                        <li key={`${u.type}:${u.externalId}`}>
+                                            <strong>{u.title || u.externalId}</strong>
+                                            {u.originLabel ? ` (${u.originLabel})` : ''}
+                                        </li>
+                                    ))}
+                                </ul>
+                                {batchCheckout.couponError && (
+                                    <p className={styles.deductionAlertText}>
+                                        توجه: {batchCheckout.couponError}
+                                    </p>
+                                )}
+                                <div className={styles.batchDecisionActions}>
+                                    {batchCheckout.availableGroups.length > 0 && (
+                                        <button
+                                            type="button"
+                                            className={styles.primaryButton}
+                                            disabled={batchCheckout.isActionBusy}
+                                            onClick={batchCheckout.confirmRegisterAvailable}
+                                        >
+                                            {batchCheckout.isActionBusy
+                                                ? 'در حال ثبت...'
+                                                : `ثبت ${formatPrice(batchCheckout.availableGroups.length)} مرسوله موجود و نگهداری مابقی مبلغ در کیف پول`}
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className={styles.secondaryButton}
+                                        disabled={batchCheckout.isActionBusy}
+                                        onClick={batchCheckout.cancelRemainingBatch}
+                                    >
+                                        انصراف از ثبت سفارش (کل مبلغ در کیف پول بماند)
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {batchCheckout.paidGroups.length > 0 && (
+                            <div className={styles.batchOrdersList} data-testid="batch-paid-orders">
+                                {batchCheckout.paidGroups.map((group, idx) => (
+                                    <div key={group.cartId || group.groupKey} className={styles.batchOrderCard}>
+                                        <div className={styles.batchOrderHeader}>
+                                            <span className={styles.batchOrderTitle}>
+                                                سفارش {formatPrice(idx + 1)} — {group.isDigital ? group.originLabel : `ارسال از ${group.originLabel}`}
+                                            </span>
+                                            <span className={`${styles.badge} ${styles.successBadge}`}>ثبت شد</span>
+                                        </div>
+                                        <div className={styles.batchOrderMeta}>
+                                            <span>{formatPrice((group.items || []).length)} قلم</span>
+                                            <span>مبلغ کل: {formatPrice(group.priceInNoor)} نور</span>
+                                        </div>
+                                        <Link
+                                            href={`/profile/orders/${encodeURIComponent(`cart:${group.cartId}`)}`}
+                                            className={styles.batchOrderLink}
+                                        >
+                                            مشاهده جزئیات سفارش
+                                        </Link>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {bp === 'partial_failure' && (
+                            <div className={styles.notice} role="alert">
+                                <p>{batchCheckout.errorMessage}</p>
+                                <p>مبلغ سفارش‌های ثبت‌نشده در کیف پول نور شما محفوظ است.</p>
+                                {batchCheckout.remainingGroups.length > 0 && (
+                                    <button
+                                        type="button"
+                                        className={styles.primaryButton}
+                                        style={{ marginTop: '12px' }}
+                                        disabled={batchCheckout.isActionBusy}
+                                        onClick={batchCheckout.continueRemainingGroups}
+                                    >
+                                        تلاش مجدد برای ثبت سایر مرسوله‌ها
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {bp === 'cancelled' && (
+                            <p className={styles.subtitle}>
+                                هیچ سفارشی ثبت نشد و کل مبلغ شارژشده در کیف پول نور شما محفوظ است.
+                            </p>
+                        )}
+
+                        {(bp === 'failed' || bp === 'financialReview') && batchCheckout.errorMessage && (
+                            <p className={styles.subtitle}>{batchCheckout.errorMessage}</p>
+                        )}
+
+                        <div className={styles.bottomActions}>
+                            <Link href="/profile/orders" className={styles.primaryButton}>
+                                <Receipt size={18} />
+                                سفارش‌های من
+                            </Link>
+                            <div className={styles.textLinks}>
+                                <Link href="/profile/wallet" className={styles.textLink}>
+                                    کیف نور
+                                </Link>
+                                <span className={styles.textLinkDot}>•</span>
+                                <Link href="/cart" className={styles.textLink}>
+                                    سبد خرید
+                                </Link>
+                                <span className={styles.textLinkDot}>•</span>
+                                <Link href="/" className={styles.textLink}>
+                                    صفحه اصلی
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         );
     }

@@ -32,31 +32,16 @@
 }
 
 .commentsSection {
-  padding-top: 2.5rem;
+  padding-top: 0;
   padding-bottom: var(--space-section-bottom-desktop);
   scroll-margin-top: calc(var(--space-section-top-desktop) + 16px);
 
-  &::before {
-    content: '';
-    display: block;
-    width: 100%;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(246, 217, 130, 0.15),
-      transparent
-    );
-    margin-bottom: 2.25rem;
+  > section {
+    margin-top: 0;
   }
 
   @include respond(md) {
-    padding-top: 1.75rem;
     padding-bottom: 56px;
-
-    &::before {
-      margin-bottom: 1.5rem;
-    }
   }
 
   @include respond(sm) {
@@ -65,8 +50,7 @@
 }
 
 :global(:root[data-theme="light"]) {
-  .sectionBlock::before,
-  .commentsSection::before {
+  .sectionBlock::before {
     background: linear-gradient(
       90deg,
       transparent,

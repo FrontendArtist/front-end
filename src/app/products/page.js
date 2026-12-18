@@ -12,7 +12,7 @@
 
 import ListGuard from '@/components/ui/ListGuard/ListGuard';
 import Breadcrumb from '@/components/ui/BreadCrumb/Breadcrumb';
-import { getProductsPaginated } from '@/lib/productsApi';
+import { getProductsPaginated, getShippingOrigins } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
 import ProductsPageClient from '@/modules/products/ProductsPageClient/ProductsPageClient';
@@ -55,11 +55,15 @@ export default async function ProductsPage({ searchParams: spPromise }) {
   const hasFilters = Object.keys(normalizedSearchParams).length > 0;
   const categorySlug = normalizedSearchParams.category || '';
   const subCategorySlug = normalizedSearchParams.sub || '';
+  const origin = normalizedSearchParams.origin || '';
   const sort = normalizedSearchParams.sort || 'createdAt:desc';
   const page = Number(normalizedSearchParams.page || 1);
 
-  // Fetch categories once for both logic and client component
-  const categories = await getCategoryTree();
+  // Fetch categories and shipping origins once for both logic and client component
+  const [categories, origins] = await Promise.all([
+    getCategoryTree(),
+    getShippingOrigins(),
+  ]);
 
   let currentCategory = null;
   let currentSubCategory = null;
@@ -82,7 +86,8 @@ export default async function ProductsPage({ searchParams: spPromise }) {
   const productsResult = await getProductsPaginated(page, PRODUCTS_PAGE_SIZE, sort, {
     categorySlug: categorySlug || undefined,
     subCategorySlug: subCategorySlug || undefined,
-    subSlugs
+    subSlugs,
+    originId: origin || undefined,
   });
 
   if ((categories && categories.error === 'BACKEND_UNAVAILABLE') || productsResult.error === 'BACKEND_UNAVAILABLE') {
@@ -126,7 +131,9 @@ export default async function ProductsPage({ searchParams: spPromise }) {
           initialProducts={data}
           initialMeta={meta}
           categoriesSnapshot={JSON.stringify(categories)}
+          originsSnapshot={JSON.stringify(origins)}
           initialSort={sort}
+          initialOrigin={origin}
           initialCategory={categorySlug}
           initialSubCategory={subCategorySlug}
         />

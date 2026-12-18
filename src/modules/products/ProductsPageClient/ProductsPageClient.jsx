@@ -9,13 +9,19 @@ export default function ProductsPageClient({
   initialProducts = [],
   initialMeta = {},
   categoriesSnapshot = '[]',
+  originsSnapshot = '[]',
   initialSort = 'createdAt:desc',
+  initialOrigin = '',
   initialCategory = '',
   initialSubCategory = ''
 }) {
   const categories = useMemo(() => {
     try { return JSON.parse(categoriesSnapshot) || []; } catch { return []; }
   }, [categoriesSnapshot]);
+
+  const origins = useMemo(() => {
+    try { return JSON.parse(originsSnapshot) || []; } catch { return []; }
+  }, [originsSnapshot]);
 
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -24,13 +30,18 @@ export default function ProductsPageClient({
   const category = initialCategory || '';
   const sub = initialSubCategory || '';
   const sort = searchParams.get('sort') || initialSort || 'createdAt:desc';
+  const origin = searchParams.get('origin') ?? initialOrigin ?? '';
+
+  const buildBasePath = (catSlug = category, subSlug = sub) =>
+    catSlug ? `/products/${catSlug}${subSlug ? `/${subSlug}` : ''}` : '/products';
 
   const handleSelectCategory = (catSlug) => {
     const params = new URLSearchParams();
     const currentSort = searchParams.get('sort');
     if (currentSort) params.set('sort', currentSort);
-    
-    const basePath = catSlug ? `/products/${catSlug}` : `/products`;
+    if (origin) params.set('origin', origin);
+
+    const basePath = buildBasePath(catSlug, '');
     const query = params.toString();
     router.push(query ? `${basePath}?${query}` : basePath);
   };
@@ -39,8 +50,9 @@ export default function ProductsPageClient({
     const params = new URLSearchParams();
     const currentSort = searchParams.get('sort');
     if (currentSort) params.set('sort', currentSort);
-    
-    const basePath = subSlug ? `/products/${category}/${subSlug}` : `/products/${category}`;
+    if (origin) params.set('origin', origin);
+
+    const basePath = buildBasePath(category, subSlug);
     const query = params.toString();
     const fullPath = query ? `${basePath}?${query}` : basePath;
     router.push(fullPath, { scroll: false });
@@ -49,10 +61,20 @@ export default function ProductsPageClient({
   const handleChangeSort = (nextSort) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('sort', nextSort);
-    const basePath = category
-      ? `/products/${category}${sub ? `/${sub}` : ''}`
-      : `/products`;
-    router.replace(`${basePath}?${params.toString()}`, { scroll: false });
+    router.replace(`${buildBasePath()}?${params.toString()}`, { scroll: false });
+  };
+
+  const handleChangeOrigin = (nextOrigin) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextOrigin) {
+      params.set('origin', nextOrigin);
+    } else {
+      params.delete('origin');
+    }
+    params.delete('page');
+    const query = params.toString();
+    const basePath = buildBasePath();
+    router.replace(query ? `${basePath}?${query}` : basePath, { scroll: false });
   };
 
   return (
@@ -70,6 +92,9 @@ export default function ProductsPageClient({
         initialMeta={initialMeta}
         activeCategory={category}
         activeSubCategory={sub}
+        origins={origins}
+        activeOrigin={origin}
+        onOriginChange={handleChangeOrigin}
         sort={sort}
         onSortChange={handleChangeSort}
       />

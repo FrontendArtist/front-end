@@ -8,7 +8,8 @@ import { createGatewayTopUp, createAttempt, findAttempt, updateAttempt, recordGa
 
 import { getSepMockEnvironmentError, isSepMockEnabled } from '@/lib/sepMock';
 import { getCourseCheckout } from '@/lib/courseCheckoutApi';
-import { purchaseCourseWithByeMoney } from '@/lib/byeMoneyApi';
+import { purchaseCourseWithByeMoney, getWalletBalanceWithByeMoney } from '@/lib/byeMoneyApi';
+import { STRAPI_API_URL } from '@/lib/api';
 import { buyerFacingText } from '@/lib/buyerFacingText';
 import { invalidateProductsCache } from '@/lib/revalidateCache';
 
@@ -57,14 +58,59 @@ export async function POST(request) {
 
     try {
         const body = await request.json();
-        if (body.paymentType === 'light_topup' || body.paymentType === 'course_purchase' || body.paymentType === 'course_cart') {
+        if (body.paymentType === 'light_topup' || body.paymentType === 'course_purchase' || body.paymentType === 'course_cart' || body.paymentType === 'multi_origin_checkout') {
             const isCoursePurchase = body.paymentType === 'course_purchase';
             const isCourseCart = body.paymentType === 'course_cart';
+            const isMultiOriginCheckout = body.paymentType === 'multi_origin_checkout';
             let cartTopUp = null;
             let amountNoor = body.amountNoor;
             let pendingItems = [];
             if (!session.user.jwt) {
                 return NextResponse.json({ success: false, message: 'نشست شما معتبر نیست.' }, { status: 401 });
+            }
+            if (isMultiOriginCheckout) {
+                if (typeof body.batchId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.batchId)) {
+                    return NextResponse.json({ success: false, message: 'شناسه دسته تسویه معتبر نیست.' }, { status: 400 });
+                }
+                const batchRes = await fetch(
+                    `${STRAPI_API_URL}/api/course-carts/batch/${encodeURIComponent(body.batchId)}?checkAvailability=true`,
+                    { method: 'GET', headers: { Authorization: `Bearer ${session.user.jwt}` }, cache: 'no-store' },
+                );
+                const batch = await batchRes.json().catch(() => ({}));
+                if (!batchRes.ok) {
+                    return NextResponse.json(
+                        { success: false, message: batch?.error || 'دسته تسویه یافت نشد.' },
+                        { status: batchRes.status },
+                    );
+                }
+                if (batch?.availability?.allAvailable === false) {
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            code: 'BATCH_STOCK_UNAVAILABLE',
+                            unavailableItems: batch.availability.unavailableItems || [],
+                            message: 'موجودی برخی اقلام سبد تغییر کرده است.',
+                        },
+                        { status: 409 },
+                    );
+                }
+                const pendingGroups = (batch.groups || []).filter((g) => g.status === 'pending');
+                if (pendingGroups.length === 0) {
+                    return NextResponse.json({ success: true, paidWithWallet: true, batchId: body.batchId });
+                }
+                const pendingTotal = pendingGroups.reduce((sum, g) => sum + Number(g.priceInNoor || 0), 0);
+                const walletRes = await getWalletBalanceWithByeMoney({ jwt: session.user.jwt });
+                if (!walletRes?.success) {
+                    return NextResponse.json(
+                        { success: false, message: walletRes?.error || 'خطا در بررسی موجودی کیف پول نور.' },
+                        { status: 502 },
+                    );
+                }
+                const shortfall = Math.max(0, Math.ceil(pendingTotal - Number(walletRes.balance || 0)));
+                if (shortfall === 0) {
+                    return NextResponse.json({ success: true, paidWithWallet: true, batchId: body.batchId });
+                }
+                amountNoor = shortfall;
             }
             if (isCourseCart) {
                 if (typeof body.cartId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.cartId)) {
@@ -103,6 +149,29 @@ export async function POST(request) {
             const topUp = cartTopUp || (isCoursePurchase
                 ? await createGatewayTopUp(amountNoor, session.user.jwt, pendingItems)
                 : await createGatewayTopUp(amountNoor, session.user.jwt));
+            if (isMultiOriginCheckout && topUp?.topUpRequestId) {
+                const attachRes = await fetch(
+                    `${STRAPI_API_URL}/api/course-carts/batch/${encodeURIComponent(body.batchId)}`,
+                    {
+                        method: 'PATCH',
+                        headers: {
+                            Authorization: `Bearer ${session.user.jwt}`,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            action: 'attach_topup',
+                            topUpRequestId: topUp.topUpRequestId,
+                        }),
+                        cache: 'no-store',
+                    },
+                );
+                if (!attachRes.ok) {
+                    return NextResponse.json(
+                        { success: false, message: 'اتصال شارژ به دسته تسویه با خطا مواجه شد.' },
+                        { status: 502 },
+                    );
+                }
+            }
             let attempt = await findAttempt(topUp.clientReferenceId);
             if (!attempt) {
                 attempt = await createAttempt(topUp);
@@ -147,6 +216,7 @@ export async function POST(request) {
             return NextResponse.json({
                 success: true,
                 ...(isCourseCart ? { topUpRequestId: topUp.topUpRequestId } : {}),
+                ...(isMultiOriginCheckout ? { topUpRequestId: topUp.topUpRequestId, batchId: body.batchId } : {}),
                 token: tokenResult.token,
                 gatewayUrl: tokenResult.gatewayUrl || SEP_GATEWAY_ACTION_URL,
                 resNum: attempt.resNum || topUp.clientReferenceId,
