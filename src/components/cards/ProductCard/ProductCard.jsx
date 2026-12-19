@@ -250,71 +250,74 @@ const ProductCard = ({ product }) => {
 
       <div className={styles.cardContent}>
         <h3 className={`${styles.cardTitle} card-title`}>{title}</h3>
-        {shippingOrigin?.label && (
-          <span className={styles.originBadge}>ارسال از {shippingOrigin.label}</span>
-        )}
 
-        <div className={styles.footer}>
-          <div className={styles.priceGroup}>
-            {hasVariants && <span className={styles.priceFromLabel}>از</span>}
-            <PriceWithHint
-              price={formattedPrice}
-              originalPrice={hasDiscount ? originalPrice : null}
-              hideHint={true}
-              size="sm"
-            />
-          </div>
+        <div className={styles.bottomSection}>
+          {shippingOrigin?.label && (
+            <span className={styles.originBadge}>ارسال از {shippingOrigin.label}</span>
+          )}
 
-          {isOutOfStock ? (
-            <button
-              className={styles.addToCartButton}
-              disabled
-              style={{ color: '#ffffff73', background: '#ffffff0d', borderColor: '#ffffff1f', boxShadow: 'none' }}
-            >
-              ناموجود
-            </button>
-          ) : hasVariants ? (
-            <span className={styles.addToCartButton}>
-              انتخاب گزینه
-            </span>
-          ) : !isHydrated || !isInCart ? (
-            <button
-              className={styles.addToCartButton}
-              onClick={handleAddToCart}
-              disabled={isCheckingStock}
-              aria-label={`افزودن ${title} به سبد خرید`}
-            >
-              <CartIcon />
-              خرید
-            </button>
-          ) : (
-            <div className={styles.quantityController}>
-              <button
-                className={styles.quantityButton}
-                onClick={handleIncrement}
-                disabled={isMaxStockReached || isCheckingStock}
-                aria-label="افزایش تعداد"
-                title={isMaxStockReached ? "حداکثر موجودی" : "افزایش"}
-              >
-                <PlusIcon />
-              </button>
-              <span className={styles.quantityDisplay}>{currentQuantity}</span>
-              <button
-                className={styles.quantityButton}
-                onClick={handleDecrement}
-                aria-label={currentQuantity === 1 ? "حذف از سبد خرید" : "کاهش تعداد"}
-                title={currentQuantity === 1 ? "حذف" : "کاهش"}
-              >
-                {currentQuantity === 1 ? <TrashIcon /> : <MinusIcon />}
-              </button>
+          <div className={styles.footer}>
+            <div className={styles.priceGroup}>
+              {hasVariants && <span className={styles.priceFromLabel}>از</span>}
+              <PriceWithHint
+                price={formattedPrice}
+                originalPrice={hasDiscount ? originalPrice : null}
+                hideHint={true}
+                size="sm"
+              />
             </div>
+
+            {isOutOfStock ? (
+              <button
+                className={styles.addToCartButton}
+                disabled
+                style={{ color: '#ffffff73', background: '#ffffff0d', borderColor: '#ffffff1f', boxShadow: 'none' }}
+              >
+                ناموجود
+              </button>
+            ) : hasVariants ? (
+              <span className={styles.addToCartButton}>
+                انتخاب گزینه
+              </span>
+            ) : !isHydrated || !isInCart ? (
+              <button
+                className={styles.addToCartButton}
+                onClick={handleAddToCart}
+                disabled={isCheckingStock}
+                aria-label={`افزودن ${title} به سبد خرید`}
+              >
+                <CartIcon />
+                خرید
+              </button>
+            ) : (
+              <div className={styles.quantityController}>
+                <button
+                  className={styles.quantityButton}
+                  onClick={handleIncrement}
+                  disabled={isMaxStockReached || isCheckingStock}
+                  aria-label="افزایش تعداد"
+                  title={isMaxStockReached ? "حداکثر موجودی" : "افزایش"}
+                >
+                  <PlusIcon />
+                </button>
+                <span className={styles.quantityDisplay}>{currentQuantity}</span>
+                <button
+                  className={styles.quantityButton}
+                  onClick={handleDecrement}
+                  aria-label={currentQuantity === 1 ? "حذف از سبد خرید" : "کاهش تعداد"}
+                  title={currentQuantity === 1 ? "حذف" : "کاهش"}
+                >
+                  {currentQuantity === 1 ? <TrashIcon /> : <MinusIcon />}
+                </button>
+              </div>
+            )}
+          </div>
+          {stockError && (
+            <p role="alert" style={{ color: '#f87171', fontSize: '0.75rem', margin: '0.35rem 0 0' }}>
+              {stockError}
+            </p>
           )}
         </div>
-        {stockError && (
-          <p role="alert" style={{ color: '#f87171', fontSize: '0.75rem', margin: '0.35rem 0 0' }}>
-            {stockError}
-          </p>
-        )}
       </div>
     </GradientBorderCard>
   );
