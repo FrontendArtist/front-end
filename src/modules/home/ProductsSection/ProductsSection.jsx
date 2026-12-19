@@ -23,7 +23,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
       <section id="products-section" className={`${styles.productsSection} section`}>
         <div className="container">
           <header className={styles.header}>
-            <h2 className={styles.title}>جدیدترین محصولات</h2>
+            <h2 className={styles.title}>محصولات پیشنهادی</h2>
             <Link href="/products" className={styles.viewAllLink}>
               مشاهده همه ...
             </Link>
@@ -39,7 +39,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
       <section id="products-section" className={`${styles.productsSection} section`}>
         <div className="container">
           <header className={styles.header}>
-            <h2 className={styles.title}>جدیدترین محصولات</h2>
+            <h2 className={styles.title}>محصولات پیشنهادی</h2>
             <Link href="/products" className={styles.viewAllLink}>
               مشاهده همه ...
             </Link>
@@ -55,7 +55,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
       <div className="container">
         <header className={styles.header}>
           <div className={styles.titleGroup}>
-            <h2 className={styles.title}>آخرین محصولات</h2>
+            <h2 className={styles.title}>محصولات پیشنهادی</h2>
             <NoorRateBadge align="start" />
           </div>
           <Link href="/products" className={styles.viewAllLink}>

@@ -77,6 +77,9 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
             isAvailable: attrs.isAvailable ?? false,
             hasVariants: Boolean(attrs.hasVariants),
             variants: Array.isArray(attrs.variants) ? attrs.variants : [],
+            displayOrder: attrs.displayOrder ?? null,
+            viewCount: attrs.viewCount ?? 0,
+            inStock: attrs.inStock ?? true,
             publishedAt: actualPublishedAt,
             images,
             categories,
@@ -180,6 +183,9 @@ export async function getAdminProductById(documentId, jwt) {
         hasVariants: Boolean(attrs.hasVariants),
         variantOptionLabel: attrs.variantOptionLabel || '',
         variants: Array.isArray(attrs.variants) ? attrs.variants : [],
+        displayOrder: attrs.displayOrder ?? null,
+        viewCount: attrs.viewCount ?? 0,
+        inStock: attrs.inStock ?? true,
         description: attrs.description,
         shortDescription: attrs.shortDescription || '',
         specifications: Array.isArray(attrs.specifications) ? attrs.specifications : [],
@@ -229,6 +235,83 @@ export async function getAdminShippingOrigins(jwt) {
             cityName: cityAttrs?.name || '',
         };
     });
+}
+
+export async function getAdminSortableProducts(jwt) {
+    const endpointDraft =
+        '/api/products?populate[images][fields][0]=url&populate[images][fields][1]=name&populate[categories][fields][0]=name&populate[variants][fields][0]=stock&populate[variants][fields][1]=isAvailable&populate[variants][fields][2]=price&sort[0]=displayOrder:asc&sort[1]=createdAt:desc&pagination[limit]=500&status=draft';
+    const endpointPub =
+        '/api/products?fields[0]=documentId&fields[1]=publishedAt&pagination[limit]=500&status=published';
+
+    const [data, pubData] = await Promise.all([
+        adminFetch(endpointDraft, jwt),
+        adminFetch(endpointPub, jwt),
+    ]);
+
+    if (!data) return { products: [], error: true };
+
+    const publishedMap = new Map();
+    if (pubData?.data && Array.isArray(pubData.data)) {
+        pubData.data.forEach((p) => {
+            const attrs = p.attributes || p;
+            const docId = p.documentId || String(p.id);
+            publishedMap.set(docId, attrs.publishedAt || attrs.createdAt || true);
+        });
+    }
+
+    const products = (data.data || []).map((item) => {
+        const attrs = item.attributes || item;
+        const docId = item.documentId || String(item.id);
+        const rawImages = attrs.images?.data || attrs.images || [];
+        const images = rawImages.map((img) => {
+            const imgAttrs = img.attributes || img;
+            return {
+                id: img.id,
+                documentId: img.documentId || String(img.id),
+                url: imgAttrs.url,
+                name: imgAttrs.name,
+            };
+        });
+        const rawCats = attrs.categories?.data || attrs.categories || [];
+        const categories = rawCats.map((c) => {
+            const cAttrs = c.attributes || c;
+            return {
+                id: c.id,
+                documentId: c.documentId || String(c.id),
+                name: cAttrs.name,
+            };
+        });
+
+        const baseIsAvailable = attrs.isAvailable !== false;
+        const variants = Array.isArray(attrs.variants) ? attrs.variants : [];
+        let inStock;
+        if (attrs.hasVariants === true && variants.length > 0) {
+            inStock = Boolean(
+                baseIsAvailable &&
+                variants.some((v) => v && v.isAvailable !== false && Number(v.stock ?? 0) > 0)
+            );
+        } else {
+            inStock = Boolean(baseIsAvailable && Number(attrs.stock ?? 0) > 0);
+        }
+
+        return {
+            id: item.id,
+            documentId: docId,
+            title: attrs.title || '',
+            slug: attrs.slug || '',
+            displayOrder: attrs.displayOrder ?? null,
+            viewCount: Number(attrs.viewCount ?? 0) || 0,
+            stock: attrs.stock ?? 0,
+            isAvailable: baseIsAvailable,
+            inStock,
+            hasVariants: Boolean(attrs.hasVariants),
+            publishedAt: publishedMap.get(docId) || null,
+            images,
+            categories,
+        };
+    });
+
+    return { products, error: false };
 }
 
 export async function getAdminProductOptions(jwt) {

@@ -42,6 +42,7 @@ import {
     Banknote,         // Noor withdrawals icon
     Landmark,         // Finance section icon
     TrendingUp,       // Sales profit reports icon
+    ArrowUpDown,      // Product sorting icon
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { useCartStore } from '@/store/useCartStore';
@@ -105,6 +106,7 @@ const NAV_LINKS = [
         label: 'محصولات',
         icon: Package,
         children: [
+            { href: '/admin/products/sort', label: 'چیدمان محصولات', icon: ArrowUpDown },
             { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
         ],
     },
@@ -167,6 +169,11 @@ export default function AdminSidebar({ user, financialOnly = false }) {
         if (href === '/admin') return pathname === '/admin';
         // ثبت دستی زیر همان «سفارش‌ها» فعال می‌شود؛ زیرمسیرهای دارای آیتم منو جدا فعال می‌شوند
         if (href === '/admin/orders') return pathname === '/admin/orders' || pathname.startsWith('/admin/orders/new');
+        if (href === '/admin/products') {
+            return pathname === '/admin/products'
+                || pathname.startsWith('/admin/products/new')
+                || (pathname.startsWith('/admin/products/') && !pathname.startsWith('/admin/products/sort'));
+        }
         return pathname.startsWith(href);
     };
 

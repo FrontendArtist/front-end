@@ -11,6 +11,7 @@ import { getProductsPaginated, getShippingOrigins } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
+import { normalizeProductSort } from '@/lib/productSort';
 import ProductsPageClient from '@/modules/products/ProductsPageClient/ProductsPageClient';
 import styles from '../products.module.scss';
 
@@ -28,7 +29,7 @@ export default async function CategoryPage({ params, searchParams }) {
   const sp = await searchParams;
 
   const page = Number(sp?.page || 1);
-  const sort = sp?.sort || 'createdAt:desc';
+  const sort = normalizeProductSort(sp?.sort);
   const origin = sp?.origin || '';
 
   // Fetch category tree and shipping origins

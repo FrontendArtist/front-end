@@ -4,13 +4,14 @@ import { useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import ProductGrid from '@/modules/products/ProductGrid/ProductGrid';
 import CategoryFilter from './components/CategoryFilter';
+import { DEFAULT_PRODUCT_SORT, normalizeProductSort } from '@/lib/productSort';
 
 export default function ProductsPageClient({
   initialProducts = [],
   initialMeta = {},
   categoriesSnapshot = '[]',
   originsSnapshot = '[]',
-  initialSort = 'createdAt:desc',
+  initialSort = DEFAULT_PRODUCT_SORT,
   initialOrigin = '',
   initialCategory = '',
   initialSubCategory = ''
@@ -29,11 +30,21 @@ export default function ProductsPageClient({
   // Category and subcategory now come from path params (SSR-provided)
   const category = initialCategory || '';
   const sub = initialSubCategory || '';
-  const sort = searchParams.get('sort') || initialSort || 'createdAt:desc';
+  const sort = normalizeProductSort(searchParams.get('sort') || initialSort);
   const origin = searchParams.get('origin') ?? initialOrigin ?? '';
 
   const buildBasePath = (catSlug = category, subSlug = sub) =>
     catSlug ? `/products/${catSlug}${subSlug ? `/${subSlug}` : ''}` : '/products';
+
+  const buildFilterHref = (catSlug = '', subSlug = '') => {
+    const params = new URLSearchParams();
+    const currentSort = searchParams.get('sort');
+    if (currentSort) params.set('sort', currentSort);
+    if (origin) params.set('origin', origin);
+    const basePath = buildBasePath(catSlug, subSlug);
+    const query = params.toString();
+    return query ? `${basePath}?${query}` : basePath;
+  };
 
   const handleSelectCategory = (catSlug) => {
     const params = new URLSearchParams();
@@ -59,9 +70,17 @@ export default function ProductsPageClient({
   };
 
   const handleChangeSort = (nextSort) => {
+    const normalized = normalizeProductSort(nextSort);
     const params = new URLSearchParams(searchParams.toString());
-    params.set('sort', nextSort);
-    router.replace(`${buildBasePath()}?${params.toString()}`, { scroll: false });
+    if (normalized === DEFAULT_PRODUCT_SORT) {
+      params.delete('sort');
+    } else {
+      params.set('sort', normalized);
+    }
+    params.delete('page');
+    const query = params.toString();
+    const basePath = buildBasePath();
+    router.replace(query ? `${basePath}?${query}` : basePath, { scroll: false });
   };
 
   const handleChangeOrigin = (nextOrigin) => {
@@ -85,6 +104,8 @@ export default function ProductsPageClient({
         activeSubCategory={sub}
         onSelectCategory={handleSelectCategory}
         onSelectSubCategory={handleSelectSub}
+        getCategoryHref={(catSlug) => buildFilterHref(catSlug, '')}
+        getSubCategoryHref={(subSlug) => buildFilterHref(category, subSlug)}
       />
 
       <ProductGrid

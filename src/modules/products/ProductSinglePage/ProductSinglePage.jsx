@@ -12,6 +12,7 @@ import ProductDetails from '@/modules/products/ProductDetails/ProductDetails';
 import ProductDescription from '@/modules/products/ProductDescription/ProductDescription';
 import RelatedProducts from '@/modules/products/RelatedProducts/RelatedProducts';
 import CommentsSection from '@/modules/comments/CommentsSection';
+import ProductViewTracker from './ProductViewTracker';
 import styles from './ProductSinglePage.module.scss';
 
 /**
@@ -40,6 +41,7 @@ export default async function ProductSinglePage({ product }) {
 
   return (
     <main className={styles.productPageMain}>
+      <ProductViewTracker documentId={product.documentId} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}

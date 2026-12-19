@@ -14,6 +14,7 @@ import {
   safeDecodeSegment,
 } from '@/lib/productPageHelpers';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
+import { normalizeProductSort } from '@/lib/productSort';
 import ProductsPageClient from '@/modules/products/ProductsPageClient/ProductsPageClient';
 import ProductSinglePage from '@/modules/products/ProductSinglePage/ProductSinglePage';
 import styles from '../../products.module.scss';
@@ -62,7 +63,7 @@ export default async function HybridPage({ params, searchParams }) {
   // CASE 1: Valid Subcategory → Render Listing Page
   if (currentSubCategory) {
     const page = Number(sp?.page || 1);
-    const sort = sp?.sort || 'createdAt:desc';
+    const sort = normalizeProductSort(sp?.sort);
     const origin = sp?.origin || '';
 
     const breadcrumbItems = getProductBreadcrumbs({
