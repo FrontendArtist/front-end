@@ -19,6 +19,13 @@ async function cancelActiveByeMoneyCartBestEffort(userId) {
     }
 }
 
+export function normalizeCartRevision(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const num = Number(value);
+    if (!Number.isSafeInteger(num) || num < 0) return null;
+    return num;
+}
+
 /**
  * فروشگاه سبد خرید با استفاده از Zustand
  * این استور برای مدیریت محصولات و دوره‌های موجود در سبد خرید استفاده می‌شود
@@ -56,6 +63,7 @@ export const useCartStore = create(
             hydratedUserId: null,
             pendingCartSync: false,
             cartSyncRevision: 0,
+            cartRevision: null,
             processedOrders: {},
             removalError: null,
             removeItemManually: async (itemId, type) => {
@@ -122,8 +130,63 @@ export const useCartStore = create(
                     appliedCoupon: nextCoupon,
                     couponError: '',
                     processedOrders: { ...get().processedOrders, [key]: true },
+                    pendingCartSync: false,
                 });
                 return true;
+            },
+            applyServerCart: (serverCartData, { expectedSyncRevision = null } = {}) => {
+                const state = get();
+                if (expectedSyncRevision !== null && state.cartSyncRevision !== expectedSyncRevision) {
+                    return { applied: false, reason: 'local_mutated_in_flight' };
+                }
+
+                const localRevision = normalizeCartRevision(state.cartRevision);
+
+                if (serverCartData && Array.isArray(serverCartData.state?.items)) {
+                    const serverRevision = normalizeCartRevision(serverCartData.revision);
+                    const serverItems = deduplicateCartItems(serverCartData.state.items);
+                    const serverIsNewer = serverRevision !== null && (localRevision === null || serverRevision > localRevision);
+
+                    if (serverIsNewer) {
+                        rawSet((prev) => ({
+                            items: serverItems,
+                            appliedCoupon: null,
+                            couponError: '',
+                            cartRevision: serverRevision,
+                            pendingCartSync: false,
+                            cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
+                        }));
+                        return { applied: true, revision: serverRevision };
+                    }
+
+                    if (serverRevision === null && !state.pendingCartSync && state.items.length === 0) {
+                        rawSet((prev) => ({
+                            items: serverItems,
+                            appliedCoupon: null,
+                            couponError: '',
+                            cartRevision: null,
+                            cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
+                        }));
+                        return { applied: true, revision: null };
+                    }
+
+                    return { applied: false, reason: serverRevision !== null ? 'server_not_newer' : 'local_preserved' };
+                }
+
+                // سرور سبد را پاک‌سازی کرده است (مثلاً پس از خرید در همین مرورگر یا دستگاه دیگر)
+                if (localRevision !== null && !state.pendingCartSync) {
+                    rawSet((prev) => ({
+                        items: [],
+                        appliedCoupon: null,
+                        couponError: '',
+                        cartRevision: null,
+                        pendingCartSync: false,
+                        cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
+                    }));
+                    return { applied: true, revision: null, cleared: true };
+                }
+
+                return { applied: false, reason: 'server_empty_local_preserved' };
             },
 
             /**
@@ -428,7 +491,7 @@ export const useCartStore = create(
             setCartUser: (newUserId) => {
                 const currentUserId = get().userId;
                 if (currentUserId != null && String(currentUserId) !== String(newUserId)) {
-                    set({ items: [], appliedCoupon: null, userId: newUserId, hydratedUserId: null, pendingCartSync: false });
+                    set({ items: [], appliedCoupon: null, userId: newUserId, hydratedUserId: null, pendingCartSync: false, cartRevision: null });
                 } else {
                     set({ userId: newUserId, hydratedUserId: null });
                 }
@@ -482,7 +545,7 @@ export const useCartStore = create(
              * تمام آیتم‌ها (محصولات و دوره‌ها) و کوپن تخفیف حذف می‌شوند
              */
             clearCart: () => {
-                set({ items: [], appliedCoupon: null, userId: null, pendingCartSync: false });
+                set({ items: [], appliedCoupon: null, userId: null, pendingCartSync: false, cartRevision: null });
             },
             /**
              * پاکسازی دستی سبد خرید توسط کاربر همراه با لغو غیرمسدودکننده سبد فعال بای‌مانی
@@ -500,6 +563,7 @@ export const useCartStore = create(
             // مبلغ ذخیره‌شده بازیابی نمی‌شود؛ فقط کد برای بررسی مجدد نگه داشته می‌شود.
             merge: (persisted, current) => ({ ...current, ...persisted,
                 items: Array.isArray(persisted?.items) ? deduplicateCartItems(persisted.items) : current.items,
+                cartRevision: normalizeCartRevision(persisted?.cartRevision),
                 appliedCoupon: persisted?.items?.length && persisted?.appliedCoupon?.code
                     ? { code: persisted.appliedCoupon.code, pending: true } : null,
             }),
@@ -533,6 +597,7 @@ export const useCartStore = create(
                 courseCartRevision: state.courseCartRevision,
                 pendingCartSync: state.pendingCartSync,
                 cartSyncRevision: state.cartSyncRevision,
+                cartRevision: state.cartRevision,
                 appliedCoupon: state.appliedCoupon ? { code: state.appliedCoupon.code, pending: true } : null,
                 userId: state.userId,
                 processedOrders: state.processedOrders,

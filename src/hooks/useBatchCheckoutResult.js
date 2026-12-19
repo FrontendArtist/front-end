@@ -11,7 +11,7 @@ import {
     isBatchPollingNeeded,
 } from '@/lib/checkoutBatchApi';
 import { buyerFacingText } from '@/lib/buyerFacingText';
-import { invalidateProfileCache } from '@/lib/client/profileClientApi';
+import { fetchProfileCartData, invalidateProfileCache } from '@/lib/client/profileClientApi';
 import { useCartStore } from '@/store/useCartStore';
 import { triggerLightUpdate } from '@/store/useLightStore';
 import { useOrdersStore } from '@/store/useOrdersStore';
@@ -149,6 +149,7 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
     const activeBatchRef = useRef(null);
     activeBatchRef.current = state.batch;
     const notifiedPaidRef = useRef(new Set());
+    const reconciledCartRef = useRef(new Set());
 
     const applyPaidSideEffects = useCallback((batch) => {
         if (!batch || batch.status !== 'Paid' || !batch.batchId) return;
@@ -161,6 +162,19 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
             triggerLightUpdate();
             invalidateProfileCache();
             useOrdersStore.getState().invalidateOrders?.();
+        }
+        if (userId && batch.syncStatus !== 'CommitPending' && !reconciledCartRef.current.has(batch.batchId)) {
+            reconciledCartRef.current.add(batch.batchId);
+            const expectedSyncRevision = useCartStore.getState().cartSyncRevision;
+            Promise.resolve()
+                .then(() => fetchProfileCartData?.(true, userId))
+                .then((profile) => {
+                    if (!profile || String(useCartStore.getState().userId) !== String(userId)) return;
+                    useCartStore.getState().applyServerCart?.(profile.cartData, { expectedSyncRevision });
+                })
+                .catch(() => {
+                    // عدم دسترسی موقت به پروفایل نباید نمایش نتیجهٔ خرید را متوقف یا سبد سرور را بازنویسی کند.
+                });
         }
     }, [userId]);
 

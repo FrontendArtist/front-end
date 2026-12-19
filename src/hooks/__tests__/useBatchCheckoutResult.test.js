@@ -15,6 +15,7 @@ jest.mock('@/lib/checkoutBatchApi', () => ({
 
 jest.mock('@/lib/client/profileClientApi', () => ({
     invalidateProfileCache: jest.fn(),
+    fetchProfileCartData: jest.fn(),
 }));
 
 jest.mock('@/store/useLightStore', () => ({
@@ -30,6 +31,7 @@ import {
     getCheckoutBatch,
     getCheckoutBatchByTopUp,
 } from '@/lib/checkoutBatchApi';
+import { fetchProfileCartData } from '@/lib/client/profileClientApi';
 import { useCartStore } from '@/store/useCartStore';
 import useBatchCheckoutResult from '../useBatchCheckoutResult';
 
@@ -69,6 +71,7 @@ const paidBatch = {
 describe('useBatchCheckoutResult (read-only I17)', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        fetchProfileCartData.mockResolvedValue({ cartData: null });
         useCartStore.setState({
             userId: 7,
             items: [
@@ -78,6 +81,8 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
             ],
             processedOrders: {},
             appliedCoupon: null,
+            cartRevision: null,
+            pendingCartSync: false,
         });
     });
 
@@ -200,5 +205,70 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         await waitFor(() => expect(result.current.phase).toBe('failed'));
         expect(result.current.errorMessage).toContain('موجودی کیف نور');
         expect(useCartStore.getState().items).toHaveLength(3);
+    });
+
+    it('reconciles with newer server cartData.revision after Paid to preserve items and surplus added on another device', async () => {
+        useCartStore.setState({
+            userId: 7,
+            items: [
+                { id: 'p1', documentId: 'p1', type: 'product', quantity: 1, price: 100 },
+                { id: 'p2', documentId: 'p2', type: 'product', quantity: 1, price: 200 },
+            ],
+            cartRevision: 2,
+            pendingCartSync: false,
+            processedOrders: {},
+        });
+        getCheckoutBatch.mockResolvedValue(paidBatch);
+        fetchProfileCartData.mockResolvedValue({
+            cartData: {
+                state: {
+                    items: [
+                        { id: 'p1', documentId: 'p1', type: 'product', quantity: 2, price: 100 },
+                        { id: 'p-other-device', documentId: 'p-other-device', type: 'product', quantity: 1, price: 75 },
+                    ],
+                },
+                version: 3,
+                revision: 3,
+            },
+        });
+
+        const { result } = renderHook(() => useBatchCheckoutResult({ batchId: 'batch-1' }));
+
+        await waitFor(() => expect(result.current.phase).toBe('completed'));
+        await waitFor(() => expect(useCartStore.getState().cartRevision).toBe(3));
+        expect(fetchProfileCartData).toHaveBeenCalledWith(true, 7);
+        expect(useCartStore.getState().items).toEqual([
+            expect.objectContaining({ id: 'p1', quantity: 2 }),
+            expect.objectContaining({ id: 'p-other-device', quantity: 1 }),
+        ]);
+        expect(useCartStore.getState().pendingCartSync).toBe(false);
+    });
+
+    it('waits until syncStatus leaves CommitPending before reconciling server cartData', async () => {
+        const syncingBatch = {
+            ...paidBatch,
+            batchId: 'batch-sync-wait',
+            syncStatus: 'CommitPending',
+            orders: paidBatch.orders.map((o) => ({ ...o, synchronized: false })),
+        };
+        const syncedBatch = { ...paidBatch, batchId: 'batch-sync-wait', syncStatus: 'Synced' };
+        getCheckoutBatch
+            .mockResolvedValueOnce(syncingBatch)
+            .mockResolvedValueOnce(syncedBatch);
+        fetchProfileCartData.mockResolvedValue({
+            cartData: {
+                state: { items: [{ id: 'p3', documentId: 'p3', type: 'product', quantity: 1, price: 50 }] },
+                revision: 4,
+            },
+        });
+
+        const { result } = renderHook(() => useBatchCheckoutResult({ batchId: 'batch-sync-wait' }));
+
+        await waitFor(() => expect(result.current.phase).toBe('paid_syncing'));
+        expect(fetchProfileCartData).not.toHaveBeenCalled();
+
+        await waitFor(() => expect(result.current.phase).toBe('completed'), { timeout: 4000 });
+        await waitFor(() => expect(fetchProfileCartData).toHaveBeenCalledTimes(1));
+        expect(useCartStore.getState().cartRevision).toBe(4);
     });
 });
