@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import ServiceCard from '@/components/cards/ServiceCard/ServiceCard';
 import BaseSlider from '@/components/layout/BaseSlider/BaseSlider';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './ServicesSection.module.scss';
 
 const ServicesSection = ({ data = [], serverError = false }) => {
@@ -18,7 +19,14 @@ const ServicesSection = ({ data = [], serverError = false }) => {
               مشاهده همه ...
             </Link>
           </header>
-          <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
+          <StatusMessage
+            variant="error"
+            icon="wifi-off"
+            size="sm"
+            title="ارتباط با سرور برقرار نشد"
+            description="دریافت فهرست خدمات با اختلال موقت مواجه شد."
+            showRetry
+          />
         </div>
       </section>
     );
@@ -34,7 +42,13 @@ const ServicesSection = ({ data = [], serverError = false }) => {
               مشاهده همه ...
             </Link>
           </header>
-          <p style={{ textAlign: 'center', padding: '2rem' }}>در حال حاضر خدماتی وجود ندارد.</p>
+          <StatusMessage
+            variant="empty"
+            icon="services"
+            size="sm"
+            title="در حال حاضر خدماتی وجود ندارد"
+            description="اطلاعات خدمات به‌زودی در این بخش قرار می‌گیرد."
+          />
         </div>
       </section>
     );

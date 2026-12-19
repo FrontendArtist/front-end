@@ -25,6 +25,7 @@
 import { getProductsPaginated } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
+import { normalizeProductSort } from '@/lib/productSort';
 
 /**
  * GET Handler - دریافت لیست محصولات با صفحه‌بندی
@@ -49,7 +50,7 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const page = Number(searchParams.get('page') || 1);
     const pageSize = Number(searchParams.get('pageSize') || PRODUCTS_PAGE_SIZE);
-    const sort = searchParams.get('sort') || 'createdAt:desc';
+    const sort = normalizeProductSort(searchParams.get('sort'));
     const category = searchParams.get('category') || '';
     const sub = searchParams.get('sub') || '';
     const origin = searchParams.get('origin') || '';

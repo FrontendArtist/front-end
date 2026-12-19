@@ -52,3 +52,14 @@ export async function fetchAdminProducts({ start, limit = 20, page, pageSize } =
     if (!res.ok) throw new Error(data.error || 'خطا در دریافت محصولات');
     return data; // { products, meta }
 }
+
+export async function saveProductOrder(items) {
+    const res = await fetch('/api/admin/products/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'خطا در ذخیره چیدمان محصولات');
+    return data;
+}

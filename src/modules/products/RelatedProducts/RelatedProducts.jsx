@@ -45,6 +45,7 @@ export default function RelatedProducts({ products }) {
           loop={products.length > 3}
           breakpoints={{
             0: { slidesPerView: 1, spaceBetween: 16 },
+            440: { slidesPerView: 2, spaceBetween: 16 },
             576: { slidesPerView: 2, spaceBetween: 20 },
             900: { slidesPerView: 3, spaceBetween: 24 },
             1200: { slidesPerView: 3, spaceBetween: 28 },

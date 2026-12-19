@@ -21,6 +21,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import styles from './products.module.scss';
 
 import { SITE_NAME, SITE_URL, PRODUCTS_PAGE_SIZE } from '@/lib/constants';
+import { normalizeProductSort } from '@/lib/productSort';
 
 // SEO Metadata for the page
 export const metadata = {
@@ -56,7 +57,7 @@ export default async function ProductsPage({ searchParams: spPromise }) {
   const categorySlug = normalizedSearchParams.category || '';
   const subCategorySlug = normalizedSearchParams.sub || '';
   const origin = normalizedSearchParams.origin || '';
-  const sort = normalizedSearchParams.sort || 'createdAt:desc';
+  const sort = normalizeProductSort(normalizedSearchParams.sort);
   const page = Number(normalizedSearchParams.page || 1);
 
   // Fetch categories and shipping origins once for both logic and client component

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import styles from './SearchBox.module.scss';
 import clsx from 'clsx';
@@ -8,6 +8,7 @@ import clsx from 'clsx';
 export default function SearchBox({ initialQuery = '', initialType = 'all', className }) {
     const [query, setQuery] = useState(initialQuery);
     const [type, setType] = useState(initialType);
+    const inputRef = useRef(null);
     const router = useRouter();
 
     useEffect(() => {
@@ -28,6 +29,7 @@ export default function SearchBox({ initialQuery = '', initialType = 'all', clas
 
     const handleClear = () => {
         setQuery('');
+        inputRef.current?.focus();
     };
 
     return (
@@ -48,6 +50,7 @@ export default function SearchBox({ initialQuery = '', initialType = 'all', clas
 
             <div className={styles.inputContainer}>
                 <input
+                    ref={inputRef}
                     type="text"
                     className={styles.input}
                     placeholder="جستجو در محصولات، مقالات و دوره‌ها..."

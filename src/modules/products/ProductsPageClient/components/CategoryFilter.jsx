@@ -1,11 +1,16 @@
 'use client';
 
+import { useRef, useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
+import { CornerDownLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import styles from './CategoryFilter.module.scss';
 import BaseSlider from '@/components/layout/BaseSlider/BaseSlider';
 
 
 const FALLBACK_IMAGE = '/images/placeholder.png';
+
+let savedCategorySlideIndex = null;
 
 const CATEGORY_SLIDER_BREAKPOINTS = {
   0: { slidesPerView: 2, spaceBetween: 10 },
@@ -15,15 +20,114 @@ const CATEGORY_SLIDER_BREAKPOINTS = {
   1280: { slidesPerView: 6, spaceBetween: 24 },
 };
 
+function useHorizontalStrip(activeKey, enabled) {
+  const trackRef = useRef(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+
+  const updateScrollButtons = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) {
+      setCanScrollRight(false);
+      setCanScrollLeft(false);
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 2) {
+      setCanScrollRight(false);
+      setCanScrollLeft(false);
+      return;
+    }
+    const absScroll = Math.abs(el.scrollLeft);
+    setCanScrollRight(absScroll > 2);
+    setCanScrollLeft(absScroll < maxScroll - 2);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) {
+      setCanScrollRight(false);
+      setCanScrollLeft(false);
+      return;
+    }
+
+    const el = trackRef.current;
+    if (!el) return;
+
+    updateScrollButtons();
+
+    const handleScroll = () => updateScrollButtons();
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', updateScrollButtons);
+
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(updateScrollButtons);
+      resizeObserver.observe(el);
+    }
+
+    return () => {
+      el.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', updateScrollButtons);
+      resizeObserver?.disconnect();
+    };
+  }, [enabled, activeKey, updateScrollButtons]);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || !enabled) return;
+
+    const activeEl = el.querySelector('[data-active="true"]');
+    if (!activeEl) return;
+
+    const containerRect = el.getBoundingClientRect();
+    const itemRect = activeEl.getBoundingClientRect();
+    if (itemRect.left < containerRect.left) {
+      el.scrollBy({ left: itemRect.left - containerRect.left - 16, behavior: 'smooth' });
+    } else if (itemRect.right > containerRect.right) {
+      el.scrollBy({ left: itemRect.right - containerRect.right + 16, behavior: 'smooth' });
+    }
+  }, [activeKey, enabled]);
+
+  const scrollTrack = useCallback((direction) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction === 'left' ? -220 : 220,
+      behavior: 'smooth',
+    });
+  }, []);
+
+  return { trackRef, canScrollRight, canScrollLeft, scrollTrack };
+}
+
 export default function CategoryFilter({
   categories = [],
   activeCategory = '',
   activeSubCategory = '',
   onSelectCategory,
-  onSelectSubCategory
+  onSelectSubCategory,
+  getCategoryHref,
+  getSubCategoryHref
 }) {
   const normalizedCategories = Array.isArray(categories) ? categories : [];
   const selectedCategory = normalizedCategories.find(cat => cat.slug === activeCategory);
+  const subCategories = Array.isArray(selectedCategory?.subCategories)
+    ? selectedCategory.subCategories
+    : [];
+
+  const hasSelected = Boolean(selectedCategory);
+  const hasSubs = subCategories.length > 0;
+
+  const subStrip = useHorizontalStrip(activeSubCategory, hasSelected && hasSubs);
+  const sliderSwiperRef = useRef(null);
+
+  const activeCategoryIndex = normalizedCategories.findIndex(cat => cat.slug === activeCategory);
+  const initialSlide =
+    savedCategorySlideIndex !== null
+      ? savedCategorySlideIndex
+      : activeCategoryIndex >= 0
+        ? activeCategoryIndex
+        : 0;
 
   const resolveImage = category => {
     const source = category?.image || category?.icon || category?.thumbnail;
@@ -45,6 +149,9 @@ export default function CategoryFilter({
   };
 
   const handleSelectCategory = slug => {
+    if (sliderSwiperRef.current) {
+      savedCategorySlideIndex = sliderSwiperRef.current.activeIndex;
+    }
     onSelectCategory?.(slug || '');
   };
 
@@ -62,9 +169,9 @@ export default function CategoryFilter({
         key={category.slug}
         type="button"
         className={`${styles.categoryCard} ${isActive ? styles.categoryCardActive : ''}`}
-        onClick={() => handleSelectCategory(category.slug)}
+        onClick={() => handleSelectCategory(isActive ? '' : category.slug)}
         aria-label={`مشاهده دسته ${category.name || category.title || ''}`}
-        aria-current={isActive ? 'true' : undefined}
+        aria-pressed={isActive}
       >
         <div className={styles.iconWrapper}>
           <Image
@@ -80,95 +187,143 @@ export default function CategoryFilter({
     );
   };
 
-  if (!selectedCategory) {
-    return (
-      <section className={styles.categoriesSection} aria-label="دسته‌بندی محصولات">
-        <BaseSlider
-          items={categories}
-          renderItem={renderCategoryCard}
-          slidesPerView={6}
-          breakpoints={CATEGORY_SLIDER_BREAKPOINTS}
-          loop={true}
-        />
-      </section>
-    );
-  }
+  const categoryTitle = selectedCategory?.name || selectedCategory?.title || '';
+  const activeSubObj = subCategories.find(sub => sub.slug === activeSubCategory);
+  const headingText = activeSubObj
+    ? `${categoryTitle} - ${activeSubObj.name || activeSubObj.title}`
+    : categoryTitle;
+  const allCatsHref = typeof getCategoryHref === 'function' ? getCategoryHref('') : null;
 
-  const { url, alt, unoptimized } = resolveImage(selectedCategory);
-  const subCategories = Array.isArray(selectedCategory.subCategories)
-    ? selectedCategory.subCategories
-    : [];
+  const renderSubChip = (slug, label) => {
+    const isActive = slug ? activeSubCategory === slug : !activeSubCategory;
+    const chipClass = `${styles.subCard} ${isActive ? styles.subCardActive : ''}`;
+    const href = typeof getSubCategoryHref === 'function' ? getSubCategoryHref(slug) : null;
+
+    if (href) {
+      return (
+        <Link
+          key={slug || '__all__'}
+          href={href}
+          scroll={false}
+          className={chipClass}
+          data-active={isActive ? 'true' : undefined}
+          aria-current={isActive ? 'page' : undefined}
+        >
+          {label}
+        </Link>
+      );
+    }
+
+    return (
+      <button
+        key={slug || '__all__'}
+        type="button"
+        className={chipClass}
+        onClick={() => handleSelectSubCategory(slug)}
+        data-active={isActive ? 'true' : undefined}
+        aria-current={isActive ? 'page' : undefined}
+      >
+        {label}
+      </button>
+    );
+  };
+
+  const renderClearButton = () => {
+    const content = (
+      <>
+        <X size={13} aria-hidden="true" />
+        <span>همه دسته‌ها</span>
+      </>
+    );
+
+    if (allCatsHref) {
+      return (
+        <Link href={allCatsHref} className={styles.clearCategoryLink}>
+          {content}
+        </Link>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        className={styles.clearCategoryLink}
+        onClick={() => handleSelectCategory('')}
+      >
+        {content}
+      </button>
+    );
+  };
 
   return (
     <section
-      className={`${styles.categoriesSection} ${styles.selectedState}`}
-      aria-label={`زیر‌دسته‌های ${selectedCategory.name || selectedCategory.title || ''}`}
+      className={styles.categoriesSection}
+      aria-label={hasSelected ? `دسته‌بندی ${categoryTitle}` : 'دسته‌بندی محصولات'}
     >
-      <div className={styles.selectedLayout}>
-        <div className={styles.selectedColumn}>
-          <div className={styles.selectedCard}>
-            <div className={styles.selectedMeta}>
-              <span className={styles.selectedLabel}>دسته فعال</span>
-              <button
-                type="button"
-                className={styles.backButton}
-                onClick={() => handleSelectCategory('')}
-              >
-                بازگشت
-              </button>
-            </div>
-            <div className={styles.selectedCategoryCard}>
-              <div className={styles.iconWrapper}>
-                <Image
-                  src={url}
-                  alt={alt}
-                  width={64}
-                  height={64}
-                  unoptimized={unoptimized}
-                />
-              </div>
-              <span className={styles.categoryName}>
-                {selectedCategory.name || selectedCategory.title}
-              </span>
-            </div>
-          </div>
-        </div>
+      {hasSelected && <h1 className={styles.srOnly}>{headingText}</h1>}
 
-        <div className={styles.subCategoriesColumn}>
-          <div className={styles.subHeader}>
-            <span className={styles.subTitle}>زیر‌دسته‌ها</span>
-            {subCategories.length > 0 && (
-              <span className={styles.subCount}>{subCategories.length} مورد</span>
-            )}
-          </div>
+      <BaseSlider
+        items={categories}
+        renderItem={renderCategoryCard}
+        slidesPerView={6}
+        breakpoints={CATEGORY_SLIDER_BREAKPOINTS}
+        loop={false}
+        initialSlide={initialSlide}
+        onSwiper={(swiper) => {
+          sliderSwiperRef.current = swiper;
+        }}
+        onSlideChange={(swiper) => {
+          savedCategorySlideIndex = swiper.activeIndex;
+        }}
+      />
 
-          {subCategories.length > 0 ? (
-            <div className={styles.subList}>
-              <button
-                type="button"
-                className={`${styles.subItem} ${!activeSubCategory ? styles.subItemActive : ''}`}
-                onClick={() => handleSelectSubCategory('')}
-              >
-                همه زیر‌دسته‌ها
-              </button>
+      {hasSelected && hasSubs && (
+        <div className={styles.subArea}>
+          <div className={styles.subRow}>
+            <span className={styles.subLabel}>
+              <CornerDownLeft size={14} className={styles.subLabelIcon} aria-hidden="true" />
+              <span className={styles.subLabelText}>{categoryTitle}</span>
+            </span>
 
-              {subCategories.map(sub => (
+            <div
+              className={`${styles.subStripWrap} ${subStrip.canScrollRight ? styles.fadeRight : ''} ${subStrip.canScrollLeft ? styles.fadeLeft : ''}`}
+            >
+              {subStrip.canScrollRight && (
                 <button
-                  key={sub.slug}
                   type="button"
-                  className={`${styles.subItem} ${activeSubCategory === sub.slug ? styles.subItemActive : ''
-                    }`}
-                  onClick={() => handleSelectSubCategory(sub.slug)}
+                  className={`${styles.scrollBtn} ${styles.scrollBtnRight}`}
+                  onClick={() => subStrip.scrollTrack('right')}
+                  aria-label="اسکرول زیردسته‌ها به راست"
                 >
-                  {sub.name || sub.title}
+                  <ChevronRight size={15} aria-hidden="true" />
                 </button>
-              ))}
+              )}
+
+              <nav
+                className={styles.subTrack}
+                ref={subStrip.trackRef}
+                aria-label={`زیردسته‌های ${categoryTitle}`}
+              >
+                {renderSubChip('', 'همه')}
+                {subCategories.map(sub => renderSubChip(sub.slug, sub.name || sub.title))}
+              </nav>
+
+              {subStrip.canScrollLeft && (
+                <button
+                  type="button"
+                  className={`${styles.scrollBtn} ${styles.scrollBtnLeft}`}
+                  onClick={() => subStrip.scrollTrack('left')}
+                  aria-label="اسکرول زیردسته‌ها به چپ"
+                >
+                  <ChevronLeft size={15} aria-hidden="true" />
+                </button>
+              )}
             </div>
-          ) : (
-            <p className={styles.subEmpty}>برای این دسته زیر‌دسته‌ای ثبت نشده است.</p>
-          )}
+
+            {renderClearButton()}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

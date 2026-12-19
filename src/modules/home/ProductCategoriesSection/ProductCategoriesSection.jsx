@@ -11,6 +11,7 @@
 import Link from 'next/link';
 import CategoryCard from '@/components/cards/CategoryCard/CategoryCard';
 import BaseSlider from '@/components/layout/BaseSlider/BaseSlider';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './ProductCategoriesSection.module.scss';
 
 const ProductCategoriesSection = ({ data = [], serverError = false }) => {
@@ -41,9 +42,22 @@ const ProductCategoriesSection = ({ data = [], serverError = false }) => {
           </Link>
         </header>
         {hasError ? (
-          <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
+          <StatusMessage
+            variant="error"
+            icon="wifi-off"
+            size="sm"
+            title="ارتباط با سرور برقرار نشد"
+            description="دریافت دسته‌بندی‌ها با اختلال موقت مواجه شد."
+            showRetry
+          />
         ) : isEmpty ? (
-          <p style={{ textAlign: 'center', padding: '2rem' }}>در حال حاضر دسته‌بندی وجود ندارد.</p>
+          <StatusMessage
+            variant="empty"
+            icon="categories"
+            size="sm"
+            title="در حال حاضر دسته‌بندی وجود ندارد"
+            description="دسته‌بندی‌های محصولات به‌زودی تکمیل می‌شوند."
+          />
         ) : (
           <div className={styles.sliderWrapper}>
             <BaseSlider

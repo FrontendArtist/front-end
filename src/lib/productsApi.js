@@ -8,6 +8,7 @@ import { formatStrapiProducts } from './strapiUtils';
 import { withErrorHandling } from './apiErrorHandler';
 import { PRODUCTS_PAGE_SIZE } from './constants';
 import { CACHE_TAGS } from './cacheTags';
+import { DEFAULT_PRODUCT_SORT, appendStrapiSortParams } from './productSort';
 
 const PRODUCT_CACHE_OPTIONS = { next: { revalidate: 3600, tags: [CACHE_TAGS.products] } };
 const PRODUCT_CARD_PARAMS = {
@@ -22,6 +23,10 @@ const PRODUCT_CARD_PARAMS = {
   'fields[8]': 'isAvailable',
   'fields[9]': 'hasVariants',
   'fields[10]': 'variantOptionLabel',
+  'fields[11]': 'displayOrder',
+  'fields[12]': 'viewCount',
+  'fields[13]': 'inStock',
+  'fields[14]': 'effectivePrice',
   'populate[variants][fields][0]': 'integrationId',
   'populate[variants][fields][1]': 'title',
   'populate[variants][fields][2]': 'price',
@@ -124,11 +129,17 @@ export async function getProductCategoryPath(slug) {
 /**
  * واکشی محصولات برای صفحه اصلی
  */
-export async function getProducts({ limit = 4, sort = 'createdAt:desc' } = {}) {
+export async function getProducts({ limit = 4, sort = DEFAULT_PRODUCT_SORT } = {}) {
   return withErrorHandling(
     async () => {
+      const params = new URLSearchParams({
+        status: 'published',
+        ...PRODUCT_CARD_PARAMS,
+        'pagination[limit]': String(limit),
+      });
+      appendStrapiSortParams(params, sort);
       const response = await apiClient(
-        `/api/products?status=published&${PRODUCT_CARD_QUERY}&pagination[limit]=${limit}&sort=${sort}`,
+        `/api/products?${params.toString()}`,
         PRODUCT_CACHE_OPTIONS
       );
       return formatStrapiProducts(response);
@@ -169,7 +180,7 @@ export async function getShippingOrigins() {
 export async function getProductsPaginated(
   page = 1,
   pageSize = PRODUCTS_PAGE_SIZE,
-  sort = 'createdAt:desc',
+  sort = DEFAULT_PRODUCT_SORT,
   { categorySlug, subCategorySlug, subSlugs = [], originId } = {}
 ) {
   return withErrorHandling(
@@ -179,8 +190,8 @@ export async function getProductsPaginated(
         ...PRODUCT_CARD_PARAMS,
         'pagination[page]': String(page),
         'pagination[pageSize]': String(pageSize),
-        sort,
       });
+      appendStrapiSortParams(params, sort);
 
       if (subCategorySlug) {
         params.set('filters[categories][slug][$eq]', subCategorySlug);
@@ -243,13 +254,13 @@ export async function getRelatedProducts({ currentId = null, currentSlug = null,
 
       let result = [];
       if (categorySlug) {
-        const url = `/api/products?status=published&${PRODUCT_CARD_QUERY}&pagination[limit]=${limit + 4}&sort=createdAt:desc&filters[categories][slug][$eq]=${encodeURIComponent(categorySlug)}`;
+        const url = `/api/products?status=published&${PRODUCT_CARD_QUERY}&pagination[limit]=${limit + 4}&sort[0]=inStock:desc&sort[1]=displayOrder:asc&sort[2]=createdAt:desc&filters[categories][slug][$eq]=${encodeURIComponent(categorySlug)}`;
         const res = await apiClient(url, PRODUCT_CACHE_OPTIONS);
         result = excludeCurrent(formatStrapiProducts(res));
       }
 
       if (result.length < limit) {
-        const fbUrl = `/api/products?status=published&${PRODUCT_CARD_QUERY}&pagination[limit]=${limit + 4}&sort=createdAt:desc`;
+        const fbUrl = `/api/products?status=published&${PRODUCT_CARD_QUERY}&pagination[limit]=${limit + 4}&sort[0]=inStock:desc&sort[1]=displayOrder:asc&sort[2]=createdAt:desc`;
         const fbRes = await apiClient(fbUrl, PRODUCT_CACHE_OPTIONS);
         const extra = excludeCurrent(formatStrapiProducts(fbRes)).filter(
           (p) => !result.some((r) => String(r.id) === String(p.id))

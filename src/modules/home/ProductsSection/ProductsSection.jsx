@@ -3,6 +3,7 @@ import Link from 'next/link';
 import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import BaseSlider from '@/components/layout/BaseSlider/BaseSlider';
 import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './ProductsSection.module.scss';
 
 const ProductsSection = ({ data = [], serverError = false }) => {
@@ -23,12 +24,19 @@ const ProductsSection = ({ data = [], serverError = false }) => {
       <section id="products-section" className={`${styles.productsSection} section`}>
         <div className="container">
           <header className={styles.header}>
-            <h2 className={styles.title}>جدیدترین محصولات</h2>
+            <h2 className={styles.title}>محصولات پیشنهادی</h2>
             <Link href="/products" className={styles.viewAllLink}>
               مشاهده همه ...
             </Link>
           </header>
-          <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
+          <StatusMessage
+            variant="error"
+            icon="wifi-off"
+            size="sm"
+            title="ارتباط با سرور برقرار نشد"
+            description="دریافت فهرست محصولات با اختلال موقت مواجه شد."
+            showRetry
+          />
         </div>
       </section>
     );
@@ -39,12 +47,18 @@ const ProductsSection = ({ data = [], serverError = false }) => {
       <section id="products-section" className={`${styles.productsSection} section`}>
         <div className="container">
           <header className={styles.header}>
-            <h2 className={styles.title}>جدیدترین محصولات</h2>
+            <h2 className={styles.title}>محصولات پیشنهادی</h2>
             <Link href="/products" className={styles.viewAllLink}>
               مشاهده همه ...
             </Link>
           </header>
-          <p style={{ textAlign: 'center', padding: '2rem' }}>در حال حاضر محصولی وجود ندارد.</p>
+          <StatusMessage
+            variant="empty"
+            icon="products"
+            size="sm"
+            title="در حال حاضر محصولی وجود ندارد"
+            description="محصولات جدید به‌زودی در این بخش قرار می‌گیرند."
+          />
         </div>
       </section>
     );
@@ -55,7 +69,7 @@ const ProductsSection = ({ data = [], serverError = false }) => {
       <div className="container">
         <header className={styles.header}>
           <div className={styles.titleGroup}>
-            <h2 className={styles.title}>آخرین محصولات</h2>
+            <h2 className={styles.title}>محصولات پیشنهادی</h2>
             <NoorRateBadge align="start" />
           </div>
           <Link href="/products" className={styles.viewAllLink}>

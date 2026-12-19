@@ -9,6 +9,7 @@ import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import ArticleCard from '@/components/cards/ArticleCard/ArticleCard';
 import CourseCard from '@/components/cards/CourseCard/CourseCard';
 import SearchBox from '@/components/ui/SearchBox/SearchBox';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 
 import { formatSingleImage } from '@/lib/strapiUtils';
 
@@ -167,16 +168,13 @@ export default function SearchResults({ data, query, initialType = 'all' }) {
             </div>
 
             {!hasResults && (
-                <div className={styles.emptyState}>
-                    <div className={styles.emptyIconWrapper}>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                        </svg>
-                    </div>
-                    <h3>نتیجه‌ای یافت نشد</h3>
-                    <p>متأسفانه هیچ نتیجه‌ای متناسب با عبارت {query ? `"${query}"` : 'جستجوی شما'} پیدا نشد.</p>
-                    <p className={styles.emptyTip}>پیشنهاد می‌کنیم از کلمات کلیدی دیگری استفاده کنید یا املای کلمات را بررسی نمایید.</p>
-                </div>
+                <StatusMessage
+                    variant="search"
+                    icon="search"
+                    title="نتیجه‌ای یافت نشد"
+                    description={`متأسفانه هیچ نتیجه‌ای متناسب با عبارت ${query ? `"${query}"` : 'جستجوی شما'} پیدا نشد.`}
+                    hint="پیشنهاد می‌کنیم از کلمات کلیدی دیگری استفاده کنید یا املای کلمات را بررسی نمایید."
+                />
             )}
 
             {hasResults && (
@@ -231,4 +229,4 @@ export default function SearchResults({ data, query, initialType = 'all' }) {
             )}
         </div>
     );
-}
+}

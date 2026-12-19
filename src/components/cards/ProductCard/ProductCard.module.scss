@@ -69,11 +69,17 @@
   @include card-text-truncate(2);
 }
 
+.bottomSection {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: auto;
+  margin-top: 0;
   padding-top: 14px;
   gap: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
@@ -189,7 +195,7 @@
   border: 1px solid color-mix(in srgb, var(--color-card-text) 12%, transparent);
   border-radius: var(--admin-radius-pill);
   padding: 0.15rem 0.55rem;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.5rem;
 }
 
 @keyframes buttonShineSmall {

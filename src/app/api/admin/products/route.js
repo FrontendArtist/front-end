@@ -30,7 +30,7 @@ export async function POST(request) {
     const {
         title, slug, price, purchasePrice, discountPercent, discountUntil,
         weight, boxTypeId, isFragile, shippingOrigin, stock, isAvailable,
-        hasVariants, variantOptionLabel, variants,
+        hasVariants, variantOptionLabel, variants, displayOrder,
         description, shortDescription, specifications,
         images, categories, tags, publishedAt,
     } = body;
@@ -49,6 +49,7 @@ export async function POST(request) {
             ...(shippingOrigin ? { shippingOrigin } : {}),
             stock: stock != null ? Number(stock) : null,
             isAvailable: !!isAvailable,
+            displayOrder: displayOrder != null && displayOrder !== '' ? Number(displayOrder) : null,
             hasVariants: Boolean(hasVariants),
             variantOptionLabel: variantOptionLabel || null,
             ...(Array.isArray(variants) ? { variants } : {}),

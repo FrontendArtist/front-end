@@ -1,20 +1,16 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { MapPin, ChevronDown, Check } from 'lucide-react';
+import { MapPin, ChevronDown, Check, ArrowUpDown, X } from 'lucide-react';
 import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import CardSkeletonVertical from '@/components/ui/Skeleton/CardSkeletonVertical';
-import SortControls from '@/components/ui/SortControls/SortControls';
 import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
-import EmptyState from '@/components/ui/EmptyState/EmptyState';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
+import { DEFAULT_PRODUCT_SORT, PRODUCT_SORT_OPTIONS } from '@/lib/productSort';
 import styles from './ProductGrid.module.scss';
 
 const PAGE_SIZE = PRODUCTS_PAGE_SIZE;
-
-const SORT_OPTIONS = [
-  { value: 'createdAt:desc', label: 'جدیدترین' }
-];
 
 /**
  * ProductGrid - Grid with sorting, pagination, and category/subcategory filtering
@@ -27,29 +23,47 @@ const ProductGrid = ({
   origins = [],
   activeOrigin = '',
   onOriginChange,
-  sort = 'createdAt:desc',
+  sort = DEFAULT_PRODUCT_SORT,
   onSortChange
 }) => {
   const [products, setProducts] = useState(initialProducts || []);
   const [isLoading, setIsLoading] = useState(false);
   const [isOriginMenuOpen, setIsOriginMenuOpen] = useState(false);
+  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const [page, setPage] = useState(initialMeta?.pagination?.page || 1);
   const [hasMore, setHasMore] = useState(
     (initialMeta?.pagination?.page || 1) < (initialMeta?.pagination?.pageCount || 1)
   );
+  const [totalCount, setTotalCount] = useState(
+    typeof initialMeta?.pagination?.total === 'number' ? initialMeta.pagination.total : null
+  );
   const isInitialMount = useRef(true);
+  const prevInitialProductsRef = useRef(initialProducts);
   const originDropdownRef = useRef(null);
+  const sortDropdownRef = useRef(null);
 
   useEffect(() => {
-    if (!isOriginMenuOpen) return;
+    if (!isOriginMenuOpen && !isSortMenuOpen) return;
     const handleOutsideClick = (event) => {
-      if (originDropdownRef.current && !originDropdownRef.current.contains(event.target)) {
+      if (
+        isOriginMenuOpen &&
+        originDropdownRef.current &&
+        !originDropdownRef.current.contains(event.target)
+      ) {
         setIsOriginMenuOpen(false);
+      }
+      if (
+        isSortMenuOpen &&
+        sortDropdownRef.current &&
+        !sortDropdownRef.current.contains(event.target)
+      ) {
+        setIsSortMenuOpen(false);
       }
     };
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setIsOriginMenuOpen(false);
+        setIsSortMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -58,7 +72,7 @@ const ProductGrid = ({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOriginMenuOpen]);
+  }, [isOriginMenuOpen, isSortMenuOpen]);
 
   const queryBase = useMemo(() => {
     const params = new URLSearchParams();
@@ -74,13 +88,20 @@ const ProductGrid = ({
     const p = initialMeta?.pagination;
     setPage(p?.page || 1);
     setHasMore((p?.page || 1) < (p?.pageCount || 1));
-  }, [initialProducts, activeCategory, activeSubCategory, activeOrigin, initialMeta]);
+    setTotalCount(typeof p?.total === 'number' ? p.total : null);
+    setIsLoading(false);
+  }, [initialProducts, initialMeta]);
 
   // Refetch on sort/category/sub/origin change → reset to page 1 and replace products
   useEffect(() => {
     // جلوگیری از اجرای تکراری در بارگذاری اولیه (mount)
     if (isInitialMount.current) {
       isInitialMount.current = false;
+      return;
+    }
+
+    // اگر در همین رندر داده جدید SSR رسیده، نیازی به واکشی مجدد کلاینتی نیست
+    if (prevInitialProductsRef.current !== initialProducts) {
       return;
     }
 
@@ -100,6 +121,9 @@ const ProductGrid = ({
         const p = result?.meta?.pagination;
         setPage(p?.page || 1);
         setHasMore((p?.page || 1) < (p?.pageCount || 1));
+        if (typeof p?.total === 'number') {
+          setTotalCount(p.total);
+        }
       } catch (e) {
         if (controller.signal.aborted) return;
         console.error('خطا در واکشی محصولات:', e);
@@ -113,6 +137,10 @@ const ProductGrid = ({
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sort, activeCategory, activeSubCategory, activeOrigin]);
+
+  useEffect(() => {
+    prevInitialProductsRef.current = initialProducts;
+  }, [initialProducts]);
 
   const handleLoadMore = async () => {
     setIsLoading(true);
@@ -128,6 +156,9 @@ const ProductGrid = ({
       const p = result?.meta?.pagination;
       setPage(p?.page || nextPage);
       setHasMore((p?.page || nextPage) < (p?.pageCount || 1));
+      if (typeof p?.total === 'number') {
+        setTotalCount(p.total);
+      }
     } catch (error) {
       console.error('خطا در بارگذاری محصولات بیشتر:', error);
     } finally {
@@ -135,8 +166,11 @@ const ProductGrid = ({
     }
   };
 
+  const showSortControls = typeof onSortChange === 'function';
   const showOriginFilter = Array.isArray(origins) && origins.length > 0 && typeof onOriginChange === 'function';
   const activeOriginLabel = origins.find((origin) => origin.id === activeOrigin)?.label || 'همه شهرها';
+  const activeSortLabel =
+    PRODUCT_SORT_OPTIONS.find((opt) => opt.value === sort)?.label || PRODUCT_SORT_OPTIONS[0].label;
 
   const handleSelectOriginOption = (originId) => {
     setIsOriginMenuOpen(false);
@@ -145,43 +179,151 @@ const ProductGrid = ({
     }
   };
 
+  const handleSelectSortOption = (sortValue) => {
+    setIsSortMenuOpen(false);
+    if (sortValue !== sort) {
+      onSortChange?.(sortValue);
+    }
+  };
+
+  const toggleOriginMenu = () => {
+    setIsSortMenuOpen(false);
+    setIsOriginMenuOpen((prev) => !prev);
+  };
+
+  const toggleSortMenu = () => {
+    setIsOriginMenuOpen(false);
+    setIsSortMenuOpen((prev) => !prev);
+  };
+
   return (
     <div className={styles.productGridWrapper}>
-      {(isLoading || products.length > 0 || showOriginFilter) && (
+      {(isLoading || products.length > 0 || showOriginFilter || showSortControls) && (
         <div className={styles.toolbar}>
-          <div className={styles.toolbarControls}>
+          <div className={styles.toolbarMain}>
+            {showSortControls && (
+              <>
+                <div className={styles.desktopSort} role="group" aria-label="مرتب‌سازی محصولات">
+                  <span className={styles.sortHeading}>
+                    <ArrowUpDown size={14} aria-hidden="true" />
+                    <span className={styles.sortHeadingText}>مرتب‌سازی:</span>
+                  </span>
+                  {PRODUCT_SORT_OPTIONS.map((option) => {
+                    const isActive = sort === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => {
+                          if (!isActive) onSortChange(option.value);
+                        }}
+                        aria-pressed={isActive}
+                        className={`${styles.sortTab} ${isActive ? styles.sortTabActive : ''}`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
 
+                <div className={`${styles.dropdown} ${styles.mobileSortDropdown}`} ref={sortDropdownRef}>
+                  <button
+                    type="button"
+                    className={`${styles.controlTrigger} ${isSortMenuOpen ? styles.controlTriggerOpen : ''}`}
+                    onClick={toggleSortMenu}
+                    aria-haspopup="listbox"
+                    aria-expanded={isSortMenuOpen}
+                    aria-label="مرتب‌سازی محصولات"
+                  >
+                    <span className={styles.controlInner}>
+                      <ArrowUpDown size={14} className={styles.controlIcon} aria-hidden="true" />
+                      <span className={styles.controlValue}>{activeSortLabel}</span>
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={`${styles.chevron} ${isSortMenuOpen ? styles.chevronOpen : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {isSortMenuOpen && (
+                    <ul
+                      className={`${styles.dropdownMenu} ${styles.dropdownMenuStart}`}
+                      role="listbox"
+                      aria-label="انتخاب ترتیب نمایش"
+                    >
+                      {PRODUCT_SORT_OPTIONS.map((option) => {
+                        const isSelected = sort === option.value;
+                        return (
+                          <li key={option.value} role="option" aria-selected={isSelected}>
+                            <button
+                              type="button"
+                              className={`${styles.dropdownOption} ${isSelected ? styles.dropdownOptionActive : ''}`}
+                              onClick={() => handleSelectSortOption(option.value)}
+                            >
+                              <span>{option.label}</span>
+                              {isSelected && <Check size={14} className={styles.optionCheck} aria-hidden="true" />}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </>
+            )}
 
             {showOriginFilter && (
-              <div className={styles.originDropdown} ref={originDropdownRef}>
-                <button
-                  type="button"
-                  className={`${styles.originFilter} ${isOriginMenuOpen ? styles.originFilterOpen : ''}`}
-                  onClick={() => setIsOriginMenuOpen((prev) => !prev)}
-                  aria-haspopup="listbox"
-                  aria-expanded={isOriginMenuOpen}
-                  aria-label="فیلتر بر اساس شهر مبدأ ارسال"
+              <div className={`${styles.dropdown} ${styles.originDropdown}`} ref={originDropdownRef}>
+                <div
+                  className={`${styles.originGroup} ${activeOrigin ? styles.originGroupActive : ''} ${isOriginMenuOpen ? styles.originGroupOpen : ''}`}
                 >
-                  <MapPin size={15} className={styles.originFilterIcon} aria-hidden="true" />
-                  <span className={styles.originFilterLabel}>شهر ارسال:</span>
-                  <span className={styles.originFilterValue}>{activeOriginLabel}</span>
-                  <ChevronDown
-                    size={15}
-                    className={`${styles.originChevron} ${isOriginMenuOpen ? styles.originChevronOpen : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
+                  <button
+                    type="button"
+                    className={styles.originTrigger}
+                    onClick={toggleOriginMenu}
+                    aria-haspopup="listbox"
+                    aria-expanded={isOriginMenuOpen}
+                    aria-label="فیلتر بر اساس شهر مبدأ ارسال"
+                  >
+                    <span className={styles.controlInner}>
+                      <MapPin size={14} className={styles.controlIcon} aria-hidden="true" />
+                      <span className={styles.originPrefix}>شهر ارسال:</span>
+                      <span className={styles.controlValue}>{activeOriginLabel}</span>
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={`${styles.chevron} ${isOriginMenuOpen ? styles.chevronOpen : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {activeOrigin && (
+                    <button
+                      type="button"
+                      className={styles.originClearBtn}
+                      onClick={() => handleSelectOriginOption('')}
+                      aria-label="حذف فیلتر شهر"
+                      title="حذف فیلتر شهر"
+                    >
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
 
                 {isOriginMenuOpen && (
-                  <ul className={styles.originMenu} role="listbox" aria-label="انتخاب شهر مبدأ ارسال">
+                  <ul
+                    className={`${styles.dropdownMenu} ${styles.dropdownMenuEnd}`}
+                    role="listbox"
+                    aria-label="انتخاب شهر مبدأ ارسال"
+                  >
                     <li role="option" aria-selected={!activeOrigin}>
                       <button
                         type="button"
-                        className={`${styles.originOption} ${!activeOrigin ? styles.originOptionActive : ''}`}
+                        className={`${styles.dropdownOption} ${!activeOrigin ? styles.dropdownOptionActive : ''}`}
                         onClick={() => handleSelectOriginOption('')}
                       >
                         <span>همه شهرها</span>
-                        {!activeOrigin && <Check size={14} className={styles.originOptionCheck} aria-hidden="true" />}
+                        {!activeOrigin && <Check size={14} className={styles.optionCheck} aria-hidden="true" />}
                       </button>
                     </li>
                     {origins.map((origin) => {
@@ -190,11 +332,11 @@ const ProductGrid = ({
                         <li key={origin.id} role="option" aria-selected={isSelected}>
                           <button
                             type="button"
-                            className={`${styles.originOption} ${isSelected ? styles.originOptionActive : ''}`}
+                            className={`${styles.dropdownOption} ${isSelected ? styles.dropdownOptionActive : ''}`}
                             onClick={() => handleSelectOriginOption(origin.id)}
                           >
                             <span>{origin.label}</span>
-                            {isSelected && <Check size={14} className={styles.originOptionCheck} aria-hidden="true" />}
+                            {isSelected && <Check size={14} className={styles.optionCheck} aria-hidden="true" />}
                           </button>
                         </li>
                       );
@@ -204,23 +346,38 @@ const ProductGrid = ({
               </div>
             )}
           </div>
-          <NoorRateBadge align="end" />
+
+          <div className={styles.toolbarMeta}>
+            {typeof totalCount === 'number' && totalCount > 0 && (
+              <span className={styles.resultCount}>
+                {totalCount.toLocaleString('fa-IR')} محصول
+              </span>
+            )}
+            <NoorRateBadge align="end" className={styles.noorBadge} />
+          </div>
         </div>
       )}
 
       {(!isLoading && products.length === 0) ? (
-        <div className={styles.emptyWrap}>
-          <EmptyState title="هیچ محصولی یافت نشد" />
-          {activeOrigin && typeof onOriginChange === 'function' && (
-            <button
-              type="button"
-              className={styles.resetOriginButton}
-              onClick={() => onOriginChange('')}
-            >
-              حذف فیلتر شهر
-            </button>
-          )}
-        </div>
+        <StatusMessage
+          variant={activeOrigin ? 'search' : 'empty'}
+          icon="products"
+          title="هیچ محصولی یافت نشد"
+          description={
+            activeOrigin
+              ? 'برای شهر انتخاب‌شده محصولی موجود نیست. می‌توانید فیلتر شهر را حذف کنید.'
+              : 'در حال حاضر محصولی در این بخش ثبت نشده است.'
+          }
+          action={
+            activeOrigin && typeof onOriginChange === 'function'
+              ? {
+                  label: 'حذف فیلتر شهر',
+                  onClick: () => onOriginChange(''),
+                  variant: 'secondary',
+                }
+              : undefined
+          }
+        />
       ) : (
         <>
           <div className={styles.grid}>

@@ -6,6 +6,7 @@
 
 import { getRecentUpdatesGrouped } from '@/lib/recentUpdatesApi';
 import UpdateCard from '@/components/cards/UpdateCard/UpdateCard';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './RecentUpdates.module.scss';
 
 const COLUMNS_CONFIG = [
@@ -26,7 +27,12 @@ export default async function RecentUpdates() {
         <header className={styles.header}>
           <h2 className={styles.title}>آخرین تغییرات</h2>
         </header>
-        <p className={styles.empty}>در حال حاضر محتوایی برای نمایش وجود ندارد.</p>
+        <StatusMessage
+          variant="empty"
+          icon="inbox"
+          size="sm"
+          title="در حال حاضر محتوایی برای نمایش وجود ندارد"
+        />
       </section>
     );
   }

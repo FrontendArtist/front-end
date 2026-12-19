@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import ArticleCard from '@/components/cards/ArticleCard/ArticleCard';
 import BaseSlider from '@/components/layout/BaseSlider/BaseSlider';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './ArticlesSection.module.scss';
 
 const ArticlesSection = ({ data = [], serverError = false }) => {
@@ -13,12 +14,19 @@ const ArticlesSection = ({ data = [], serverError = false }) => {
       <section className={`${styles.articlesSection} section`}>
         <div className="container">
           <header className={styles.header}>
-            <h2 className={styles.title}>مقالات آخرین</h2>
+            <h2 className={styles.title}>آخرین مقالات</h2>
             <Link href="/articles" className={styles.viewAllLink}>
               مشاهده همه ...
             </Link>
           </header>
-          <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
+          <StatusMessage
+            variant="error"
+            icon="wifi-off"
+            size="sm"
+            title="ارتباط با سرور برقرار نشد"
+            description="دریافت مقالات با اختلال موقت مواجه شد."
+            showRetry
+          />
         </div>
       </section>
     );
@@ -29,12 +37,18 @@ const ArticlesSection = ({ data = [], serverError = false }) => {
       <section className={`${styles.articlesSection} section`}>
         <div className="container">
           <header className={styles.header}>
-            <h2 className={styles.title}>مقالات آخرین</h2>
+            <h2 className={styles.title}>آخرین مقالات</h2>
             <Link href="/articles" className={styles.viewAllLink}>
               مشاهده همه ...
             </Link>
           </header>
-          <p style={{ textAlign: 'center', padding: '2rem' }}>در حال حاضر مقاله‌ای وجود ندارد.</p>
+          <StatusMessage
+            variant="empty"
+            icon="articles"
+            size="sm"
+            title="در حال حاضر مقاله‌ای وجود ندارد"
+            description="مقالات جدید به‌زودی در این بخش منتشر می‌شوند."
+          />
         </div>
       </section>
     );

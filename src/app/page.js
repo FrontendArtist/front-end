@@ -56,7 +56,7 @@ export default async function HomePage() {
     getMainCategories(),
     getAllFaqs(),
     getAllTestimonials(),
-    getProducts({ limit: 20 }),
+    getProducts({ limit: 20, sort: 'featured' }),
     getArticles({ limit: 20 }),
     getServices({ limit: 20 }),
     getCourses({ limit: 20 }),

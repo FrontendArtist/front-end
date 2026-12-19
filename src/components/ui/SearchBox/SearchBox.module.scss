@@ -11,14 +11,25 @@
 
     /* Glassmorphic backdrop container */
     padding: 0.5rem;
-    background: color-mix(in srgb, var(--color-bg-primary) 65%, transparent);
+    isolation: isolate;
     border: 1px solid color-mix(in srgb, var(--color-text-primary) 20%, transparent);
     border-radius: 60px;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15),
         0 2px 8px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: color-mix(in srgb, var(--color-bg-primary) 65%, transparent);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        z-index: -1;
+        pointer-events: none;
+    }
 
     &:focus-within {
         border-color: var(--color-text-primary);
@@ -90,6 +101,8 @@
 }
 
 .input {
+    position: relative;
+    z-index: 1;
     width: 100%;
     padding: 0.75rem 1.25rem;
     padding-left: 2.5rem;
@@ -97,11 +110,13 @@
     border: none;
     background: transparent;
     color: var(--color-card-text);
+    caret-color: var(--color-card-text);
+    cursor: text;
     font-family: var(--font-iransans);
     font-size: var(--font-md);
     font-weight: var(--font-weight-regular);
     outline: none;
-    transition: all 0.25s ease;
+    transition: none;
 
     &::placeholder {
         color: color-mix(in srgb, var(--color-card-text) 45%, transparent);
@@ -118,6 +133,7 @@
 .clearButton {
     position: absolute;
     left: 0.5rem;
+    z-index: 2;
     background: color-mix(in srgb, var(--color-card-text) 15%, transparent);
     border: none;
     border-radius: 50%;

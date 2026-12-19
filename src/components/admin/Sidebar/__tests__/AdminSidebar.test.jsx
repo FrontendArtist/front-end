@@ -92,11 +92,22 @@ describe('AdminSidebar orders and finance menus', () => {
     expect(screen.queryByRole('link', { name: 'دسته‌بندی‌ها' })).not.toBeInTheDocument();
   });
 
-  test('categories submenu appears under products and marks active route', () => {
+  test('categories and sort submenus appear under products and mark active route', () => {
     mockPath = '/admin/products';
     const view = renderWith([]);
     const productsMenu = screen.getByRole('list', { name: 'زیرمنوی محصولات' });
+    expect(within(productsMenu).getByRole('link', { name: 'چیدمان محصولات' })).toHaveAttribute('href', '/admin/products/sort');
     expect(within(productsMenu).getByRole('link', { name: 'دسته‌بندی‌ها' })).toHaveAttribute('href', '/admin/categories');
+
+    mockPath = '/admin/products/sort';
+    view.rerender(
+      <PermissionsProvider initialPermissions={[]}>
+        <AdminSidebar user={{ name: 'ادمین' }} />
+      </PermissionsProvider>,
+    );
+    expect(screen.getByRole('list', { name: 'زیرمنوی محصولات' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'چیدمان محصولات' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'محصولات' })).not.toHaveAttribute('aria-current');
 
     mockPath = '/admin/categories';
     view.rerender(

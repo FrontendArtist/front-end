@@ -220,6 +220,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
     };
 
     const [stock, setStock] = useState(product?.stock ?? '');
+    const [displayOrder, setDisplayOrder] = useState(product?.displayOrder ?? '');
     const [isAvailable, setIsAvailable] = useState(product?.isAvailable ?? true);
     const [shortDescription, setShortDescription] = useState(product?.shortDescription || '');
     const [specifications, setSpecifications] = useState(() =>
@@ -541,6 +542,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                 ...(hasVariants ? { variants: cleanVariants } : {}),
                 discountPercent: numDiscount,
                 discountUntil: resolvedDiscountUntil,
+                displayOrder: displayOrder !== '' && displayOrder != null ? Number(displayOrder) : null,
                 isAvailable,
                 shortDescription: shortDescription.trim() || null,
                 specifications: cleanSpecs,
@@ -680,6 +682,26 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     disabled={saving}
                                     rows={2}
                                 />
+                            </div>
+
+                            {/* ── رتبه نمایش در فروشگاه ─────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="pf-display-order">رتبه نمایش (۱ تا X)</label>
+                                <input
+                                    id="pf-display-order"
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    className={styles.input}
+                                    value={displayOrder}
+                                    onChange={(e) => setDisplayOrder(e.target.value)}
+                                    placeholder="مثلاً: 1 (اختیاری)"
+                                    dir="ltr"
+                                    disabled={saving}
+                                />
+                                <span className={styles.hint}>
+                                    عدد کوچک‌تر یعنی نمایش زودتر در سورت «پیشنهادی». خالی = انتهای لیست پیشنهادی.
+                                </span>
                             </div>
 
                             {/* ── در دسترس بودن ────────────────────────────── */}
