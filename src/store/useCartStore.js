@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { isSameCartItem, deduplicateCartItems } from '@/lib/cartItemIdentity';
-import { isSameCartKey } from '@/lib/cartItemKey';
+import { isSameCartItem, deduplicateCartItems, getCartItemExternalId } from '@/lib/cartItemIdentity';
+import { isSameCartKey, cartItemType } from '@/lib/cartItemKey';
 import { persist } from 'zustand/middleware';
 import { removeOrderItems } from '@/lib/cartRecovery';
 import { cancelOrdersAfterRemoval } from '@/lib/client/cartRemovalApi';
@@ -79,6 +79,50 @@ export const useCartStore = create(
                 if (get().processedOrders[key]) return false;
                 set({ items: removeOrderItems(get().items, purchased), appliedCoupon: null,
                     processedOrders: { ...get().processedOrders, [key]: true } });
+                return true;
+            },
+            completeBatch: (userId, batchId, purchasedLines) => {
+                if (!userId || !batchId || !Array.isArray(purchasedLines) || purchasedLines.length === 0) return false;
+                const key = `${userId}:batch:${batchId}`;
+                if (get().processedOrders[key]) return false;
+                const normalizeType = (rawType) => {
+                    if (rawType === 'chapter' || rawType === 'course_chapter') return 'course_chapter';
+                    if (rawType === 'product' || !rawType) return 'product';
+                    return 'course';
+                };
+                const purchasedQuantities = new Map();
+                for (const line of purchasedLines) {
+                    const extId = line?.externalId ? String(line.externalId).trim().toLowerCase() : '';
+                    if (!extId) continue;
+                    const pairKey = `${normalizeType(line.type)}:${extId}`;
+                    const qty = Number.isSafeInteger(Number(line.quantity)) && Number(line.quantity) > 0 ? Number(line.quantity) : 1;
+                    purchasedQuantities.set(pairKey, (purchasedQuantities.get(pairKey) || 0) + qty);
+                }
+                if (purchasedQuantities.size === 0) return false;
+                const nextItems = get().items.flatMap((item) => {
+                    const extId = getCartItemExternalId(item);
+                    if (!extId) return [item];
+                    const itemType = normalizeType(cartItemType(item));
+                    const pairKey = `${itemType}:${String(extId).trim().toLowerCase()}`;
+                    const boughtQty = purchasedQuantities.get(pairKey) || 0;
+                    if (boughtQty <= 0) return [item];
+                    const currentQty = Number(item.quantity) || 1;
+                    if (itemType === 'product' && currentQty > boughtQty) {
+                        purchasedQuantities.set(pairKey, 0);
+                        return [{ ...item, quantity: currentQty - boughtQty }];
+                    }
+                    purchasedQuantities.set(pairKey, Math.max(0, boughtQty - currentQty));
+                    return [];
+                });
+                const nextCoupon = nextItems.length === 0
+                    ? null
+                    : (get().appliedCoupon ? { code: get().appliedCoupon.code, pending: true } : null);
+                set({
+                    items: nextItems,
+                    appliedCoupon: nextCoupon,
+                    couponError: '',
+                    processedOrders: { ...get().processedOrders, [key]: true },
+                });
                 return true;
             },
 

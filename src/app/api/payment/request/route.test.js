@@ -7,8 +7,13 @@ import { getServerSession } from 'next-auth';
 import { requestSepToken, SEP_GATEWAY_ACTION_URL } from '@/lib/sepPayment';
 import { getCourseCheckout } from '@/lib/courseCheckoutApi';
 import { purchaseCourseWithByeMoney } from '@/lib/byeMoneyApi';
+import { callByeMoneyCheckoutBatch, isBatchUuid } from '@/lib/checkoutBatchRoute';
 jest.mock('@/lib/courseCheckoutApi', () => ({ getCourseCheckout: jest.fn() }));
 jest.mock('@/lib/byeMoneyApi', () => ({ purchaseCourseWithByeMoney: jest.fn() }));
+jest.mock('@/lib/checkoutBatchRoute', () => ({
+  callByeMoneyCheckoutBatch: jest.fn(),
+  isBatchUuid: (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()),
+}));
 import {
   createGatewayTopUp,
   createAttempt,
@@ -435,5 +440,99 @@ describe('آدرس بازگشت درگاه', () => {
     expect(recordGatewayOutcome).not.toHaveBeenCalled();
     expect(deliverGatewayOutcome).not.toHaveBeenCalled();
     expect(updateAttempt).not.toHaveBeenCalled();
+  });
+});
+
+describe('پرداخت خرید چندمبدأیی (I17 multi_origin_checkout)', () => {
+  const batchId = '11111111-1111-4111-8111-111111111111';
+  const quoteVersion = '22222222-2222-4222-8222-222222222222';
+  const makeReq = (body) => ({ headers: { get: () => 'localhost' }, json: async () => body });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    getServerSession.mockResolvedValue({ user: { id: 7, jwt: 'jwt-mo', phoneNumber: '09120000000' } });
+  });
+
+  test('بدون ایجاد شارژ عمومی، مستقیم با ByeMoney پرداخت از کیف پول را برمی‌گرداند', async () => {
+    callByeMoneyCheckoutBatch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { batch: { batchId, status: 'Paid', syncStatus: 'CommitPending', orders: [] }, topUp: null },
+    });
+
+    const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion, amountNoor: 999 }));
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data).toEqual({
+      success: true,
+      batch: { batchId, status: 'Paid', syncStatus: 'CommitPending', orders: [] },
+      gateway: null,
+    });
+    expect(callByeMoneyCheckoutBatch).toHaveBeenCalledWith({
+      jwt: 'jwt-mo',
+      method: 'POST',
+      path: `/${batchId}/pay`,
+      body: { quoteVersion },
+    });
+    expect(createGatewayTopUp).not.toHaveBeenCalled();
+    expect(requestSepToken).not.toHaveBeenCalled();
+  });
+
+  test('در پاسخ 202 هیچ توکن درگاهی ساخته نمی‌شود', async () => {
+    callByeMoneyCheckoutBatch.mockResolvedValue({
+      ok: true,
+      status: 202,
+      data: { batch: { batchId, status: 'Finalizing' }, topUp: null },
+    });
+
+    const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion }));
+    const data = await response.json();
+
+    expect(response.status).toBe(202);
+    expect(data.gateway).toBeNull();
+    expect(requestSepToken).not.toHaveBeenCalled();
+  });
+
+  test('در کسری کیف پول مبلغ ریالی و resNum منحصراً از پاسخ ByeMoney گرفته می‌شود', async () => {
+    callByeMoneyCheckoutBatch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        batch: { batchId, status: 'AwaitingTopUp' },
+        topUp: { topUpRequestId: 'tu-1', clientReferenceId: 'TR-BATCH-1', amountRial: 750000 },
+      },
+    });
+    findAttempt.mockResolvedValue(null);
+    createAttempt.mockResolvedValue({ resNum: 'TR-BATCH-1', status: 'created', topUpRequestId: 'tu-1', amountRial: 750000 });
+    updateAttempt.mockResolvedValue({ resNum: 'TR-BATCH-1', status: 'token_issued' });
+    requestSepToken.mockResolvedValue({ success: true, token: 'sep-batch-tok' });
+
+    const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion, amountNoor: 1 }));
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(createGatewayTopUp).not.toHaveBeenCalled();
+    expect(createAttempt).toHaveBeenCalledWith({
+      topUpRequestId: 'tu-1',
+      clientReferenceId: 'TR-BATCH-1',
+      amountRial: 750000,
+    });
+    expect(requestSepToken).toHaveBeenCalledWith(expect.objectContaining({
+      amount: 750000,
+      resNum: 'TR-BATCH-1',
+    }));
+    expect(data.gateway).toEqual({
+      token: 'sep-batch-tok',
+      gatewayUrl: SEP_GATEWAY_ACTION_URL,
+      resNum: 'TR-BATCH-1',
+      amount: 750000,
+    });
+  });
+
+  test('درخواست با quoteVersion نامعتبر با 400 رد می‌شود', async () => {
+    const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion: 'bad' }));
+    expect(response.status).toBe(400);
+    expect(callByeMoneyCheckoutBatch).not.toHaveBeenCalled();
   });
 });

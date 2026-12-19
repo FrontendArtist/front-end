@@ -1,23 +1,24 @@
 'use client';
 
-import { prepareCourseCart, purchaseCourseCart } from '@/lib/courseCartApi';
-import { createCheckoutBatch, patchCheckoutBatch } from '@/lib/checkoutBatchApi';
+import {
+    clearStoredBatchId,
+    createCheckoutBatch,
+    getOrCreateBatchId,
+    sameBatchQuote,
+    TERMINAL_BATCH_STATUSES,
+} from '@/lib/checkoutBatchApi';
 import { ensurePaymentConnection } from '@/lib/client/paymentConnection';
 import { invalidateProfileCache } from '@/lib/client/profileClientApi';
-import { getCartItemExternalId } from '@/lib/cartItemIdentity';
-import { useCartStore } from '@/store/useCartStore';
 import { triggerLightUpdate } from '@/store/useLightStore';
 import { useOrdersStore } from '@/store/useOrdersStore';
 import { buyerFacingText } from '@/lib/buyerFacingText';
 
-const inFlightBatches = new Map();
-
-function submitGatewayPayment(payment) {
+function submitGatewayPayment(gateway) {
     const form = document.createElement('form');
     form.method = 'POST';
-    form.action = payment.gatewayUrl || 'https://sep.shaparak.ir/OnlinePG/OnlinePG';
+    form.action = gateway.gatewayUrl || 'https://sep.shaparak.ir/OnlinePG/OnlinePG';
     form.style.display = 'none';
-    for (const [name, value] of [['Token', payment.token], ['GetMethod', '']]) {
+    for (const [name, value] of [['Token', gateway.token], ['GetMethod', '']]) {
         const input = document.createElement('input');
         input.type = 'hidden';
         input.name = name;
@@ -28,146 +29,29 @@ function submitGatewayPayment(payment) {
     form.submit();
 }
 
-function removeGroupItemsFromCart(group) {
-    const committedIds = new Set(
-        (group?.items || []).map((i) => String(i.externalId || i.externalCourseId || '')).filter(Boolean),
-    );
-    if (committedIds.size === 0) return;
-
-    const currentItems = useCartStore.getState().items;
-    for (const item of currentItems) {
-        const extId = getCartItemExternalId(item);
-        if (extId && committedIds.has(String(extId))) {
-            useCartStore.getState().removeItem(item.id, item.type);
-        }
+function redirectToBatchResult(batchId, router) {
+    const target = `/checkout/result?source=noor&batchId=${encodeURIComponent(batchId)}`;
+    if (router?.push) {
+        router.push(target);
+    } else if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
+        window.location.href = target;
     }
-}
-
-async function runFinalizeBatch({ batch, jwt, onlyGroupKeys = null, onProgress = null }) {
-    const allGroups = Array.isArray(batch?.groups) ? batch.groups : [];
-    const targetGroups = allGroups.filter(
-        (g) => g.status === 'pending' && (!onlyGroupKeys || onlyGroupKeys.includes(g.groupKey)),
-    );
-
-    const paidGroups = allGroups.filter((g) => g.status === 'paid');
-    if (targetGroups.length === 0) {
-        return { status: 'completed', paidGroups };
-    }
-
-    for (let index = 0; index < targetGroups.length; index += 1) {
-        const group = targetGroups[index];
-        onProgress?.({
-            index,
-            total: targetGroups.length,
-            group,
-        });
-
-        try {
-            await prepareCourseCart(
-                {
-                    cartId: group.cartId,
-                    items: group.items,
-                    externalCourseIds: group.isDigital
-                        ? group.items.map((i) => i.externalId)
-                        : undefined,
-                    couponCode: group.couponCodeForByeMoney || null,
-                },
-                jwt,
-            );
-
-            await purchaseCourseCart(group.cartId, jwt);
-
-            removeGroupItemsFromCart(group);
-
-            const paidGroup = { ...group, status: 'paid' };
-            paidGroups.push(paidGroup);
-
-            await patchCheckoutBatch(batch.batchId, {
-                action: 'mark_group',
-                groupKey: group.groupKey,
-                groupStatus: 'paid',
-            }).catch(() => null);
-        } catch (error) {
-            const errorMessage = buyerFacingText(error?.message, error?.reason) || 'ثبت این مرسوله با خطا مواجه شد.';
-            const errorCode = error?.code || 'GROUP_PURCHASE_FAILED';
-
-            await patchCheckoutBatch(batch.batchId, {
-                action: 'mark_group',
-                groupKey: group.groupKey,
-                groupStatus: 'failed',
-                errorCode,
-                errorMessage,
-            }).catch(() => null);
-
-            const remainingGroups = targetGroups.slice(index + 1);
-            triggerLightUpdate();
-            invalidateProfileCache();
-            useOrdersStore.getState().invalidateOrders();
-
-            return {
-                status: 'partial_failure',
-                paidGroups,
-                failedGroup: { ...group, status: 'failed', errorCode, errorMessage },
-                remainingGroups,
-            };
-        }
-    }
-
-    useCartStore.getState().removeCoupon();
-    triggerLightUpdate();
-    invalidateProfileCache();
-    useOrdersStore.getState().invalidateOrders();
-
-    return {
-        status: 'completed',
-        paidGroups,
-    };
 }
 
 /**
- * Sequentially registers N independent ByeMoney orders for a prepared checkout batch.
- * Protected by an in-flight lock per batchId against React StrictMode double-effects.
+ * Sends an explicit pay request for a reserved ByeMoney CheckoutBatch quoteVersion.
+ * Never computes shortfall, never writes payment statuses, and never loops over orders.
  */
-export function finalizeCheckoutBatch({ batch, jwt, onlyGroupKeys = null, onProgress = null }) {
-    if (!batch?.batchId || !jwt) {
-        return Promise.reject(new Error('اطلاعات دسته تسویه یا نشست معتبر نیست.'));
-    }
-    const existing = inFlightBatches.get(batch.batchId);
-    if (existing) {
-        return existing;
-    }
-    const promise = runFinalizeBatch({ batch, jwt, onlyGroupKeys, onProgress }).finally(() => {
-        if (inFlightBatches.get(batch.batchId) === promise) {
-            inFlightBatches.delete(batch.batchId);
-        }
-    });
-    inFlightBatches.set(batch.batchId, promise);
-    return promise;
-}
-
-/**
- * Starts unified multi-origin checkout:
- * 1. Creates `checkout-batch` in Strapi (validating address, stock & global coupon).
- * 2. Calls `/api/payment/request` (`multi_origin_checkout`).
- * 3. If wallet covers total, routes to `/checkout/result?source=noor&batchId=...`.
- * 4. If shortfall > 0, redirects user once to SEP gateway.
- */
-export async function startMultiOriginCheckout({
-    items,
-    couponCode = null,
-    jwt,
+export async function payCheckoutBatch({
+    batchId,
+    quoteVersion,
     router = null,
     payOnline = false,
     onStageChange = null,
 }) {
-    if (!jwt) throw new Error('برای ثبت سفارش باید وارد حساب کاربری شوید.');
-    if (!Array.isArray(items) || items.length === 0) {
-        throw new Error('سبد خرید خالی است.');
+    if (!batchId || !quoteVersion) {
+        throw new Error('اطلاعات پیشنهاد قیمت برای پرداخت معتبر نیست.');
     }
-
-    onStageChange?.('preparing');
-    await useCartStore.getState().cancelActiveCartBestEffort?.();
-    const batch = await createCheckoutBatch({ items, couponCode });
 
     if (payOnline) {
         onStageChange?.('gateway');
@@ -179,36 +63,138 @@ export async function startMultiOriginCheckout({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             paymentType: 'multi_origin_checkout',
-            batchId: batch.batchId,
+            batchId,
+            quoteVersion,
         }),
+        cache: 'no-store',
     });
     const payment = await response.json().catch(() => ({}));
     if (!response.ok || !payment.success) {
-        const error = new Error(payment.message || payment.error || 'شروع پرداخت ممکن نیست.');
+        const error = new Error(buyerFacingText(payment.message || payment.error || 'شروع پرداخت ممکن نیست.', payment.code));
         if (payment.code) error.code = payment.code;
-        if (payment.reason) error.reason = payment.reason;
-        if (payment.unavailableItems) error.unavailableItems = payment.unavailableItems;
+        if (payment.batchId) error.batchId = payment.batchId;
+        if (Array.isArray(payment.lines)) error.lines = payment.lines;
         throw error;
     }
 
-    if (payment.paidWithWallet) {
-        const target = `/checkout/result?source=noor&batchId=${encodeURIComponent(batch.batchId)}`;
-        if (router?.push) router.push(target);
-        else if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
-            window.location.href = target;
+    const batch = payment.batch || null;
+    const gateway = payment.gateway || null;
+
+    if (gateway) {
+        if (!gateway.token) {
+            throw new Error('پاسخ درگاه پرداخت معتبر نیست.');
         }
-        return { success: true, paidWithWallet: true, batchId: batch.batchId };
+        submitGatewayPayment(gateway);
+        return {
+            success: true,
+            awaitingPayment: true,
+            batch,
+            gateway,
+        };
     }
 
-    if (!payment.token || !payment.topUpRequestId) {
-        throw new Error('پاسخ درگاه پرداخت معتبر نیست.');
+    if (batch?.status === 'Paid') {
+        triggerLightUpdate();
+        invalidateProfileCache();
+        useOrdersStore.getState().invalidateOrders();
     }
 
-    submitGatewayPayment(payment);
+    const resolvedBatchId = batch?.batchId || batchId;
+    redirectToBatchResult(resolvedBatchId, router);
+
     return {
         success: true,
-        awaitingPayment: true,
-        batchId: batch.batchId,
-        topUpRequestId: payment.topUpRequestId,
+        paidWithWallet: batch?.status === 'Paid',
+        pending: response.status === 202 || batch?.status === 'Finalizing' || batch?.status === 'AwaitingTopUp',
+        batch,
+        gateway: null,
     };
+}
+
+/**
+ * Starts or continues a multi-origin CheckoutBatch via ByeMoney API (I17).
+ * 1. Reuses an already-Ready batch if provided by explicit user confirmation.
+ * 2. Otherwise creates/reuses a stable `batchId` and calls `POST /api/checkout-batches/checkout`.
+ * 3. If reservation quote differs from previewQuote, pauses without charging so user can accept the exact `quoteVersion`.
+ * 4. Calls `/api/payment/request` with `{ paymentType: 'multi_origin_checkout', batchId, quoteVersion }`.
+ */
+export async function startMultiOriginCheckout({
+    userId = null,
+    items,
+    couponCode = null,
+    previewQuote = null,
+    readyBatch = null,
+    router = null,
+    payOnline = false,
+    onStageChange = null,
+}) {
+    if (!Array.isArray(items) || items.length === 0) {
+        throw new Error('سبد خرید خالی است.');
+    }
+
+    let batch = readyBatch;
+    let httpStatus = 200;
+
+    if (!batch || batch.status !== 'Ready' || !batch.quoteVersion) {
+        onStageChange?.('checking_cart');
+        const batchId = getOrCreateBatchId(userId, items, couponCode);
+        try {
+            const result = await createCheckoutBatch({ batchId, items, couponCode });
+            httpStatus = result.status;
+            batch = result.batch;
+        } catch (error) {
+            if (error?.code && ['RESERVATION_EXPIRED', 'ITEM_UNAVAILABLE', 'STOCK_UNAVAILABLE', 'COUPON_INVALID', 'ORIGIN_INVALID', 'ADDRESS_CHANGED', 'ROUTE_CHANGED'].includes(error.code)) {
+                clearStoredBatchId(userId, items, couponCode);
+            }
+            throw error;
+        }
+    }
+
+    if (!batch?.batchId) {
+        throw new Error('پاسخ سامانه مالی برای ثبت رزرو معتبر نیست.');
+    }
+
+    if (TERMINAL_BATCH_STATUSES.has(batch.status)) {
+        clearStoredBatchId(userId, items, couponCode);
+        if (batch.status === 'Paid' || batch.status === 'Review') {
+            redirectToBatchResult(batch.batchId, router);
+        }
+        return { success: false, terminal: true, batch };
+    }
+
+    if (httpStatus === 202 || batch.status === 'Preparing') {
+        redirectToBatchResult(batch.batchId, router);
+        return { success: true, pending: true, batch };
+    }
+
+    if (batch.status === 'AwaitingTopUp' || batch.status === 'Finalizing') {
+        redirectToBatchResult(batch.batchId, router);
+        return { success: true, pending: true, batch };
+    }
+
+    if (batch.status !== 'Ready' || !batch.quoteVersion) {
+        throw new Error('دسته سفارش برای پرداخت آماده نیست. لطفاً وضعیت را دوباره بررسی کنید.');
+    }
+
+    if (!previewQuote || !sameBatchQuote(previewQuote, batch.quote)) {
+        return {
+            success: false,
+            quoteChanged: true,
+            batch,
+        };
+    }
+
+    const outcome = await payCheckoutBatch({
+        batchId: batch.batchId,
+        quoteVersion: batch.quoteVersion,
+        router,
+        payOnline,
+        onStageChange,
+    });
+
+    if (outcome.batch && TERMINAL_BATCH_STATUSES.has(outcome.batch.status)) {
+        clearStoredBatchId(userId, items, couponCode);
+    }
+
+    return outcome;
 }
