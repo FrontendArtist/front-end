@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import MessagesList from '@/modules/profile/MessagesList';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import { useUserMessagesStore } from '@/store/useUserMessagesStore';
 import styles from './messages.module.scss';
 
@@ -52,17 +53,16 @@ function MessagesContent() {
             )}
 
             {!isLoading && error && (
-                <div className={styles.messagesPage__error}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <path d="M12 8v4M12 16h.01" />
-                    </svg>
-                    {error}
-                </div>
+                <StatusMessage
+                    variant="error"
+                    size="sm"
+                    title={error}
+                />
             )}
 
             {!isLoading && !error && messages.length === 0 && (
                 <EmptyState
+                    icon="messages"
                     title="پیامی وجود ندارد"
                     description="هنوز هیچ پیامی ارسال نکرده‌اید"
                     actionLabel="ارسال پیام"

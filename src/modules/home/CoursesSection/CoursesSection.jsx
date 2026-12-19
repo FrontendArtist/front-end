@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import CourseCard from '@/components/cards/CourseCard/CourseCard';
 import BaseSlider from '@/components/layout/BaseSlider/BaseSlider';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './CoursesSection.module.scss';
 
 /**
@@ -38,7 +39,14 @@ const CoursesSection = ({ data = [], serverError = false }) => {
               مشاهده همه
             </Link>
           </header>
-          <p className={styles.emptyState} style={{ color: 'var(--color-error)' }}>ارتباط با سرور برقرار نشد.</p>
+          <StatusMessage
+            variant="error"
+            icon="wifi-off"
+            size="sm"
+            title="ارتباط با سرور برقرار نشد"
+            description="دریافت فهرست دوره‌ها با اختلال موقت مواجه شد."
+            showRetry
+          />
         </div>
       </section>
     );
@@ -54,7 +62,13 @@ const CoursesSection = ({ data = [], serverError = false }) => {
               مشاهده همه
             </Link>
           </header>
-          <p className={styles.emptyState}>در حال حاضر دوره‌ای در دسترس نیست</p>
+          <StatusMessage
+            variant="empty"
+            icon="courses"
+            size="sm"
+            title="در حال حاضر دوره‌ای در دسترس نیست"
+            description="دوره‌های آموزشی جدید به‌زودی در این بخش منتشر می‌شوند."
+          />
         </div>
       </section>
     );

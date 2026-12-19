@@ -9,6 +9,7 @@ import { useDisplayRate } from '@/context/DisplayRateContext';
 import { formatTomanHint } from '@/lib/formatters';
 import LightTopUpModal from '@/components/ui/LightTopUpModal/LightTopUpModal';
 import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './WalletHistory.module.scss';
 
 const PAGE_SIZE = 20;
@@ -172,9 +173,18 @@ export default function WalletHistory() {
                         <span>در حال بارگذاری…</span>
                     </div>
                 ) : error && items.length === 0 ? (
-                    <div className={styles.wallet__error} role="alert">{error}</div>
+                    <StatusMessage
+                        variant="error"
+                        size="sm"
+                        title={error}
+                    />
                 ) : items.length === 0 ? (
-                    <div className={styles.wallet__empty}>هنوز تراکنشی در کیف نور شما ثبت نشده است.</div>
+                    <StatusMessage
+                        variant="empty"
+                        icon="wallet"
+                        size="sm"
+                        title="هنوز تراکنشی در کیف نور شما ثبت نشده است"
+                    />
                 ) : (
                     <>
                         <ul className={styles.wallet__list}>

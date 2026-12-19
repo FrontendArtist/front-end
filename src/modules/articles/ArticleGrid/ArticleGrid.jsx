@@ -6,7 +6,7 @@ import ArticleCard from '@/components/cards/ArticleCard/ArticleCard';
 import CardSkeletonVertical from '@/components/ui/Skeleton/CardSkeletonVertical';
 import SortControls from '@/components/ui/SortControls/SortControls';
 import ArticleCategoryFilter from '@/modules/articles/components/ArticleCategoryFilter';
-import EmptyState from '@/components/ui/EmptyState/EmptyState';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import { ARTICLES_PAGE_SIZE } from '@/lib/constants';
 import styles from './ArticleGrid.module.scss';
 
@@ -139,7 +139,25 @@ const ArticleGrid = ({ initialArticles, categories = [], activeSlug = '', initia
       />
 
       {(!isLoading && articles.length === 0) ? (
-        <EmptyState title="هیچ مقاله‌ای با این مشخصات یافت نشد" />
+        <StatusMessage
+          variant={activeSlug ? 'search' : 'empty'}
+          icon="articles"
+          title="هیچ مقاله‌ای با این مشخصات یافت نشد"
+          description={
+            activeSlug
+              ? 'در این دسته‌بندی مقاله‌ای ثبت نشده است.'
+              : 'در حال حاضر مقاله‌ای برای نمایش وجود ندارد.'
+          }
+          action={
+            activeSlug
+              ? {
+                  label: 'مشاهده همه مقالات',
+                  href: '/articles',
+                  variant: 'secondary',
+                }
+              : undefined
+          }
+        />
       ) : (
         <>
           {/* 5. جایگزینی دکمه‌های قدیمی با کامپوننت جدید */}

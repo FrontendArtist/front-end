@@ -6,11 +6,12 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { Play, Pause, User, Loader2, ChevronDown, BookOpen, Tag } from 'lucide-react';
+import { Play, Pause, User, Loader2, ChevronDown, Tag } from 'lucide-react';
 import { getRazaviAudioUrl } from '@/utils/quranAudio';
 import { RECITERS_LIST, DEFAULT_RECITER } from '@/utils/quranReciters';
 import VerseCard from './VerseCard';
 import QuranAudioPlayer from './QuranAudioPlayer';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './SurahViewer.module.scss';
 
 /**
@@ -790,10 +791,12 @@ export default function SurahViewer({
             );
           })
         ) : (
-          <div className={styles.emptyState}>
-            <BookOpen size={32} aria-hidden="true" />
-            <p>هیچ آیه‌ای با تفسیر اختصاصی در این بخش یافت نشد.</p>
-          </div>
+          <StatusMessage
+            variant="empty"
+            icon="quran"
+            size="sm"
+            title="هیچ آیه‌ای با تفسیر اختصاصی در این بخش یافت نشد."
+          />
         )}
       </section>
 

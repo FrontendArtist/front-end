@@ -6,7 +6,6 @@ import {
     Send,
     Star,
     User,
-    Sparkles,
     CheckCircle2,
     AlertCircle,
     Loader2,
@@ -19,6 +18,7 @@ import {
 import useAuthStore from '@/store/authStore';
 import CommentItem from './CommentItem';
 import CardSkeletonHorizontal from '@/components/ui/Skeleton/CardSkeletonHorizontal';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import { useCommentsManager } from './hooks/useCommentsManager';
 import { toPersianDigits } from './commentUtils';
 import styles from './CommentsSection.module.scss';
@@ -389,13 +389,13 @@ const CommentsSection = ({ entityType, entityId, initialComments = [] }) => {
                         <CardSkeletonHorizontal />
                     </div>
                 ) : comments.length === 0 ? (
-                    <div className={styles.emptyState}>
-                        <div className={styles.emptyIconWrapper}>
-                            <Sparkles className={styles.emptyIcon} />
-                        </div>
-                        <h3 className={styles.emptyTitle}>هنوز نظری ثبت نشده است</h3>
-                        <p className={styles.emptySubtext}>اولین نفری باشید که دیدگاه خود را به اشتراک می‌گذارد!</p>
-                    </div>
+                    <StatusMessage
+                        variant="empty"
+                        icon="sparkles"
+                        size="sm"
+                        title="هنوز نظری ثبت نشده است"
+                        description="اولین نفری باشید که دیدگاه خود را به اشتراک می‌گذارد!"
+                    />
                 ) : (
                     <>
                         <div className={styles.commentsTree}>

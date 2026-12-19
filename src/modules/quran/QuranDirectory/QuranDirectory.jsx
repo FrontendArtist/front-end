@@ -9,6 +9,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Search, X, BookOpen, ChevronLeft, Sparkles, Tag, Layers } from 'lucide-react';
 import { SURAHS_DATA } from '@/utils/quranSurahsData';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './QuranDirectory.module.scss';
 
 /**
@@ -297,24 +298,26 @@ export default function QuranDirectory({ tafsirSurahs = [], quranSubjects = [] }
                 );
               })
             ) : searchQuery.trim() ? (
-              <div className={styles.emptyState}>
-                <BookOpen size={48} aria-hidden="true" color="var(--color-text-primary)" />
-                <h3>سوره‌ای با این مشخصات یافت نشد</h3>
-                <p>لطفاً عبارت دیگری را جستجو نمایید یا جستجو را پاک کنید.</p>
-                <button
-                  type="button"
-                  className={styles.resetBtn}
-                  onClick={() => setSearchQuery('')}
-                >
-                  پاک کردن جستجو
-                </button>
-              </div>
+              <StatusMessage
+                variant="search"
+                icon="quran"
+                title="سوره‌ای با این مشخصات یافت نشد"
+                description="لطفاً عبارت دیگری را جستجو نمایید یا جستجو را پاک کنید."
+                action={{
+                  label: 'پاک کردن جستجو',
+                  onClick: () => setSearchQuery(''),
+                  variant: 'secondary',
+                }}
+                className={styles.gridSpanFull}
+              />
             ) : (
-              <div className={styles.emptyState}>
-                <BookOpen size={48} aria-hidden="true" color="var(--color-text-primary)" />
-                <h3>هنوز سوره‌ای ثبت نشده است</h3>
-                <p>در حال حاضر هیچ سوره‌ای از دیتابیس دریافت نشد.</p>
-              </div>
+              <StatusMessage
+                variant="empty"
+                icon="quran"
+                title="هنوز سوره‌ای ثبت نشده است"
+                description="در حال حاضر هیچ سوره‌ای از دیتابیس دریافت نشد."
+                className={styles.gridSpanFull}
+              />
             )}
           </main>
 
@@ -377,26 +380,26 @@ export default function QuranDirectory({ tafsirSurahs = [], quranSubjects = [] }
               </Link>
             ))
           ) : searchQuery.trim() ? (
-            <div className={styles.emptyState}>
-              <Tag size={48} aria-hidden="true" color="var(--color-text-primary)" />
-              <h3>موضوعی با این عنوان یافت نشد</h3>
-              <p>لطفاً عبارت دیگری را جستجو نمایید یا جستجو را پاک کنید.</p>
-              <button
-                type="button"
-                className={styles.resetBtn}
-                onClick={() => setSearchQuery('')}
-              >
-                پاک کردن جستجو
-              </button>
-            </div>
+            <StatusMessage
+              variant="search"
+              icon="tag"
+              title="موضوعی با این عنوان یافت نشد"
+              description="لطفاً عبارت دیگری را جستجو نمایید یا جستجو را پاک کنید."
+              action={{
+                label: 'پاک کردن جستجو',
+                onClick: () => setSearchQuery(''),
+                variant: 'secondary',
+              }}
+              className={styles.gridSpanFull}
+            />
           ) : (
-            <div className={styles.emptyState}>
-              <Tag size={48} aria-hidden="true" color="var(--color-text-primary)" />
-              <h3>هنوز موضوعی ثبت نشده است</h3>
-              <p>
-                می‌توانید از پنل مدیریت استراپی در بخش QuranSubject موضوعات جدید اضافه کرده و به آیات متصل نمایید.
-              </p>
-            </div>
+            <StatusMessage
+              variant="empty"
+              icon="tag"
+              title="هنوز موضوعی ثبت نشده است"
+              description="در حال حاضر موضوعی برای نمایش در این بخش ثبت نشده است."
+              className={styles.gridSpanFull}
+            />
           )}
         </main>
       )}

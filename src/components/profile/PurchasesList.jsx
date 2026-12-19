@@ -11,6 +11,7 @@ import { findPurchasedCourseInCatalog, resolvePurchasedCourseHref, resolvePurcha
 import { isChapterOrderItem } from '@/lib/courseAccessUtils';
 import CardSkeletonHorizontal from '@/components/ui/Skeleton/CardSkeletonHorizontal';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './PurchasesList.module.scss';
 
 export default function PurchasesList() {
@@ -270,11 +271,13 @@ export default function PurchasesList() {
             <h2 className={styles.purchases__title}>خریدهای من</h2>
 
             {courses.length === 0 && products.length === 0 ? (
-                <div className={styles.purchases__empty}>
-                    <p>{isRetrying
-                        ? 'در حال به‌روزرسانی فهرست خریدها…'
-                        : 'شما تاکنون محصول یا دوره‌ای خریداری نکرده‌اید.'}</p>
-                </div>
+                <StatusMessage
+                    variant="empty"
+                    icon="products"
+                    size="sm"
+                    title={isRetrying ? 'در حال به‌روزرسانی فهرست خریدها…' : 'خریدی ثبت نشده است'}
+                    description={isRetrying ? undefined : 'شما تاکنون محصول یا دوره‌ای خریداری نکرده‌اید.'}
+                />
             ) : (
                 <>
                     {courses.length > 0 && (

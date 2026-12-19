@@ -5,7 +5,7 @@ import { MapPin, ChevronDown, Check, ArrowUpDown, X } from 'lucide-react';
 import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import CardSkeletonVertical from '@/components/ui/Skeleton/CardSkeletonVertical';
 import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
-import EmptyState from '@/components/ui/EmptyState/EmptyState';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
 import { DEFAULT_PRODUCT_SORT, PRODUCT_SORT_OPTIONS } from '@/lib/productSort';
 import styles from './ProductGrid.module.scss';
@@ -359,18 +359,25 @@ const ProductGrid = ({
       )}
 
       {(!isLoading && products.length === 0) ? (
-        <div className={styles.emptyWrap}>
-          <EmptyState title="هیچ محصولی یافت نشد" />
-          {activeOrigin && typeof onOriginChange === 'function' && (
-            <button
-              type="button"
-              className={styles.resetOriginButton}
-              onClick={() => onOriginChange('')}
-            >
-              حذف فیلتر شهر
-            </button>
-          )}
-        </div>
+        <StatusMessage
+          variant={activeOrigin ? 'search' : 'empty'}
+          icon="products"
+          title="هیچ محصولی یافت نشد"
+          description={
+            activeOrigin
+              ? 'برای شهر انتخاب‌شده محصولی موجود نیست. می‌توانید فیلتر شهر را حذف کنید.'
+              : 'در حال حاضر محصولی در این بخش ثبت نشده است.'
+          }
+          action={
+            activeOrigin && typeof onOriginChange === 'function'
+              ? {
+                  label: 'حذف فیلتر شهر',
+                  onClick: () => onOriginChange(''),
+                  variant: 'secondary',
+                }
+              : undefined
+          }
+        />
       ) : (
         <>
           <div className={styles.grid}>

@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
+import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import { useAccountOrders } from '@/hooks/useAccountOrders';
 import { formatPriceWithCurrency } from '@/lib/formatters';
 import styles from './OrdersList.module.scss';
@@ -195,16 +196,14 @@ export default function OrdersList({ limit }) {
 
     if (error) {
         return (
-            <div className={styles.orders__error} role="alert">
-                <p>{error}</p>
-                <button
-                    type="button"
-                    className={styles.orders__retryBtn}
-                    onClick={() => fetchOrders(true)}
-                >
-                    تلاش مجدد
-                </button>
-            </div>
+            <StatusMessage
+                variant="error"
+                icon="wifi-off"
+                title="خطا در دریافت سفارشات"
+                description={error}
+                showRetry
+                onRetry={() => fetchOrders(true)}
+            />
         );
     }
 
@@ -223,20 +222,18 @@ export default function OrdersList({ limit }) {
                         <span>امکان دریافت خریدهای جدید از سامانه مالی وجود ندارد؛ در حال حاضر فقط سفارش‌های استراپی نمایش داده می‌شوند.</span>
                     </div>
                 )}
-                <div className={styles.orders__empty}>
-                    <div className={styles.orders__emptyIcon}>
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="9" cy="21" r="1" />
-                            <circle cx="20" cy="21" r="1" />
-                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                        </svg>
-                    </div>
-                    <h2 className={styles.orders__emptyTitle}>سفارشی ثبت نشده است</h2>
-                    <p className={styles.orders__emptyDesc}>شما تاکنون هیچ دوره‌ای ثبت نام نکرده‌اید یا سفارشی نداشته‌اید.</p>
-                    <Link href="/courses" className={styles.orders__shopBtn}>
-                        مشاهده دوره‌ها
-                    </Link>
-                </div>
+                <StatusMessage
+                    variant="empty"
+                    icon="orders"
+                    headingAs="h2"
+                    title="سفارشی ثبت نشده است"
+                    description="شما تاکنون هیچ دوره‌ای ثبت نام نکرده‌اید یا سفارشی نداشته‌اید."
+                    action={{
+                        label: 'مشاهده دوره‌ها',
+                        href: '/courses',
+                        variant: 'primary',
+                    }}
+                />
             </div>
         );
     }
