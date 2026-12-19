@@ -8,7 +8,7 @@ $breakpoint-2xl: 1440px;
 $breakpoint-xl: 1280px;
 $breakpoint-lg: 1024px;
 $breakpoint-md: 768px;
-$breakpoint-sm: 576px;
+$breakpoint-sm: 440px;
 
 @mixin respond($breakpoint) {
   @if $breakpoint ==2xl {
@@ -112,7 +112,7 @@ $breakpoint-sm: 576px;
   @include respond(md) {
     // ≤768px
     max-width: 100%; // از اینجا فلوئید می‌شه
-    padding-inline: var(--space-container-x-laptop);
+    padding-inline: 30px;
   }
 
   @include respond(sm) {
@@ -207,14 +207,14 @@ $breakpoint-sm: 576px;
  */
 @mixin card-title {
   color: var(--color-text-primary);
-  font-size: var(--font-md);
+  font-size: var(--font-sm);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-md);
   margin: 0;
   @include hover-transition;
 
   @include respond(md) {
-    font-size: var(--font-md);
+    font-size: var(--font-xs);
   }
 }
 

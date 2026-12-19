@@ -9,7 +9,16 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation } from 'swiper/modules';
 import styles from './BaseSlider.module.scss';
 
-const BaseSlider = ({ items, renderItem, loop = false, slidesPerView = 4, breakpoints }) => {
+const BaseSlider = ({
+  items,
+  renderItem,
+  loop = false,
+  slidesPerView = 4,
+  breakpoints,
+  initialSlide = 0,
+  onSwiper,
+  onSlideChange,
+}) => {
   const [isLocked, setIsLocked] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
 
@@ -66,9 +75,12 @@ const BaseSlider = ({ items, renderItem, loop = false, slidesPerView = 4, breakp
         <Swiper
           modules={[Navigation]}
           loop={loop}
+          initialSlide={initialSlide}
           watchOverflow={true}
           breakpoints={swiperBreakpoints}
           className={styles.swiper}
+          onSwiper={onSwiper}
+          onSlideChange={onSlideChange}
           onBeforeInit={(swiper) => {
             swiper.params.navigation.prevEl = prevRef.current;
             swiper.params.navigation.nextEl = nextRef.current;

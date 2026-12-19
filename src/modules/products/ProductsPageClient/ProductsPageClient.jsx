@@ -54,7 +54,7 @@ export default function ProductsPageClient({
 
     const basePath = buildBasePath(catSlug, '');
     const query = params.toString();
-    router.push(query ? `${basePath}?${query}` : basePath);
+    router.push(query ? `${basePath}?${query}` : basePath, { scroll: false });
   };
 
   const handleSelectSub = (subSlug) => {
