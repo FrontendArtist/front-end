@@ -531,19 +531,23 @@ summary.cardTitle {
 
     >div {
         display: flex;
+        align-items: baseline;
         gap: 10px;
         font-size: var(--font-sm);
 
         @include respond(md) {
             flex-direction: column;
+            align-items: stretch;
             gap: 2px;
         }
     }
 
     dt {
-        flex: 0 0 64px;
+        flex: 0 0 80px;
         color: var(--color-card-text);
         opacity: 0.75;
+        line-height: 1.9;
+        white-space: nowrap;
 
         @include respond(md) {
             flex: none;

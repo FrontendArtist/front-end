@@ -41,9 +41,70 @@ import { quotedShippingAddress, quotedShippingOriginText } from '@/lib/shippingO
 import { isFullAddressLongEnough } from '@/lib/fullAddress';
 import { buyerFacingText } from '@/lib/buyerFacingText';
 import { groupCartItems } from '@/lib/cartGrouping';
-import { previewCheckoutBatch, getActiveCheckoutBatch, patchCheckoutBatch, hydrateCartItemOrigins } from '@/lib/checkoutBatchApi';
-import { getTopUpCheckout } from '@/lib/courseCheckoutApi';
+import {
+    previewCheckoutBatch,
+    getActiveCheckoutBatch,
+    cancelCheckoutBatch,
+    hydrateCartItemOrigins,
+    getBatchReasonMessage,
+    ACTIVE_BATCH_STATUSES,
+} from '@/lib/checkoutBatchApi';
 import { startMultiOriginCheckout } from '@/lib/multiOriginCheckoutOrchestrator';
+
+function normalizeBatchPreviewData(payload) {
+    const quote = payload?.quote || payload;
+    if (!quote || typeof quote !== 'object') return null;
+    const totals = quote.totals || {};
+    const groups = Array.isArray(quote.groups)
+        ? quote.groups.map((g) => {
+            const isDigital = g.groupKey === 'digital' || !g.shippingOriginId;
+            const gTotals = g.totals || {};
+            return {
+                ...g,
+                isDigital,
+                originLabel: isDigital
+                    ? 'اقلام دیجیتال / دوره‌ها'
+                    : (g.shippingOriginLabel || g.shippingOriginId || 'مبدأ ارسال'),
+                shippingAmountInNoor: Number(gTotals.shippingAmountInNoor ?? 0),
+                quotedItems: Array.isArray(g.items) ? g.items : [],
+            };
+        })
+        : [];
+    return {
+        route: payload?.route || 'Batch',
+        quote,
+        couponCode: quote.couponCode ?? null,
+        addressVersion: quote.addressVersion ?? null,
+        groups,
+        originalTotalInNoor: Number(totals.originalTotalInNoor ?? 0),
+        itemDiscountInNoor: Number(totals.itemDiscountInNoor ?? 0),
+        couponDiscountInNoor: Number(totals.couponDiscountInNoor ?? 0),
+        shippingAmountInNoor: Number(totals.shippingAmountInNoor ?? 0),
+        priceInNoor: Number(totals.priceInNoor ?? 0),
+    };
+}
+
+function formatBatchErrorWithLines(err, cartItems) {
+    const base = getBatchReasonMessage(err?.code) || buyerFacingText(err?.message, err?.reason || err?.code) || 'خطا در فرآیند پرداخت. لطفاً مجدداً تلاش کنید.';
+    const lines = Array.isArray(err?.lines) ? err.lines : [];
+    if (lines.length === 0) return base;
+    const itemTitles = new Map();
+    for (const item of Array.isArray(cartItems) ? cartItems : []) {
+        const extId = getCartItemExternalId(item);
+        if (extId) itemTitles.set(String(extId).toLowerCase(), item.title || extId);
+    }
+    const details = lines
+        .map((line) => {
+            const key = String(line?.externalId || '').toLowerCase();
+            const title = itemTitles.get(key) || line?.externalId || 'قلم سبد';
+            if (typeof line?.availableQuantity === 'number') {
+                return `«${title}» (موجودی: ${formatPrice(line.availableQuantity)})`;
+            }
+            return `«${title}»`;
+        })
+        .join('، ');
+    return `${base} ${details}`;
+}
 
 function isAddressError(message) {
     if (typeof message !== 'string' || !message.trim()) return false;
@@ -217,7 +278,12 @@ export default function CartPage() {
     const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
     const [addressModalMode, setAddressModalMode] = useState('edit');
     const [activeBatch, setActiveBatch] = useState(null);
-    const { groups: cartGroups, isMultiGroup } = groupCartItems(items);
+    const [isCancellingBatch, setIsCancellingBatch] = useState(false);
+    const [pendingReadyBatch, setPendingReadyBatch] = useState(null);
+    const [serverBatchRoute, setServerBatchRoute] = useState(false);
+    const { groups: cartGroups, isMultiGroup: localIsMultiGroup } = groupCartItems(items);
+    const isMultiGroup = localIsMultiGroup || serverBatchRoute;
+    const isPendingReadyCurrent = Boolean(pendingReadyBatch && pendingReadyBatch.key === (preview?.key ?? null));
     const openAddressModal = (mode = 'edit') => {
         setAddressModalMode(mode);
         setIsAddressModalOpen(true);
@@ -243,45 +309,41 @@ export default function CartPage() {
         return () => controller.abort();
     }, [hasPhysicalProducts, physicalItemIdsKey]);
 
-    // بررسی وجود دسته تسویه ناتمام (پس از پرداخت بانکی موفق یا بسته شدن تب در میانه ثبت سفارش‌ها)
+    // بررسی وجود دسته تسویه فعال از API بای‌مانی (فقط خواندنی)
     useEffect(() => {
         if (status !== 'authenticated' || !session?.user?.jwt || typeof fetch !== 'function') {
             setActiveBatch(null);
             return;
         }
         const controller = new AbortController();
-        const jwt = session.user.jwt;
         getActiveCheckoutBatch(controller.signal)
-            .then(async (batch) => {
+            .then((batch) => {
                 if (controller.signal.aborted) return;
-                if (!batch?.batchId) {
-                    setActiveBatch(null);
-                    return;
-                }
-                if (batch.status === 'processing' || batch.status === 'partial') {
+                if (batch?.batchId && ACTIVE_BATCH_STATUSES.has(batch.status)) {
                     setActiveBatch(batch);
-                    return;
+                } else {
+                    setActiveBatch(null);
                 }
-                if (batch.status === 'awaiting_topup' && batch.topUpRequestId) {
-                    try {
-                        const topUp = await getTopUpCheckout(batch.topUpRequestId, jwt, controller.signal);
-                        if (controller.signal.aborted) return;
-                        if (topUp?.topUpStatus === 'Confirmed' || topUp?.isUnderReview || topUp?.topUpStatus === 'UnderReview') {
-                            setActiveBatch(batch);
-                            return;
-                        }
-                        if (['Rejected', 'Unresolved', 'ManuallyRefunded'].includes(topUp?.topUpStatus)) {
-                            patchCheckoutBatch(batch.batchId, { action: 'cancel' }).catch(() => null);
-                        }
-                    } catch {
-                        // اگر استعلام وضعیت شارژ موقتاً در دسترس نبود، بنر کاذب نمایش نمی‌دهیم
-                    }
-                }
-                setActiveBatch(null);
             })
             .catch(() => {});
         return () => controller.abort();
-    }, [status, session?.user?.jwt]);
+    }, [status, session?.user?.jwt, previewRevision]);
+
+    const handleCancelActiveBatch = async () => {
+        if (!activeBatch?.batchId || isCancellingBatch) return;
+        setIsCancellingBatch(true);
+        setErrorMessage(null);
+        try {
+            await cancelCheckoutBatch(activeBatch.batchId);
+            setActiveBatch(null);
+            setPendingReadyBatch(null);
+            setPreviewRevision((rev) => rev + 1);
+        } catch (err) {
+            setErrorMessage(buyerFacingText(err?.message, err?.code) || 'انصراف از خرید قبلی ممکن نیست.');
+        } finally {
+            setIsCancellingBatch(false);
+        }
+    };
 
     // دریافت آدرس کاربر از پروفایل در صورت وجود کالای فیزیکی در سبد
     useEffect(() => {
@@ -430,11 +492,89 @@ export default function CartPage() {
             return;
         }
         const controller = new AbortController();
+        const runSingleCartPreview = () => {
+            const addressVersion = profileAddressVersion(hasPhysicalProducts, userAddress);
+            const existingId = getExistingCourseCartId(session.user.id, null, couponCode, courseCartRevision, parsedItems, addressVersion);
+            const loadPreview = async () => {
+                if (existingId) {
+                    try {
+                        const existing = await getCourseCart(existingId, session.user.jwt, controller.signal);
+                        if (['Paid', 'AwaitingTopUp'].includes(existing.status) || existing.isUnderReview || existing.topUpStatus === 'UnderReview' ||
+                            (existing.status === 'Ready' && new Date(existing.expiresAtUtc).getTime() > Date.now() &&
+                                matchesActiveCartSelection(existing, parsedItems, couponCode, hasPhysicalProducts, userAddress))) {
+                            return existing;
+                        }
+                    } catch (error) {
+                        if (controller.signal.aborted || error.code !== 'CART_NOT_FOUND') throw error;
+                    }
+                }
+                let active = null;
+                if (typeof getActiveCourseCart === 'function') {
+                    try {
+                        active = await getActiveCourseCart(session.user.jwt, controller.signal, session.user.id);
+                        if (active && matchesActiveCartSelection(active, parsedItems, couponCode, hasPhysicalProducts, userAddress)) {
+                            const isReusableReady = active.status === 'Ready' && new Date(active.expiresAtUtc).getTime() > Date.now();
+                            if (isReusableReady || active.status === 'AwaitingTopUp') {
+                                adoptActiveCourseCart?.(session.user.id, active, parsedItems, couponCode, courseCartRevision, addressVersion);
+                                return active;
+                            }
+                        }
+                    } catch (error) {
+                        if (controller.signal.aborted) throw error;
+                    }
+                }
+                // آدرس عوض شده ولی اقلام همان است؛ رزرو Ready قبلی موجودی و کوپن را گرفته و پیش‌نمایش استرپی را می‌بندد.
+                const sameSelection = active && matchesActiveCartSelection(active, parsedItems, couponCode, false, userAddress);
+                const addressMatches = !hasPhysicalProducts || matchesActiveCartSelection(active, parsedItems, couponCode, true, userAddress);
+                if (active?.status === 'Ready' && userAddress && sameSelection && !addressMatches) {
+                    await useCartStore.getState().cancelActiveCartBestEffort?.();
+                }
+                return previewCourseCart({ items: parsedItems, couponCode }, session.user.jwt, controller.signal);
+            };
+            return loadPreview()
+                .then(data => {
+                    if (controller.signal.aborted) return;
+                    const isUnderReview = isUnderReviewCart(data);
+                    if (couponCode && !['Failed', 'Expired'].includes(data.status)) {
+                        useCartStore.getState().applyCoupon({ code: couponCode,
+                            discountAmount: data.couponDiscountInNoor, awaitingQuote: false });
+                    }
+                    if (['Failed', 'Expired'].includes(data.status) && !isUnderReview) {
+                        setCheckoutPreview({ key: previewKey, error: 'پرداخت سبد تکمیل نشده است. برای بررسی امکان پرداخت مجدد روی همین سبد، بررسی دوباره را بزنید.' });
+                    } else setCheckoutPreview({
+                        key: previewKey,
+                        data: data && typeof data === 'object'
+                            ? { ...data, shippingRuleLabel: buyerFacingText(data.shippingRuleLabel) }
+                            : data,
+                    });
+                })
+                .catch(error => {
+                    if (controller.signal.aborted) return;
+                    if (error?.reason === 'MULTIPLE_ORIGINS') {
+                        setServerBatchRoute(true);
+                        return;
+                    }
+                    const message = buyerFacingText(error.message, error.reason);
+                    if (couponCode) {
+                        useCartStore.setState({ appliedCoupon: null, couponError: message });
+                    }
+                    setCheckoutPreview({ key: previewKey, error: message });
+                });
+        };
         if (isMultiGroup) {
             previewCheckoutBatch({ items: parsedItems, couponCode }, controller.signal)
-                .then((data) => {
+                .then((payload) => {
                     if (controller.signal.aborted) return;
-                    if (couponCode && !data.couponError) {
+                    if (payload?.route === 'Cart') {
+                        setServerBatchRoute(false);
+                        return runSingleCartPreview();
+                    }
+                    const data = normalizeBatchPreviewData(payload);
+                    if (!data) {
+                        setCheckoutPreview({ key: previewKey, error: 'پاسخ پیش‌نمایش سبد معتبر نیست.' });
+                        return;
+                    }
+                    if (couponCode) {
                         useCartStore.getState().applyCoupon({
                             code: couponCode,
                             discountAmount: data.couponDiscountInNoor,
@@ -445,77 +585,15 @@ export default function CartPage() {
                 })
                 .catch((error) => {
                     if (controller.signal.aborted) return;
-                    const message = buyerFacingText(error.message, error.reason);
-                    if (couponCode) {
+                    const message = formatBatchErrorWithLines(error, items);
+                    if (couponCode && error?.code === 'COUPON_INVALID') {
                         useCartStore.setState({ appliedCoupon: null, couponError: message });
                     }
                     setCheckoutPreview({ key: previewKey, error: message });
                 });
             return () => controller.abort();
         }
-        const addressVersion = profileAddressVersion(hasPhysicalProducts, userAddress);
-        const existingId = getExistingCourseCartId(session.user.id, null, couponCode, courseCartRevision, parsedItems, addressVersion);
-        const loadPreview = async () => {
-            if (existingId) {
-                try {
-                    const existing = await getCourseCart(existingId, session.user.jwt, controller.signal);
-                    if (['Paid', 'AwaitingTopUp'].includes(existing.status) || existing.isUnderReview || existing.topUpStatus === 'UnderReview' ||
-                        (existing.status === 'Ready' && new Date(existing.expiresAtUtc).getTime() > Date.now() &&
-                            matchesActiveCartSelection(existing, parsedItems, couponCode, hasPhysicalProducts, userAddress))) {
-                        return existing;
-                    }
-                } catch (error) {
-                    if (controller.signal.aborted || error.code !== 'CART_NOT_FOUND') throw error;
-                }
-            }
-            let active = null;
-            if (typeof getActiveCourseCart === 'function') {
-                try {
-                    active = await getActiveCourseCart(session.user.jwt, controller.signal, session.user.id);
-                    if (active && matchesActiveCartSelection(active, parsedItems, couponCode, hasPhysicalProducts, userAddress)) {
-                        const isReusableReady = active.status === 'Ready' && new Date(active.expiresAtUtc).getTime() > Date.now();
-                        if (isReusableReady || active.status === 'AwaitingTopUp') {
-                            adoptActiveCourseCart?.(session.user.id, active, parsedItems, couponCode, courseCartRevision, addressVersion);
-                            return active;
-                        }
-                    }
-                } catch (error) {
-                    if (controller.signal.aborted) throw error;
-                }
-            }
-            // آدرس عوض شده ولی اقلام همان است؛ رزرو Ready قبلی موجودی و کوپن را گرفته و پیش‌نمایش استرپی را می‌بندد.
-            const sameSelection = active && matchesActiveCartSelection(active, parsedItems, couponCode, false, userAddress);
-            const addressMatches = !hasPhysicalProducts || matchesActiveCartSelection(active, parsedItems, couponCode, true, userAddress);
-            if (active?.status === 'Ready' && userAddress && sameSelection && !addressMatches) {
-                await useCartStore.getState().cancelActiveCartBestEffort?.();
-            }
-            return previewCourseCart({ items: parsedItems, couponCode }, session.user.jwt, controller.signal);
-        };
-        loadPreview()
-            .then(data => {
-                if (controller.signal.aborted) return;
-                const isUnderReview = isUnderReviewCart(data);
-                if (couponCode && !['Failed', 'Expired'].includes(data.status)) {
-                    useCartStore.getState().applyCoupon({ code: couponCode,
-                        discountAmount: data.couponDiscountInNoor, awaitingQuote: false });
-                }
-                if (['Failed', 'Expired'].includes(data.status) && !isUnderReview) {
-                    setCheckoutPreview({ key: previewKey, error: 'پرداخت سبد تکمیل نشده است. برای بررسی امکان پرداخت مجدد روی همین سبد، بررسی دوباره را بزنید.' });
-                } else setCheckoutPreview({
-                    key: previewKey,
-                    data: data && typeof data === 'object'
-                        ? { ...data, shippingRuleLabel: buyerFacingText(data.shippingRuleLabel) }
-                        : data,
-                });
-            })
-            .catch(error => {
-                if (controller.signal.aborted) return;
-                const message = buyerFacingText(error.message, error.reason);
-                if (couponCode) {
-                    useCartStore.setState({ appliedCoupon: null, couponError: message });
-                }
-                setCheckoutPreview({ key: previewKey, error: message });
-            });
+        runSingleCartPreview();
         return () => controller.abort();
     }, [isCartEligible, itemsKey, couponCode, session?.user?.jwt, status, previewKey, isMultiGroup]);
 
@@ -598,11 +676,14 @@ export default function CartPage() {
 
                 if (isMultiGroup) {
                     const payOnlineMulti = effectivePrice > 0 && needsOnlinePayment;
+                    const readyBatch = pendingReadyBatch?.key === paymentKey ? pendingReadyBatch.batch : null;
                     setProcessingPhase(effectivePrice === 0 ? 'free' : payOnlineMulti ? 'gateway' : 'wallet');
-                    await startMultiOriginCheckout({
+                    const outcome = await startMultiOriginCheckout({
+                        userId: session.user.id,
                         items: parsedItems,
                         couponCode,
-                        jwt: session.user.jwt,
+                        previewQuote: preview.data?.quote || null,
+                        readyBatch,
                         router,
                         payOnline: payOnlineMulti,
                         onStageChange: (stage) => {
@@ -611,6 +692,35 @@ export default function CartPage() {
                             }
                         },
                     });
+                    if (currentPreviewKey.current !== paymentKey) return;
+                    if (outcome?.quoteChanged && outcome.batch) {
+                        setPendingReadyBatch({ key: paymentKey, batch: outcome.batch });
+                        const updatedPreview = normalizeBatchPreviewData({
+                            route: 'Batch',
+                            quote: outcome.batch.quote,
+                        });
+                        if (updatedPreview) {
+                            setCheckoutPreview({ key: paymentKey, data: updatedPreview });
+                            if (couponCode) {
+                                useCartStore.getState().applyCoupon({
+                                    code: couponCode,
+                                    discountAmount: updatedPreview.couponDiscountInNoor,
+                                    awaitingQuote: false,
+                                });
+                            }
+                        }
+                        setErrorMessage('قیمت، تخفیف یا هزینه ارسال تغییر کرده است. مبلغ به‌روزشده را بررسی کنید و برای تأیید دوباره دکمه پرداخت را بزنید.');
+                        return;
+                    }
+                    if (outcome?.terminal && outcome.batch) {
+                        setPendingReadyBatch(null);
+                        setErrorMessage(
+                            getBatchReasonMessage(outcome.batch.reasonCode) ||
+                            'این درخواست خرید بسته شده است. لطفاً سبد را بررسی و دوباره تلاش کنید.'
+                        );
+                        setPreviewRevision((rev) => rev + 1);
+                        return;
+                    }
                     return;
                 }
 
@@ -682,7 +792,25 @@ export default function CartPage() {
         } catch (err) {
             if (currentPreviewKey.current !== paymentKey) return;
             console.error('Payment Error:', err);
-            setErrorMessage(cartStockErrorMessage(err, items) || buyerFacingText(err.message, err.reason) || 'خطا در فرآیند پرداخت. لطفاً مجدداً تلاش کنید.');
+            if (['RESERVATION_EXPIRED', 'QUOTE_CHANGED', 'ADDRESS_CHANGED', 'STOCK_UNAVAILABLE', 'ITEM_UNAVAILABLE', 'COUPON_INVALID', 'ROUTE_CHANGED'].includes(err?.code)) {
+                setPendingReadyBatch(null);
+            }
+            if (err?.code === 'ACTIVE_CHECKOUT') {
+                getActiveCheckoutBatch().then((b) => {
+                    if (b?.batchId && ACTIVE_BATCH_STATUSES.has(b.status)) setActiveBatch(b);
+                }).catch(() => {});
+            }
+            if (err?.code === 'ROUTE_CHANGED') {
+                setServerBatchRoute(true);
+            }
+            setErrorMessage(
+                cartStockErrorMessage(err, items) ||
+                (err?.code && (Array.isArray(err.lines) && err.lines.length > 0 || err.code !== 'CART_STOCK_UNAVAILABLE')
+                    ? formatBatchErrorWithLines(err, items)
+                    : null) ||
+                buyerFacingText(err.message, err.reason) ||
+                'خطا در فرآیند پرداخت. لطفاً مجدداً تلاش کنید.'
+            );
         } finally {
             paymentLock.current = false;
             setIsProcessing(false);
@@ -1022,27 +1150,65 @@ export default function CartPage() {
                 {/* ستون اصلی: لیست آیتم‌ها */}
                 <div className={styles.itemsColumn}>
 
-                    {activeBatch?.batchId && (activeBatch?.topUpRequestId || activeBatch?.status === 'partial' || activeBatch?.status === 'processing') && (
-                        <div className={styles.activeBatchBanner} role="region" aria-label="تکمیل پرداخت قبلی">
+                    {activeBatch?.batchId && ACTIVE_BATCH_STATUSES.has(activeBatch.status) && (
+                        <div className={styles.activeBatchBanner} role="region" aria-label="خرید فعال">
                             <div className={styles.activeBatchInfo}>
-                                <strong>پرداخت قبلی شما در انتظار تکمیل ثبت سفارش‌هاست</strong>
-                                <span>برای بررسی وضعیت و ثبت نهایی مرسوله‌های باقی‌مانده ادامه دهید.</span>
+                                <strong>
+                                    {activeBatch.status === 'AwaitingTopUp'
+                                        ? 'پرداخت قبلی شما در انتظار تأیید بانکی است'
+                                        : activeBatch.status === 'Finalizing'
+                                            ? 'سفارش‌های خرید قبلی در حال ثبت نهایی هستند'
+                                            : activeBatch.status === 'Ready'
+                                                ? 'یک پیشنهاد قیمت رزروشده در انتظار تأیید شماست'
+                                                : 'درخواست خرید قبلی شما در حال آماده‌سازی است'}
+                                </strong>
+                                <span>
+                                    {activeBatch.status === 'Ready' || activeBatch.status === 'Preparing'
+                                        ? 'می‌توانید وضعیت را مشاهده کنید یا از آن انصراف دهید.'
+                                        : 'برای جلوگیری از خرید تکراری، وضعیت پرداخت قبلی را مشاهده کنید.'}
+                                </span>
                             </div>
-                            <Link
-                                href={
-                                    activeBatch.topUpRequestId
-                                        ? `/checkout/result?batchId=${encodeURIComponent(activeBatch.batchId)}&topUpId=${encodeURIComponent(activeBatch.topUpRequestId)}`
-                                        : `/checkout/result?source=noor&batchId=${encodeURIComponent(activeBatch.batchId)}`
-                                }
-                                className={styles.activeBatchLink}
-                            >
-                                تکمیل و مشاهده سفارش‌ها
-                            </Link>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                <Link
+                                    href={`/checkout/result?source=noor&batchId=${encodeURIComponent(activeBatch.batchId)}`}
+                                    className={styles.activeBatchLink}
+                                >
+                                    مشاهده وضعیت
+                                </Link>
+                                {(activeBatch.status === 'Preparing' || activeBatch.status === 'Ready') && (
+                                    <button
+                                        type="button"
+                                        onClick={handleCancelActiveBatch}
+                                        disabled={isCancellingBatch}
+                                        className={styles.activeBatchLink}
+                                        style={{ cursor: 'pointer', background: 'transparent' }}
+                                    >
+                                        {isCancellingBatch ? 'در حال انصراف...' : 'انصراف'}
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     )}
 
                     {isMultiGroup ? (
-                        cartGroups.map((group) => {
+                        (serverBatchRoute && Array.isArray(preview?.data?.groups) && preview.data.groups.length > 0
+                            ? preview.data.groups.map((g) => {
+                                const groupItems = (g.quotedItems || [])
+                                    .map((q) => {
+                                        const qId = String(cartRowExternalId(q) || '').toLowerCase();
+                                        return items.find((it) => String(getCartItemExternalId(it) || '').toLowerCase() === qId);
+                                    })
+                                    .filter(Boolean);
+                                return {
+                                    groupKey: g.groupKey,
+                                    isDigital: g.isDigital,
+                                    originId: g.shippingOriginId || null,
+                                    originLabel: g.originLabel,
+                                    items: groupItems,
+                                };
+                            }).filter((g) => g.items.length > 0)
+                            : cartGroups
+                        ).map((group) => {
                             const groupQuote = preview?.data?.groups?.find((g) => g.groupKey === group.groupKey) || null;
                             return (
                                 <div
@@ -1516,9 +1682,11 @@ export default function CartPage() {
                                                                                     ? 'در حال بررسی موجودی...'
                                                                                     : balance == null
                                                                                         ? 'ادامه پرداخت'
-                                                                                        : needsOnlinePayment
-                                                                                            ? (isMultiGroup ? `پرداخت آنلاین و ثبت ${formatPrice(cartGroups.length)} سفارش` : 'پرداخت آنلاین و خرید')
-                                                                                            : (isMultiGroup ? `خرید با کیف نور (${formatPrice(cartGroups.length)} سفارش)` : 'خرید با کیف نور');
+                                                                                        : isPendingReadyCurrent
+                                                                                            ? 'تأیید مبلغ جدید و ادامه پرداخت'
+                                                                                            : needsOnlinePayment
+                                                                                                ? (isMultiGroup ? `پرداخت آنلاین و ثبت ${formatPrice(Math.max(cartGroups.length, preview?.data?.groups?.length || 0))} سفارش` : 'پرداخت آنلاین و خرید')
+                                                                                                : (isMultiGroup ? `خرید با کیف نور (${formatPrice(Math.max(cartGroups.length, preview?.data?.groups?.length || 0))} سفارش)` : 'خرید با کیف نور');
 
                                 return (
                                     <button

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { isSameCartItem, deduplicateCartItems } from '@/lib/cartItemIdentity';
-import { isSameCartKey } from '@/lib/cartItemKey';
+import { isSameCartItem, deduplicateCartItems, getCartItemExternalId } from '@/lib/cartItemIdentity';
+import { isSameCartKey, cartItemType } from '@/lib/cartItemKey';
 import { persist } from 'zustand/middleware';
 import { removeOrderItems } from '@/lib/cartRecovery';
 import { cancelOrdersAfterRemoval } from '@/lib/client/cartRemovalApi';
@@ -17,6 +17,13 @@ async function cancelActiveByeMoneyCartBestEffort(userId) {
     } catch {
         // شکست لغو سبد بای‌مانی نباید به‌روزرسانی سبد محلی یا UI را متوقف کند.
     }
+}
+
+export function normalizeCartRevision(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const num = Number(value);
+    if (!Number.isSafeInteger(num) || num < 0) return null;
+    return num;
 }
 
 /**
@@ -56,6 +63,7 @@ export const useCartStore = create(
             hydratedUserId: null,
             pendingCartSync: false,
             cartSyncRevision: 0,
+            cartRevision: null,
             processedOrders: {},
             removalError: null,
             removeItemManually: async (itemId, type) => {
@@ -80,6 +88,105 @@ export const useCartStore = create(
                 set({ items: removeOrderItems(get().items, purchased), appliedCoupon: null,
                     processedOrders: { ...get().processedOrders, [key]: true } });
                 return true;
+            },
+            completeBatch: (userId, batchId, purchasedLines) => {
+                if (!userId || !batchId || !Array.isArray(purchasedLines) || purchasedLines.length === 0) return false;
+                const key = `${userId}:batch:${batchId}`;
+                if (get().processedOrders[key]) return false;
+                const normalizeType = (rawType) => {
+                    if (rawType === 'chapter' || rawType === 'course_chapter') return 'course_chapter';
+                    if (rawType === 'product' || !rawType) return 'product';
+                    return 'course';
+                };
+                const purchasedQuantities = new Map();
+                for (const line of purchasedLines) {
+                    const extId = line?.externalId ? String(line.externalId).trim().toLowerCase() : '';
+                    if (!extId) continue;
+                    const pairKey = `${normalizeType(line.type)}:${extId}`;
+                    const qty = Number.isSafeInteger(Number(line.quantity)) && Number(line.quantity) > 0 ? Number(line.quantity) : 1;
+                    purchasedQuantities.set(pairKey, (purchasedQuantities.get(pairKey) || 0) + qty);
+                }
+                if (purchasedQuantities.size === 0) return false;
+                const nextItems = get().items.flatMap((item) => {
+                    const extId = getCartItemExternalId(item);
+                    if (!extId) return [item];
+                    const itemType = normalizeType(cartItemType(item));
+                    const pairKey = `${itemType}:${String(extId).trim().toLowerCase()}`;
+                    const boughtQty = purchasedQuantities.get(pairKey) || 0;
+                    if (boughtQty <= 0) return [item];
+                    const currentQty = Number(item.quantity) || 1;
+                    if (itemType === 'product' && currentQty > boughtQty) {
+                        purchasedQuantities.set(pairKey, 0);
+                        return [{ ...item, quantity: currentQty - boughtQty }];
+                    }
+                    purchasedQuantities.set(pairKey, Math.max(0, boughtQty - currentQty));
+                    return [];
+                });
+                const nextCoupon = nextItems.length === 0
+                    ? null
+                    : (get().appliedCoupon ? { code: get().appliedCoupon.code, pending: true } : null);
+                set({
+                    items: nextItems,
+                    appliedCoupon: nextCoupon,
+                    couponError: '',
+                    processedOrders: { ...get().processedOrders, [key]: true },
+                    pendingCartSync: false,
+                });
+                return true;
+            },
+            applyServerCart: (serverCartData, { expectedSyncRevision = null } = {}) => {
+                const state = get();
+                if (expectedSyncRevision !== null && state.cartSyncRevision !== expectedSyncRevision) {
+                    return { applied: false, reason: 'local_mutated_in_flight' };
+                }
+
+                const localRevision = normalizeCartRevision(state.cartRevision);
+
+                if (serverCartData && Array.isArray(serverCartData.state?.items)) {
+                    const serverRevision = normalizeCartRevision(serverCartData.revision);
+                    const serverItems = deduplicateCartItems(serverCartData.state.items);
+                    const serverIsNewer = serverRevision !== null && (localRevision === null || serverRevision > localRevision);
+
+                    if (serverIsNewer) {
+                        rawSet((prev) => ({
+                            items: serverItems,
+                            appliedCoupon: null,
+                            couponError: '',
+                            cartRevision: serverRevision,
+                            pendingCartSync: false,
+                            cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
+                        }));
+                        return { applied: true, revision: serverRevision };
+                    }
+
+                    if (serverRevision === null && !state.pendingCartSync && state.items.length === 0) {
+                        rawSet((prev) => ({
+                            items: serverItems,
+                            appliedCoupon: null,
+                            couponError: '',
+                            cartRevision: null,
+                            cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
+                        }));
+                        return { applied: true, revision: null };
+                    }
+
+                    return { applied: false, reason: serverRevision !== null ? 'server_not_newer' : 'local_preserved' };
+                }
+
+                // سرور سبد را پاک‌سازی کرده است (مثلاً پس از خرید در همین مرورگر یا دستگاه دیگر)
+                if (localRevision !== null && !state.pendingCartSync) {
+                    rawSet((prev) => ({
+                        items: [],
+                        appliedCoupon: null,
+                        couponError: '',
+                        cartRevision: null,
+                        pendingCartSync: false,
+                        cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
+                    }));
+                    return { applied: true, revision: null, cleared: true };
+                }
+
+                return { applied: false, reason: 'server_empty_local_preserved' };
             },
 
             /**
@@ -384,7 +491,7 @@ export const useCartStore = create(
             setCartUser: (newUserId) => {
                 const currentUserId = get().userId;
                 if (currentUserId != null && String(currentUserId) !== String(newUserId)) {
-                    set({ items: [], appliedCoupon: null, userId: newUserId, hydratedUserId: null, pendingCartSync: false });
+                    set({ items: [], appliedCoupon: null, userId: newUserId, hydratedUserId: null, pendingCartSync: false, cartRevision: null });
                 } else {
                     set({ userId: newUserId, hydratedUserId: null });
                 }
@@ -438,7 +545,7 @@ export const useCartStore = create(
              * تمام آیتم‌ها (محصولات و دوره‌ها) و کوپن تخفیف حذف می‌شوند
              */
             clearCart: () => {
-                set({ items: [], appliedCoupon: null, userId: null, pendingCartSync: false });
+                set({ items: [], appliedCoupon: null, userId: null, pendingCartSync: false, cartRevision: null });
             },
             /**
              * پاکسازی دستی سبد خرید توسط کاربر همراه با لغو غیرمسدودکننده سبد فعال بای‌مانی
@@ -456,6 +563,7 @@ export const useCartStore = create(
             // مبلغ ذخیره‌شده بازیابی نمی‌شود؛ فقط کد برای بررسی مجدد نگه داشته می‌شود.
             merge: (persisted, current) => ({ ...current, ...persisted,
                 items: Array.isArray(persisted?.items) ? deduplicateCartItems(persisted.items) : current.items,
+                cartRevision: normalizeCartRevision(persisted?.cartRevision),
                 appliedCoupon: persisted?.items?.length && persisted?.appliedCoupon?.code
                     ? { code: persisted.appliedCoupon.code, pending: true } : null,
             }),
@@ -489,6 +597,7 @@ export const useCartStore = create(
                 courseCartRevision: state.courseCartRevision,
                 pendingCartSync: state.pendingCartSync,
                 cartSyncRevision: state.cartSyncRevision,
+                cartRevision: state.cartRevision,
                 appliedCoupon: state.appliedCoupon ? { code: state.appliedCoupon.code, pending: true } : null,
                 userId: state.userId,
                 processedOrders: state.processedOrders,
