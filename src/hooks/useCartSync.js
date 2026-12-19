@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
-import { deduplicateCartItems } from '@/lib/cartItemIdentity';
 import { useSession } from "next-auth/react";
-import { useCartStore, selectCouponPending } from "@/store/useCartStore";
+import { useCartStore, selectCouponPending, normalizeCartRevision } from "@/store/useCartStore";
 import { fetchProfileCartData, updateProfileCartData } from "@/lib/client/profileClientApi";
 import { isIranianPhoneNumber } from "@/lib/phoneUtils";
 import { useAccountOrderItems } from '@/hooks/useAccountOrders';
@@ -15,7 +14,9 @@ const useCartSync = () => {
   const items = cartState.items;
 
   const timeoutRef = useRef(null);
+  const syncedServerEmptyUserRef = useRef(null);
   const hydratedUserId = useCartStore((state) => state.hydratedUserId);
+  const pendingCartSync = useCartStore((state) => state.pendingCartSync);
   const userId = session?.user?.id;
 
   // تغییر اقلام یا هویت، مبلغ قبلی را بی‌اعتبار می‌کند؛ برای دوره کامل، بررسی با قیمت معتبر سبد انجام می‌شود.
@@ -36,16 +37,23 @@ const useCartSync = () => {
   // دریافت اولیه باید پیش از هر ذخیره انجام شود؛ پاسخ قدیمی حق بازنویسی تغییر کاربر را ندارد.
   useEffect(() => {
     let active = true;
+    syncedServerEmptyUserRef.current = null;
     useCartStore.setState({ hydratedUserId: null });
     const syncFromServer = async () => {
       if (status !== 'authenticated' || !userId) return;
-      const initialItems = useCartStore.getState().items;
+      const initialSyncRevision = useCartStore.getState().cartSyncRevision;
       try {
         const profile = await fetchProfileCartData(true, userId);
         if (!active || !profile || String(useCartStore.getState().userId) !== String(userId)) return;
-        const current = useCartStore.getState();
-        if (!current.pendingCartSync && initialItems.length === 0 && current.items === initialItems && Array.isArray(profile.cartData?.state?.items)) {
-          useCartStore.setState({ items: deduplicateCartItems(profile.cartData.state.items), appliedCoupon: null });
+        const result = useCartStore.getState().applyServerCart(profile.cartData, {
+          expectedSyncRevision: initialSyncRevision,
+        });
+        if (result?.applied) {
+          if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+          }
+          syncedServerEmptyUserRef.current = result.cleared ? userId : null;
         }
         useCartStore.setState({ hydratedUserId: userId });
       } catch (error) {
@@ -54,7 +62,7 @@ const useCartSync = () => {
     };
     syncFromServer();
     const retry = () => {
-      if (useCartStore.getState().hydratedUserId !== userId) syncFromServer();
+      syncFromServer();
     };
     window.addEventListener('online', retry);
     window.addEventListener('focus', retry);
@@ -100,15 +108,24 @@ const useCartSync = () => {
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
 
+    const snapshot = useCartStore.getState();
+    const hasRevisionSynced = !snapshot.pendingCartSync && snapshot.cartRevision !== null;
+    const isSyncedEmpty = !snapshot.pendingCartSync && (snapshot.items || []).length === 0 && syncedServerEmptyUserRef.current === userId;
+    if (hasRevisionSynced || isSyncedEmpty) return;
+
     timeoutRef.current = setTimeout(async () => {
       try {
         const currentCart = useCartStore.getState();
         if (currentCart.hydratedUserId !== userId) return;
         const currentItems = currentCart.items || [];
-        const savedRevision = currentCart.cartSyncRevision;
+        const savedSyncRevision = currentCart.cartSyncRevision;
+        const localRevision = normalizeCartRevision(currentCart.cartRevision);
+        if (!currentCart.pendingCartSync && localRevision !== null) return;
+        if (!currentCart.pendingCartSync && currentItems.length === 0 && syncedServerEmptyUserRef.current === userId) return;
 
+        let response = null;
         if (currentItems.length === 0) {
-          await updateProfileCartData(null, userId);
+          response = await updateProfileCartData(null, userId);
         } else {
           const cartDataPayload = {
             state: {
@@ -117,15 +134,28 @@ const useCartSync = () => {
               itemsCount: currentItems.length,
             },
             version: currentCart.version || 0,
+            revision: localRevision ?? 0,
             updatedAt: new Date().toISOString(),
           };
 
-          await updateProfileCartData(cartDataPayload, userId);
+          response = await updateProfileCartData(cartDataPayload, userId);
         }
 
+        if (response === null) return;
+
         const latest = useCartStore.getState();
-        if (String(latest.userId) === String(userId) && latest.cartSyncRevision === savedRevision) {
-          useCartStore.setState({ pendingCartSync: false });
+        if (String(latest.userId) === String(userId) && latest.cartSyncRevision === savedSyncRevision) {
+          if (currentItems.length === 0) {
+            syncedServerEmptyUserRef.current = userId;
+            useCartStore.setState({ pendingCartSync: false, cartRevision: null });
+          } else {
+            syncedServerEmptyUserRef.current = null;
+            const serverRevision = normalizeCartRevision(response?.cartData?.revision);
+            useCartStore.setState({
+              pendingCartSync: false,
+              cartRevision: serverRevision !== null ? serverRevision : (localRevision ?? 0),
+            });
+          }
         }
       } catch (error) {
         console.error("Silent Sync Failed:", error);
@@ -133,7 +163,7 @@ const useCartSync = () => {
     }, 2000);
 
     return () => clearTimeout(timeoutRef.current);
-  }, [items, status, userId, hydratedUserId]);
+  }, [items, pendingCartSync, status, userId, hydratedUserId]);
 };
 
 export default useCartSync;

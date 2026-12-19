@@ -15,7 +15,7 @@ const otherChapter = { id: 'chapter-3', chapterId: 3, courseId: 8, type: 'chapte
 
 beforeEach(() => {
     jest.clearAllMocks();
-    useCartStore.setState({ items: [], hydratedUserId: null, processedOrders: {}, userId: 7, pendingCartSync: false, cartSyncRevision: 0 });
+    useCartStore.setState({ items: [], hydratedUserId: null, processedOrders: {}, userId: 7, pendingCartSync: false, cartSyncRevision: 0, cartRevision: null });
     useOrdersStore.setState({ userId: '7', hasFetched: true, orders: [] });
 });
 afterEach(() => jest.useRealTimers());
@@ -169,5 +169,87 @@ test('اختلال استعلام سفارش باعث حذف سبد یا علا�
     await act(async () => {});
     expect(useCartStore.getState().items).toEqual([course]);
     expect(useCartStore.getState().processedOrders).toEqual({});
+    unmount();
+});
+
+test('revision جدیدتر سرور هنگام بازکردن مجدد مرورگر سبد قدیمی localStorage را جایگزین و بازنویسی نمی‌کند', async () => {
+    jest.useFakeTimers();
+    const staleItem = { id: 'p1', documentId: 'p1', type: 'product', quantity: 2, price: 100 };
+    const serverItem = { id: 'p-new', documentId: 'p-new', type: 'product', quantity: 1, price: 80 };
+    useCartStore.setState({ items: [staleItem], cartRevision: 1, pendingCartSync: false, cartSyncRevision: 0 });
+    fetchProfileCartData.mockResolvedValue({
+        cartData: { state: { items: [serverItem] }, version: 3, revision: 2 },
+    });
+
+    const { unmount } = renderHook(() => useCartSync());
+    await act(async () => {});
+    expect(useCartStore.getState().items).toEqual([serverItem]);
+    expect(useCartStore.getState().cartRevision).toBe(2);
+    expect(useCartStore.getState().pendingCartSync).toBe(false);
+
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(updateProfileCartData).not.toHaveBeenCalled();
+    unmount();
+});
+
+test('پاک‌سازی سرور (null) پس از خرید سبد قدیمی localStorage را پاک می‌کند و آن را بازنویسی نمی‌کند', async () => {
+    jest.useFakeTimers();
+    const staleItem = { id: 'p1', documentId: 'p1', type: 'product', quantity: 1, price: 100 };
+    useCartStore.setState({ items: [staleItem], cartRevision: 3, pendingCartSync: false, cartSyncRevision: 0 });
+    fetchProfileCartData.mockResolvedValue({ cartData: null });
+
+    const { unmount } = renderHook(() => useCartSync());
+    await act(async () => {});
+    expect(useCartStore.getState().items).toEqual([]);
+    expect(useCartStore.getState().cartRevision).toBeNull();
+
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(updateProfileCartData).not.toHaveBeenCalled();
+    unmount();
+});
+
+test('در رویدادهای focus و online نسخهٔ جدیدتر سرور دریافت و جایگزین می‌شود', async () => {
+    jest.useFakeTimers();
+    const initialItem = { id: 'p1', documentId: 'p1', type: 'product', quantity: 2, price: 100 };
+    const updatedItem = { id: 'p1', documentId: 'p1', type: 'product', quantity: 1, price: 100 };
+    useCartStore.setState({ items: [initialItem], cartRevision: 4, pendingCartSync: false, cartSyncRevision: 0 });
+    fetchProfileCartData
+        .mockResolvedValueOnce({ cartData: { state: { items: [initialItem] }, revision: 4 } })
+        .mockResolvedValueOnce({ cartData: { state: { items: [updatedItem] }, revision: 5 } });
+
+    const { unmount } = renderHook(() => useCartSync());
+    await act(async () => {});
+    expect(useCartStore.getState().items).toEqual([initialItem]);
+
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(useCartStore.getState().items).toEqual([updatedItem]);
+    expect(useCartStore.getState().cartRevision).toBe(5);
+
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(updateProfileCartData).not.toHaveBeenCalled();
+    unmount();
+});
+
+test('ذخیرهٔ واقعی سبد فیلد revision را ارسال و با پاسخ سرور هم‌تراز می‌کند', async () => {
+    jest.useFakeTimers();
+    const item = { id: 'p1', documentId: 'p1', type: 'product', quantity: 1, price: 100 };
+    useCartStore.setState({ items: [item], cartRevision: 2, pendingCartSync: true, cartSyncRevision: 1 });
+    fetchProfileCartData.mockResolvedValue({ cartData: { state: { items: [item] }, revision: 2 } });
+    updateProfileCartData.mockResolvedValueOnce({
+        ok: true,
+        id: 7,
+        cartData: { state: { items: [item] }, revision: 3 },
+    });
+
+    const { unmount } = renderHook(() => useCartSync());
+    await act(async () => {});
+    await act(async () => { jest.advanceTimersByTime(2000); });
+
+    expect(updateProfileCartData).toHaveBeenCalledWith(expect.objectContaining({
+        revision: 2,
+        state: expect.objectContaining({ items: [item] }),
+    }), 7);
+    expect(useCartStore.getState().cartRevision).toBe(3);
+    expect(useCartStore.getState().pendingCartSync).toBe(false);
     unmount();
 });
