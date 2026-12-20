@@ -63,13 +63,6 @@ const HeroSliderSection = () => {
                 />
               </picture>
 
-              <Link
-                href={slide.href}
-                className={styles.slideBackdropLink}
-                aria-label={slide.title}
-                tabIndex={-1}
-              />
-
               <div className={styles.topVignette} aria-hidden="true" />
               <div className={styles.contentScrim} aria-hidden="true" />
               <div className={styles.bottomFade} aria-hidden="true" />

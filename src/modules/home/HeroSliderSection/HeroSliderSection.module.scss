@@ -52,13 +52,6 @@
   transform: scale(1.06);
 }
 
-.slideBackdropLink {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  cursor: pointer;
-}
-
 .topVignette {
   position: absolute;
   top: 0;
@@ -79,23 +72,20 @@
   z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 85% 75%,
-      rgba(6, 24, 24, 0.62) 0%,
-      rgba(6, 24, 24, 0.22) 45%,
-      transparent 72%),
+
     linear-gradient(to top,
-      rgba(6, 24, 24, 0.92) 0%,
-      rgba(6, 24, 24, 0.52) 38%,
-      rgba(6, 24, 24, 0.14) 70%,
+      rgb(6, 24, 24) 0%,
+      rgba(6, 24, 24, 0.395) 28%,
+      rgba(6, 24, 24, 0) 70%,
       transparent 100%);
 
-  @include respond(md) {
-    background: linear-gradient(to top,
-        rgba(6, 24, 24, 0.94) 0%,
-        rgba(6, 24, 24, 0.62) 45%,
-        rgba(6, 24, 24, 0.18) 76%,
-        transparent 100%);
-  }
+  // @include respond(md) {
+  //   background: linear-gradient(to top,
+  //       rgba(6, 24, 24, 0.94) 0%,
+  //       rgba(6, 24, 24, 0.62) 45%,
+  //       rgba(6, 24, 24, 0.18) 76%,
+  //       transparent 100%);
+  // }
 }
 
 .bottomFade {
@@ -278,7 +268,7 @@
   gap: 8px;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 250, 234, 0.14);
+  border: none;
   background: rgba(6, 24, 24, 0.45);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -287,20 +277,17 @@
   text-align: right;
   transition:
     background 0.25s ease,
-    border-color 0.25s ease,
     color 0.25s ease,
     transform 0.25s ease;
 
   &:hover {
     background: rgba(6, 24, 24, 0.68);
-    border-color: rgba(246, 217, 130, 0.4);
     color: #fffaf0;
   }
 }
 
 .tabActive {
   background: rgba(6, 24, 24, 0.72);
-  border-color: rgba(246, 217, 130, 0.55);
   color: #f6d982;
 }
 
