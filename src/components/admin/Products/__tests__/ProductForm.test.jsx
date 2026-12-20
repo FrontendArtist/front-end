@@ -113,7 +113,7 @@ describe('ProductForm', () => {
         expect(payload.comments).toBeUndefined();
     });
 
-    it('defaults shippingOrigin to tabriz in create mode and includes variant sku in payload', async () => {
+    it('preserves the existing shipping origin and includes variant sku in payload', async () => {
         const productWithVariantDraft = {
             ...EXISTING_PRODUCT,
             hasVariants: true,
@@ -157,6 +157,31 @@ describe('ProductForm', () => {
         const [, payload] = updateProduct.mock.calls[0];
         expect(payload.variants).toHaveLength(1);
         expect(payload.variants[0].sku).toBe('SKU-1KG-NEW');
+        expect(payload.shippingOrigin).toBe('origin-tabriz');
+    });
+
+    it('does not select a default origin for a new product', () => {
+        render(<ProductForm shippingOrigins={SHIPPING_ORIGINS} />);
+        expect(screen.getByLabelText(/مبدأ ارسال/)).toHaveValue('');
+    });
+
+    it('allows saving a draft without origin but blocks publishing it', async () => {
+        render(<ProductForm product={{ ...EXISTING_PRODUCT, shippingOrigin: null }} shippingOrigins={SHIPPING_ORIGINS} />);
+        expect(screen.getByLabelText(/مبدأ ارسال/)).toHaveValue('');
+        fireEvent.click(screen.getByRole('button', { name: 'انتشار محصول' }));
+        expect(await screen.findByText('مبدأ ارسال (انبار) جهت انتشار الزامی است')).toBeInTheDocument();
+        expect(updateProduct).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره پیش‌نویس' }));
+        await waitFor(() => expect(updateProduct).toHaveBeenCalledTimes(1));
+        expect(updateProduct.mock.calls[0][1].shippingOrigin).toBeNull();
+    });
+
+    it('sends an explicit null when the selected origin is cleared on draft save', async () => {
+        render(<ProductForm product={EXISTING_PRODUCT} shippingOrigins={SHIPPING_ORIGINS} />);
+        fireEvent.change(screen.getByLabelText(/مبدأ ارسال/), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره پیش‌نویس' }));
+        await waitFor(() => expect(updateProduct).toHaveBeenCalledTimes(1));
+        expect(updateProduct.mock.calls[0][1].shippingOrigin).toBeNull();
     });
 
     it('validates purchasePrice and publish-required shipping fields for non-variant products', async () => {

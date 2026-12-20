@@ -178,11 +178,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
     const [weight, setWeight] = useState(product?.weight ?? '');
     const [boxTypeId, setBoxTypeId] = useState(product?.boxTypeId || '');
     const [isFragile, setIsFragile] = useState(Boolean(product?.isFragile));
-    const [shippingOrigin, setShippingOrigin] = useState(() => {
-        if (product?.shippingOrigin?.documentId) return product.shippingOrigin.documentId;
-        const tabriz = shippingOrigins.find((o) => o.originId === 'tabriz');
-        return tabriz?.documentId || shippingOrigins[0]?.documentId || '';
-    });
+    const [shippingOrigin, setShippingOrigin] = useState(product?.shippingOrigin?.documentId || '');
     const [hasVariants, setHasVariants] = useState(Boolean(product?.hasVariants));
     const [variantOptionLabel, setVariantOptionLabel] = useState(product?.variantOptionLabel || '');
     const [variants, setVariants] = useState(() => {
@@ -409,8 +405,8 @@ export default function ProductForm({ product = null, categories = [], tags = []
             addToast('حداقل یک تصویر الزامی است', 'error');
             return;
         }
-        if (shippingOrigins.length > 0 && !shippingOrigin) {
-            addToast('مبدأ ارسال (انبار) الزامی است', 'error');
+        if (publish && !shippingOrigin) {
+            addToast('مبدأ ارسال (انبار) جهت انتشار الزامی است', 'error');
             return;
         }
         if (hasVariants) {
@@ -536,7 +532,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                 } : {}),
                 ...(boxTypeId ? { boxTypeId } : { boxTypeId: null }),
                 isFragile,
-                ...(shippingOrigin ? { shippingOrigin } : {}),
+                shippingOrigin: shippingOrigin || null,
                 hasVariants,
                 variantOptionLabel: hasVariants ? (variantOptionLabel.trim() || null) : null,
                 ...(hasVariants ? { variants: cleanVariants } : {}),
@@ -1081,7 +1077,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                             {/* ── مبدأ ارسال ───────────────────────────────── */}
                             <div className={styles.field}>
                                 <label htmlFor="pf-shipping-origin">
-                                    مبدأ ارسال (انبار) <span className={styles.required}>*</span>
+                                    مبدأ ارسال (انبار)
                                 </label>
                                 <select
                                     id="pf-shipping-origin"
@@ -1091,7 +1087,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     disabled={saving || shippingOrigins.length === 0}
                                 >
                                     {shippingOrigins.length === 0 ? (
-                                        <option value="">مبدأ ارسال یافت نشد (پیش‌فرض تبریز)</option>
+                                        <option value="">مبدأ ارسال یافت نشد</option>
                                     ) : (
                                         <>
                                             <option value="">انتخاب مبدأ ارسال...</option>
@@ -1105,7 +1101,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     )}
                                 </select>
                                 <span className={styles.hint}>
-                                    هزینهٔ ارسال از شهر انبار انتخاب‌شده محاسبه می‌شود.
+                                    انتخاب مبدأ برای انتشار الزامی است؛ پیش‌نویس بدون مبدأ قابل ذخیره است.
                                 </span>
                             </div>
 
