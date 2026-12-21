@@ -1,3 +1,4 @@
+import { cache as reactCache } from 'react';
 import NextAuth from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { STRAPI_API_URL } from './api';
@@ -24,9 +25,8 @@ if (
  * @param {string} userId - آیدی کاربر در Strapi
  * @param {string} jwt - توکن دسترسی
  */
-async function fetchUserSessionData(userId, jwt) {
+async function fetchUserSessionDataRaw(userId, tokenToUse) {
     try {
-        const tokenToUse = process.env.STRAPI_API_TOKEN || jwt;
         const params = new URLSearchParams({
             'fields[0]': 'id',
             'fields[1]': 'firstName',
@@ -79,6 +79,31 @@ async function fetchUserSessionData(userId, jwt) {
         }
     }
     return null;
+}
+
+const inFlightUserSessionRequests = new Map();
+
+function fetchUserSessionDataDeduped(userId, tokenToUse) {
+    const cacheKey = `${userId}:${tokenToUse || ''}`;
+    const existing = inFlightUserSessionRequests.get(cacheKey);
+    if (existing) {
+        return existing;
+    }
+    const promise = fetchUserSessionDataRaw(userId, tokenToUse).finally(() => {
+        inFlightUserSessionRequests.delete(cacheKey);
+    });
+    inFlightUserSessionRequests.set(cacheKey, promise);
+    return promise;
+}
+
+const fetchUserSessionDataCached =
+    typeof reactCache === 'function'
+        ? reactCache(fetchUserSessionDataDeduped)
+        : fetchUserSessionDataDeduped;
+
+async function fetchUserSessionData(userId, jwt) {
+    const tokenToUse = process.env.STRAPI_API_TOKEN || jwt;
+    return fetchUserSessionDataCached(userId, tokenToUse);
 }
 
 export const authOptions = {

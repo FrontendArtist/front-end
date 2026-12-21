@@ -20,6 +20,7 @@ export default function SalekGuide() {
   // 'hidden' | 'peeking' | 'open'
   const [guideState, setGuideState] = useState('hidden');
   const [config, setConfig] = useState(DEFAULT_CONFIG);
+  const [configLoaded, setConfigLoaded] = useState(false);
 
   const containerRef = useRef(null);
   const timersRef = useRef({
@@ -53,8 +54,8 @@ export default function SalekGuide() {
 
     let isSubscribed = true;
 
-    async function initGuide() {
-      // دریافت تنظیمات داینامیک از بک‌اند
+    async function loadGuideConfig() {
+      // دریافت تنظیمات داینامیک از بک‌اند فقط یک‌بار هنگام بارگذاری
       let activeConfig = DEFAULT_CONFIG;
       try {
         const response = await fetch('/api/salek-guide');
@@ -76,58 +77,69 @@ export default function SalekGuide() {
 
       if (!isSubscribed) return;
       setConfig(activeConfig);
-
-      // اگر در پنل ادمین هستیم یا خود ویجت در بک‌اند غیرفعال شده باشد
-      if (!activeConfig.isActive || pathname?.startsWith('/admin')) {
-        setGuideState('hidden');
-        return;
-      }
-
-      // اگر کاربر در حال حاضر در همان صفحه‌ای است که ویجت به آن لینک می‌دهد
-      if (activeConfig.buttonLink && pathname === activeConfig.buttonLink) {
-        setGuideState('hidden');
-        return;
-      }
-
-      // بررسی اینکه آیا کاربر این راهنما را قبلاً بسته است
-      const isDismissed = sessionStorage.getItem('salek_guide_dismissed') === 'true';
-      if (isDismissed) {
-        setGuideState('hidden');
-        return;
-      }
-
-      // پیش‌بارگذاری تصاویر برای انیمیشن و تغییر حالت بدون لکنت و پرش
-      const img1 = new Image();
-      img1.src = '/images/w1.webp';
-      const img2 = new Image();
-      img2.src = '/images/w2.webp';
-
-      const hasAutoShown = sessionStorage.getItem('salek_guide_auto_shown') === 'true';
-      clearAllTimers();
-
-      if (hasAutoShown) {
-        // شروع ملایم در حالت سرک کشیدن در گوشه صفحه
-        setGuideState('peeking');
-      } else {
-        // اولین ورود در این نشست: بعد از ۲.۵ ثانیه با انیمیشن کامل باز می‌شود
-        timersRef.current.initial = setTimeout(() => {
-          if (!isSubscribed) return;
-          setGuideState('open');
-          sessionStorage.setItem('salek_guide_auto_shown', 'true');
-
-          // پس از ۷ ثانیه اگر کاری نکرد، خودکار به حالت سرک‌کشیدن می‌رود
-          startAutoHideTimer(7);
-        }, 2500);
-      }
+      setConfigLoaded(true);
     }
 
-    initGuide();
+    loadGuideConfig();
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [mounted]);
+
+  useEffect(() => {
+    if (!mounted || !configLoaded) return;
+
+    let isSubscribed = true;
+
+    // اگر در پنل ادمین هستیم یا خود ویجت در بک‌اند غیرفعال شده باشد
+    if (!config.isActive || pathname?.startsWith('/admin')) {
+      setGuideState('hidden');
+      return;
+    }
+
+    // اگر کاربر در حال حاضر در همان صفحه‌ای است که ویجت به آن لینک می‌دهد
+    if (config.buttonLink && pathname === config.buttonLink) {
+      setGuideState('hidden');
+      return;
+    }
+
+    // بررسی اینکه آیا کاربر این راهنما را قبلاً بسته است
+    const isDismissed = sessionStorage.getItem('salek_guide_dismissed') === 'true';
+    if (isDismissed) {
+      setGuideState('hidden');
+      return;
+    }
+
+    // پیش‌بارگذاری تصاویر برای انیمیشن و تغییر حالت بدون لکنت و پرش
+    const img1 = new Image();
+    img1.src = '/images/w1.webp';
+    const img2 = new Image();
+    img2.src = '/images/w2.webp';
+
+    const hasAutoShown = sessionStorage.getItem('salek_guide_auto_shown') === 'true';
+    clearAllTimers();
+
+    if (hasAutoShown) {
+      // شروع ملایم در حالت سرک کشیدن در گوشه صفحه
+      setGuideState('peeking');
+    } else {
+      // اولین ورود در این نشست: بعد از ۲.۵ ثانیه با انیمیشن کامل باز می‌شود
+      timersRef.current.initial = setTimeout(() => {
+        if (!isSubscribed) return;
+        setGuideState('open');
+        sessionStorage.setItem('salek_guide_auto_shown', 'true');
+
+        // پس از ۷ ثانیه اگر کاری نکرد، خودکار به حالت سرک‌کشیدن می‌رود
+        startAutoHideTimer(7);
+      }, 2500);
+    }
 
     return () => {
       isSubscribed = false;
       clearAllTimers();
     };
-  }, [mounted, pathname]);
+  }, [mounted, configLoaded, config, pathname]);
 
   // بستن خودکار با لمس یا کلیک بیرون از کادر
   useEffect(() => {

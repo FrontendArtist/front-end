@@ -1,4 +1,5 @@
 import { adminFetch } from './adminFetch';
+import { fetchPublishedMapForItems } from './adminPublishedMap';
 
 export const CATEGORY_POPULATE_QUERY =
     'populate[image][fields][0]=url&populate[image][fields][1]=name&populate[image][fields][2]=id&populate[image][fields][3]=documentId&populate[parent][fields][0]=id&populate[parent][fields][1]=documentId&populate[parent][fields][2]=name&populate[parent][fields][3]=slug&populate[products][fields][0]=documentId';
@@ -52,23 +53,12 @@ export function normalizeAdminCategory(item, publishedMap = null) {
 
 export async function getAdminCategoriesList(jwt) {
     const endpointDraft = `/api/categories?${CATEGORY_POPULATE_QUERY}&sort=createdAt:asc&pagination[limit]=500&status=draft`;
-    const endpointPub = `/api/categories?fields[0]=documentId&fields[1]=publishedAt&pagination[limit]=500&status=published`;
 
-    const [data, pubData] = await Promise.all([
-        adminFetch(endpointDraft, jwt),
-        adminFetch(endpointPub, jwt),
-    ]);
+    const data = await adminFetch(endpointDraft, jwt);
 
     if (!data) return { categories: [], error: true };
 
-    const publishedMap = new Map();
-    if (pubData?.data && Array.isArray(pubData.data)) {
-        pubData.data.forEach((c) => {
-            const attrs = c.attributes || c;
-            const docId = c.documentId || String(c.id);
-            publishedMap.set(docId, attrs.publishedAt || attrs.createdAt || true);
-        });
-    }
+    const publishedMap = await fetchPublishedMapForItems('/api/categories', data.data, jwt);
 
     const categories = (data.data || [])
         .map((item) => normalizeAdminCategory(item, publishedMap))

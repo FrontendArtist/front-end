@@ -6,6 +6,8 @@
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { getStrapiBaseUrl } from '@/lib/api';
+import { CACHE_TAGS } from '@/lib/cacheTags';
+import { invalidateCacheTags } from '@/lib/revalidateCache';
 import { NextResponse } from 'next/server';
 
 const STRAPI_API_URL = getStrapiBaseUrl();
@@ -52,6 +54,7 @@ export async function PUT(request, { params }) {
             );
         }
 
+        invalidateCacheTags([CACHE_TAGS.comments], { immediate: true });
         return NextResponse.json(data, { status: 200 });
     } catch (error) {
         return NextResponse.json({ error: 'Server error' }, { status: 500 });
@@ -87,6 +90,7 @@ export async function DELETE(request, { params }) {
             );
         }
 
+        invalidateCacheTags([CACHE_TAGS.comments], { immediate: true });
         return NextResponse.json({ success: true }, { status: 200 });
     } catch (error) {
         return NextResponse.json({ error: 'Server error' }, { status: 500 });
