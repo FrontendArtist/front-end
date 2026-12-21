@@ -196,4 +196,34 @@ describe('ProductForm', () => {
         expect(await screen.findByText('سایز جعبه پستی جهت انتشار الزامی است')).toBeInTheDocument();
         expect(updateProduct).not.toHaveBeenCalled();
     });
+
+    it('formats price inputs with thousands separators and submits numeric values', async () => {
+        render(
+            <ProductForm
+                product={{ ...EXISTING_PRODUCT, price: 12500, purchasePrice: 1000000 }}
+                categories={CATEGORIES}
+                tags={TAGS}
+                shippingOrigins={SHIPPING_ORIGINS}
+            />
+        );
+
+        const priceInput = screen.getByLabelText(/قیمت فروش/);
+        const purchasePriceInput = screen.getByLabelText(/قیمت خرید/);
+        expect(priceInput).toHaveValue('12,500');
+        expect(purchasePriceInput).toHaveValue('1,000,000');
+
+        fireEvent.change(priceInput, { target: { value: '250000' } });
+        fireEvent.change(purchasePriceInput, { target: { value: '۱,۵۰۰,۰۰۰' } });
+        expect(priceInput).toHaveValue('250,000');
+        expect(purchasePriceInput).toHaveValue('1,500,000');
+
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره پیش‌نویس' }));
+        await waitFor(() => {
+            expect(updateProduct).toHaveBeenCalledTimes(1);
+        });
+
+        const [, payload] = updateProduct.mock.calls[0];
+        expect(payload.price).toBe(250000);
+        expect(payload.purchasePrice).toBe(1500000);
+    });
 });

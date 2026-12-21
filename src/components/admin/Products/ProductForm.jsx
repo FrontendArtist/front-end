@@ -164,6 +164,25 @@ function createEmptyVariant(isDefault = false) {
     };
 }
 
+function toLatinDigits(value) {
+    return String(value ?? '')
+        .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+}
+
+function formatPriceInput(value) {
+    if (value === '' || value == null) return '';
+    const raw = toLatinDigits(value).replace(/,/g, '').trim();
+    if (raw === '') return '';
+    const [intPart, decPart] = raw.split('.');
+    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+}
+
+function parsePriceInput(value) {
+    return toLatinDigits(value).replace(/\D/g, '');
+}
+
 export default function ProductForm({ product = null, categories = [], tags = [], shippingOrigins = [] }) {
     const router = useRouter();
     const { toasts, addToast } = useToast();
@@ -869,26 +888,26 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                         <div className={styles.field}>
                                                             <label>قیمت فروش (نور) <span className={styles.required}>*</span></label>
                                                             <input
-                                                                type="number"
-                                                                min="0"
+                                                                type="text"
+                                                                inputMode="numeric"
                                                                 className={styles.input}
                                                                 dir="ltr"
                                                                 placeholder="0"
-                                                                value={variant.price}
-                                                                onChange={(e) => updateVariant(index, 'price', e.target.value)}
+                                                                value={formatPriceInput(variant.price)}
+                                                                onChange={(e) => updateVariant(index, 'price', parsePriceInput(e.target.value))}
                                                                 disabled={saving}
                                                             />
                                                         </div>
                                                         <div className={styles.field}>
                                                             <label>قیمت خرید / تأمین (ریال) <span className={styles.required}>*</span></label>
                                                             <input
-                                                                type="number"
-                                                                min="0"
+                                                                type="text"
+                                                                inputMode="numeric"
                                                                 className={styles.input}
                                                                 dir="ltr"
                                                                 placeholder="0"
-                                                                value={variant.purchasePrice}
-                                                                onChange={(e) => updateVariant(index, 'purchasePrice', e.target.value)}
+                                                                value={formatPriceInput(variant.purchasePrice)}
+                                                                onChange={(e) => updateVariant(index, 'purchasePrice', parsePriceInput(e.target.value))}
                                                                 disabled={saving}
                                                             />
                                                         </div>
@@ -944,11 +963,11 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                         </label>
                                         <input
                                             id="pf-price"
-                                            type="number"
-                                            min="0"
+                                            type="text"
+                                            inputMode="numeric"
                                             className={styles.input}
-                                            value={price}
-                                            onChange={(e) => setPrice(e.target.value)}
+                                            value={formatPriceInput(price)}
+                                            onChange={(e) => setPrice(parsePriceInput(e.target.value))}
                                             placeholder="0"
                                             dir="ltr"
                                             disabled={saving}
@@ -962,11 +981,11 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                         </label>
                                         <input
                                             id="pf-purchase-price"
-                                            type="number"
-                                            min="0"
+                                            type="text"
+                                            inputMode="numeric"
                                             className={styles.input}
-                                            value={purchasePrice}
-                                            onChange={(e) => setPurchasePrice(e.target.value)}
+                                            value={formatPriceInput(purchasePrice)}
+                                            onChange={(e) => setPurchasePrice(parsePriceInput(e.target.value))}
                                             placeholder="0"
                                             dir="ltr"
                                             disabled={saving}
