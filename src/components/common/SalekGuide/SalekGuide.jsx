@@ -285,17 +285,17 @@ export default function SalekGuide() {
         onClick={handleMascotClick}
         role="button"
         tabIndex={0}
-        aria-label={isOpen ? 'سالک راهنما' : 'باز کردن راهنمای سالک'}
+        aria-label={isOpen ? 'ییر راهنما' : 'باز کردن راهنمای سالک'}
       >
         <img
           src="/images/w1.webp"
-          alt="سالک در حال سرک کشیدن"
+          alt="پیر راهنما"
           className={`${styles.characterImg} ${!isOpen ? styles.activeImg : styles.inactiveImg}`}
           draggable={false}
         />
         <img
           src="/images/w2.webp"
-          alt="سالک راهنما"
+          alt="پیر راهنما"
           className={`${styles.characterImg} ${isOpen ? styles.activeImg : styles.inactiveImg}`}
           draggable={false}
         />
