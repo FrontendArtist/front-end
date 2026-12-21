@@ -44,6 +44,7 @@ export const ROUTE_PERMISSIONS = {
     '/admin/courses': null,
     '/admin/products': null,
     '/admin/products/sort': null,
+    '/admin/shipping': [ADMIN_PERMISSIONS.COURSES_MANAGE],
     '/admin/categories': null,
     '/admin/articles': null,
     '/admin/contact-messages': null,

@@ -43,6 +43,7 @@ import {
     Landmark,         // Finance section icon
     TrendingUp,       // Sales profit reports icon
     ArrowUpDown,      // Product sorting icon
+    Truck,            // Shipping management icon
 } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { useCartStore } from '@/store/useCartStore';
@@ -110,6 +111,7 @@ const NAV_LINKS = [
             { href: '/admin/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
         ],
     },
+    { href: '/admin/shipping', label: 'مدیریت ارسال', icon: Truck },
     { href: '/admin/articles', label: 'مقالات', icon: FileText },
     { href: '/admin/courses', label: 'دوره‌ها', icon: BookOpen },
     { href: '/admin/contact-messages', label: 'پیام ها', icon: Mail },

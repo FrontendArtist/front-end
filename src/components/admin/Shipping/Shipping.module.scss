@@ -1,0 +1,226 @@
+@use '@/styles/base/mixins' as *;
+
+.wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.filtersRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.filterSelects {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.filterSelect {
+    min-width: 12rem;
+}
+
+.searchWrap {
+    min-width: 16rem;
+    flex: 1 1 16rem;
+    max-width: 24rem;
+}
+
+.cellStack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.primaryText {
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.codeText {
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.badgesGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.actionsRow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.numericCell {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.inlineError {
+    padding: 0.75rem 1rem;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid fade(var(--color-error), 35%);
+    background: fade(var(--color-error), 10%);
+    color: var(--color-error);
+    font-size: var(--font-sm);
+    line-height: 1.6;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.formHint {
+    margin: 0;
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    color: var(--admin-muted);
+    font-size: var(--font-xs);
+    line-height: 1.6;
+}
+
+.checkboxRow {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    cursor: pointer;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+}
+
+.checkboxInput {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--admin-accent);
+    cursor: pointer;
+}
+
+.readOnlyValue {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 0.875rem;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    color: var(--admin-muted);
+    font-size: var(--font-sm);
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: right;
+}
+
+.headerActions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.statusRowError {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid fade(var(--color-error), 35%);
+    background: fade(var(--color-error), 10%);
+    color: var(--color-error);
+    font-size: var(--font-sm);
+}
+
+.statusRowErrorText {
+    margin: 0;
+    line-height: 1.6;
+}
+
+.tabPanel {
+    display: block;
+}
+
+.tabPanelHidden {
+    display: none;
+}
+
+.drawerForm {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.formGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.fullSpan {
+    grid-column: 1 / -1;
+}
+
+.alertStack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.drawerFooterActions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+}
+
+@include respond(md) {
+    .formGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .filtersRow {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filterSelects {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filterSelect,
+    .searchWrap {
+        min-width: 0;
+        max-width: none;
+        width: 100%;
+    }
+}

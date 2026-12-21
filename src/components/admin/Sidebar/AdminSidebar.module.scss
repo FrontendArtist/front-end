@@ -103,7 +103,7 @@ $transition-speed: 0.2s;
             background-color: $sidebar-bg;
             border: 1px solid $sidebar-border;
             border-radius: 10px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+            box-shadow: 0 4px 12px fade(var(--color-black), 25%);
             cursor: pointer;
             transition:
                 background-color $transition-speed ease,
@@ -139,7 +139,7 @@ $transition-speed: 0.2s;
         }
 
         .sidebar__nav_label {
-            font-size: 7px;
+            font-size: var(--font-xs);
             line-height: 1.2;
             white-space: normal;
             text-align: center;
@@ -157,7 +157,7 @@ $transition-speed: 0.2s;
             padding: 8px 4px;
 
             span {
-                font-size: 7px;
+                font-size: var(--font-xs);
                 line-height: 1.2;
             }
         }

@@ -131,4 +131,19 @@ describe('AdminSidebar orders and finance menus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'بستن منوی ادمین' }));
     expect(screen.getByRole('button', { name: 'باز کردن منوی ادمین' })).toHaveAttribute('aria-expanded', 'false');
   });
+
+  test('shipping link is shown only when Courses.Manage permission is present', () => {
+    const view = renderWith([]);
+    expect(screen.queryByRole('link', { name: 'مدیریت ارسال' })).not.toBeInTheDocument();
+
+    mockPath = '/admin/shipping';
+    view.rerender(
+      <PermissionsProvider initialPermissions={['Courses.Manage']}>
+        <AdminSidebar user={{ name: 'ادمین' }} />
+      </PermissionsProvider>,
+    );
+    const shippingLink = screen.getByRole('link', { name: 'مدیریت ارسال' });
+    expect(shippingLink).toHaveAttribute('href', '/admin/shipping');
+    expect(shippingLink).toHaveAttribute('aria-current', 'page');
+  });
 });

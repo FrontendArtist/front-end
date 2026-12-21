@@ -104,3 +104,81 @@ export function getAdminNoorWithdrawalRate() {
 
 export const adminNoorWithdrawalReceiptUrl = (id) =>
     `/api/admin/noor-withdrawals/${encodeURIComponent(id)}/receipt`;
+
+// ── مدیریت مناطق و مبدأهای ارسال (I18 / SHIP-ADMIN-A) ─────────────────────
+
+export function listAdminShippingRegions() {
+    return callAdminRoute('/api/admin/shipping-regions');
+}
+
+export function updateAdminShippingRegion({ regionId, displayName, isActive }) {
+    const body = {};
+    if (displayName !== undefined) body.displayName = displayName;
+    if (isActive !== undefined) body.isActive = isActive;
+    return callAdminRoute(`/api/admin/shipping-regions/${encodeURIComponent(regionId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+}
+
+export function listAdminShippingOrigins({ regionId, isActive } = {}) {
+    const params = new URLSearchParams();
+    if (regionId) params.set('regionId', regionId);
+    if (typeof isActive === 'boolean') params.set('isActive', String(isActive));
+    const query = params.toString();
+    return callAdminRoute(`/api/admin/shipping-origins${query ? `?${query}` : ''}`);
+}
+
+export function createAdminShippingOrigin({ originId, displayName, regionId }) {
+    return callAdminRoute('/api/admin/shipping-origins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ originId, displayName, regionId }),
+    });
+}
+
+export function updateAdminShippingOrigin({ originId, displayName, regionId }) {
+    const body = {};
+    if (displayName !== undefined) body.displayName = displayName;
+    if (regionId !== undefined) body.regionId = regionId;
+    return callAdminRoute(`/api/admin/shipping-origins/${encodeURIComponent(originId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+}
+
+export function setAdminShippingOriginStatus({ originId, isActive }) {
+    return callAdminRoute(`/api/admin/shipping-origins/${encodeURIComponent(originId)}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive }),
+    });
+}
+
+// ── اطلاعات فرستنده و تنظیمات مستقل ارسال (I18 / SHIP-ADMIN-B) ───────────
+
+export function getAdminShippingOrigin({ originId, signal }) {
+    return callAdminRoute(`/api/admin/shipping-origins/${encodeURIComponent(originId)}`, { signal });
+}
+
+export function updateAdminShippingOriginSenderProfile({ originId, senderProfile }) {
+    return callAdminRoute(`/api/admin/shipping-origins/${encodeURIComponent(originId)}/sender-profile`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senderProfile }),
+    });
+}
+
+export function getAdminShippingOriginSettings({ originId, signal }) {
+    return callAdminRoute(`/api/admin/shipping-origins/${encodeURIComponent(originId)}/settings`, { signal });
+}
+
+export function upsertAdminShippingOriginSettings({ originId, payload }) {
+    return callAdminRoute(`/api/admin/shipping-origins/${encodeURIComponent(originId)}/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+}
