@@ -159,7 +159,7 @@ describe('ProductAddToCart', () => {
     });
 
     expect(screen.getByText('۱')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /مشاهده سبد خرید/ })).toHaveAttribute('href', '/cart');
+    expect(screen.getByRole('link', { name: /سبد خرید/ })).toHaveAttribute('href', '/cart');
   });
 
   test('switches variants in ProductPurchaseBox, updates price/stock, and adds 1kg & 2kg as separate cart items', async () => {

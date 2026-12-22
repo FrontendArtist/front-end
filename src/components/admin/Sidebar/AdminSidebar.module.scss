@@ -58,6 +58,10 @@ $transition-speed: 0.2s;
     /* ─── Responsive: Collapsible sidebar with fixed brand toggle on mobile ── */
     @include respond(md) {
         width: 0;
+        min-height: calc(100vh - 70px);
+        top: 70px;
+        // Lift the sticky stacking context above <main> content, below Navbar (1000) & modals
+        z-index: 500;
         border-left: 0 solid $sidebar-border;
         transition:
             width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
@@ -93,9 +97,9 @@ $transition-speed: 0.2s;
 
         .sidebar__brand {
             position: fixed;
-            top: 108px;
+            top: 78px;
             right: 12px;
-            z-index: 50;
+            z-index: 501;
             width: 40px;
             height: 40px;
             padding: 0;
