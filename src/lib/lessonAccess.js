@@ -70,6 +70,7 @@ async function verifyAccess(session, lessonData, allowFree) {
 
   // ۳. فال‌بک به دوره‌های ثبت‌نام‌شده در سشن کاربر
   const enrolledCourses = session.user?.enrolledCourses || [];
+  const enrolledCourseDocumentIds = session.user?.enrolledCourseDocumentIds || [];
   const enrolledSlugs = session.user?.enrolledSlugs || [];
   const enrolledChapters = session.user?.enrolledChapters || [];
   const enrolledChapterUuids = Array.isArray(session.user?.enrolledChapterIntegrationIds)
@@ -77,7 +78,8 @@ async function verifyAccess(session, lessonData, allowFree) {
     : [];
 
   const isEnrolledInCourse =
-    enrolledCourses.some((c) => String(c) === String(courseId) || String(c) === String(course.documentId)) ||
+    enrolledCourses.some((c) => String(c) === String(courseId) || (course.documentId && String(c) === String(course.documentId))) ||
+    (course.documentId && enrolledCourseDocumentIds.some((d) => String(d) === String(course.documentId))) ||
     enrolledSlugs.some((s) => String(s) === String(courseSlug));
 
   if (isEnrolledInCourse) {
