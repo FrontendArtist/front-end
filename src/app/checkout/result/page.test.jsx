@@ -599,3 +599,22 @@ describe('متن نتیجهٔ خرید بر اساس نوع اقلام سفار�
         expect(purchasesBtn.className).toContain('primaryButton');
     });
 });
+
+test('وضعیت نامطمئن پس از تأیید بانک (order_verification_pending): بدون موفقیت، بدون دکمه پرداخت مجدد، با حفظ شناسه سفارش و کد پیگیری', () => {
+    useSearchParams.mockReturnValue(new URLSearchParams('status=order_verification_pending&orderId=order-doc-42&traceNo=bank-trace-42&message=' + encodeURIComponent('پرداخت شما تأیید شده است، اما تکمیل سفارش نیازمند بررسی است. لطفاً مجدداً پرداخت نکنید.')));
+    useCourseCheckoutResult.mockReturnValue({ phase: 'idle', paid: false, courses: [], receipts: [] });
+    render(<CheckoutResultPage />);
+
+    expect(screen.getByText('پرداخت تأیید شده؛ نیازمند بررسی سفارش')).toBeTruthy();
+    expect(screen.getAllByText(/پرداخت شما تأیید شده است، اما تکمیل سفارش نیازمند بررسی است\. لطفاً مجدداً پرداخت نکنید\./).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('order-doc-42')).toBeTruthy();
+    expect(screen.getByText('bank-trace-42')).toBeTruthy();
+
+    expect(screen.getByRole('heading').closest('.card').className).not.toContain('success');
+    expect(screen.getByRole('heading').closest('.card').className).not.toContain('failed');
+    expect(screen.queryByText('پرداخت با موفقیت انجام شد')).toBeNull();
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+    expect(screen.queryByRole('link', { name: /پرداخت مجدد/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /سبد خرید/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'سفارش‌های من' }).getAttribute('href')).toBe('/profile/orders');
+});

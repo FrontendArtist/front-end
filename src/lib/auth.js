@@ -3,6 +3,7 @@ import NextAuth from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { STRAPI_API_URL } from './api';
 import { refreshSessionToken } from './strapiTokenRefresh';
+import { dedupeCourses } from './courseDeduplication';
 export { getUserRole, isUserAdmin, isUserMentor } from './authRoles';
 
 const DEFAULT_DEV_SECRET = 'dev-secret-key-change-this';
@@ -37,6 +38,7 @@ async function fetchUserSessionDataRaw(userId, tokenToUse) {
             'populate[courses][fields][0]': 'id',
             'populate[courses][fields][1]': 'documentId',
             'populate[courses][fields][2]': 'slug',
+            'populate[courses][fields][3]': 'publishedAt',
             'populate[role][fields][0]': 'id',
             'populate[role][fields][1]': 'name',
             'populate[role][fields][2]': 'type',
@@ -48,7 +50,10 @@ async function fetchUserSessionDataRaw(userId, tokenToUse) {
         const contentType = userRes.headers.get('content-type') || '';
         if (userRes.ok && contentType.includes('application/json')) {
             const userData = await userRes.json();
-            const courses = Array.isArray(userData.courses) ? userData.courses : [];
+            const courses = dedupeCourses(
+                Array.isArray(userData.courses) ? userData.courses : [],
+                { excludeDrafts: true }
+            );
             const rawRole = userData.role;
             const role =
                 rawRole && typeof rawRole === 'object'
@@ -59,8 +64,9 @@ async function fetchUserSessionDataRaw(userId, tokenToUse) {
                     }
                     : rawRole || null;
             return {
-                enrolledCourses: courses.map(c => c.id),
-                enrolledSlugs: courses.map(c => c.slug).filter(Boolean),
+                enrolledCourses: [...new Set(courses.map(c => c.id).filter(id => id != null))],
+                enrolledCourseDocumentIds: [...new Set(courses.map(c => c.documentId).filter(Boolean).map(String))],
+                enrolledSlugs: [...new Set(courses.map(c => c.slug).filter(Boolean))],
                 enrolledChapters: Array.isArray(userData.enrolledChapters)
                     ? userData.enrolledChapters.map(Number)
                     : [],
@@ -260,6 +266,7 @@ export const authOptions = {
                     const extraData = await fetchUserSessionData(token.id, token.jwt);
                     if (extraData) {
                         session.user.enrolledCourses = extraData.enrolledCourses;
+                        session.user.enrolledCourseDocumentIds = extraData.enrolledCourseDocumentIds || [];
                         session.user.enrolledSlugs = extraData.enrolledSlugs;
                         session.user.enrolledChapters = extraData.enrolledChapters;
                         session.user.enrolledChapterIntegrationIds = extraData.enrolledChapterIntegrationIds || [];

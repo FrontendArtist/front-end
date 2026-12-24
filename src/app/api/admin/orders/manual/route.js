@@ -10,6 +10,7 @@ import { getBatchBalancesWithByeMoney, createAdminCartOrderWithByeMoney, CourseO
 import { parseManualOrderItems, resolveBeneficiary } from '@/lib/admin/manualOrderInput';
 import { requireAdminJwt, respondByeMoneyResult, invalidBody } from '@/lib/admin/byeMoneyAdminRoute';
 import { getStrapiBaseUrl } from '@/lib/api';
+import { dedupeCourses, readCoursePublishedAt, isCourseDraft } from '@/lib/courseDeduplication';
 
 const STRAPI_BASE_URL = getStrapiBaseUrl();
 const STRAPI_TOKEN = process.env.STRAPI_API_TOKEN;
@@ -41,7 +42,7 @@ export async function GET(request) {
 
     try {
         const tokenToUse = STRAPI_TOKEN || jwt;
-        let endpoint = `${STRAPI_BASE_URL}/api/users?populate[courses][fields][0]=id&populate[courses][fields][1]=title&sort=createdAt:desc&pagination[limit]=20`;
+        let endpoint = `${STRAPI_BASE_URL}/api/users?populate[courses][fields][0]=id&populate[courses][fields][1]=documentId&populate[courses][fields][2]=title&populate[courses][fields][3]=publishedAt&sort=createdAt:desc&pagination[limit]=20`;
 
         if (query && query.trim()) {
             const rawQ = query.trim();
@@ -82,7 +83,16 @@ export async function GET(request) {
                 email: u.email || '',
                 noorBalance: null, // فقط از بای‌مانی؛ null = نامشخص
                 balanceUnavailable: true,
-                courses: (u.courses || []).map(c => ({ id: c.id, title: c.title })),
+                courses: dedupeCourses(u.courses || [], { excludeDrafts: false }).map(c => {
+                    const { hasField, value: publishedAt } = readCoursePublishedAt(c);
+                    return {
+                        id: c.id,
+                        documentId: c.documentId || null,
+                        title: c.title,
+                        ...(hasField ? { publishedAt } : {}),
+                        isPublished: !isCourseDraft(c),
+                    };
+                }),
                 enrolledChapters: Array.isArray(u.enrolledChapters) ? u.enrolledChapters : [],
             };
         });

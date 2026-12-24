@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { getServerSession } from "next-auth";
 import { lightAuthOptions } from "@/lib/auth";
 import { getStrapiBaseUrl } from "@/lib/api";
+import { dedupeCourses } from "@/lib/courseDeduplication";
 import { isFullAddressLongEnough } from "@/lib/fullAddress";
 import { NextResponse } from "next/server";
 
@@ -75,6 +76,7 @@ function buildStrapiProfileQuery(includeParam) {
         params.set('populate[courses][fields][3]', 'title');
         params.set('populate[courses][fields][4]', 'price');
         params.set('populate[courses][fields][5]', 'isFree');
+        params.set('populate[courses][fields][6]', 'publishedAt');
     }
     if (tokens.includes('address')) {
         params.set('populate[address][populate][cityLink][populate][0]', 'province');
@@ -124,6 +126,9 @@ export async function GET(request) {
         const userData = rawText ? JSON.parse(rawText) : {};
         if (!Array.isArray(userData.enrolledChapterIntegrationIds)) {
             userData.enrolledChapterIntegrationIds = [];
+        }
+        if (Array.isArray(userData.courses)) {
+            userData.courses = dedupeCourses(userData.courses, { excludeDrafts: true });
         }
         if (userData.address && typeof userData.address === 'object') {
             userData.address = {

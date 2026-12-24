@@ -57,9 +57,11 @@ function CheckoutResultContent() {
         status,
     );
     const isCoursePurchase = Boolean(cartId) || isWalletPurchase || checkout.courses.length > 0;
-    const isFinancialReview = status === 'financial_review' || checkout.phase === 'financialReview' || Boolean(checkout.isUnderReview);
-    const isPendingSync = status === 'pending_sync' || checkout.phase === 'pendingSync';
-    const isReviewOrPending = Boolean(
+    const isOrderVerificationPending = status === 'order_verification_pending';
+    const orderVerificationMessage = 'پرداخت شما تأیید شده است، اما تکمیل سفارش نیازمند بررسی است. لطفاً مجدداً پرداخت نکنید.';
+    const isFinancialReview = !isOrderVerificationPending && (status === 'financial_review' || checkout.phase === 'financialReview' || Boolean(checkout.isUnderReview));
+    const isPendingSync = !isOrderVerificationPending && (status === 'pending_sync' || checkout.phase === 'pendingSync');
+    const isReviewOrPending = !isOrderVerificationPending && Boolean(
         isFinancialReview ||
         isPendingSync ||
         checkout.phase === 'financialReview' ||
@@ -104,12 +106,13 @@ function CheckoutResultContent() {
         : checkout.phase === 'paymentFailed' ? (status === 'cancel' ? 'پرداخت لغو شد؛ دوره خریداری نشده و سبد شما حفظ شده است.' : 'پرداخت تأیید نشد؛ دوره خریداری نشده و سبد شما حفظ شده است.')
         : 'در حال حاضر تأیید وضعیت خرید ممکن نیست. وضعیت را از کیف نور و حساب کاربری پیگیری کنید.';
 
-    const isSuccess = isCoursePurchase ? isVerifiedCourse
+    const isSuccess = isOrderVerificationPending ? false
+        : isCoursePurchase ? isVerifiedCourse
         : isTopUp && topUpId ? (checkout.paid === true && checkout.phase === 'standalone') : status === 'success';
-    const isCancel = status === 'cancel' || (checkout.phase === 'paymentFailed' && status === 'cancel');
-    const isPendingTopUp = isTopUp && topUpId && !isCoursePurchase &&
+    const isCancel = !isOrderVerificationPending && (status === 'cancel' || (checkout.phase === 'paymentFailed' && status === 'cancel'));
+    const isPendingTopUp = !isOrderVerificationPending && isTopUp && topUpId && !isCoursePurchase &&
         !['standalone', 'paymentFailed', 'financialReview', 'pendingSync', 'idle'].includes(checkout.phase);
-    const isPending = !isSuccess && !isCancel && !isReviewOrPending && (
+    const isPending = !isOrderVerificationPending && !isSuccess && !isCancel && !isReviewOrPending && (
         status === 'success'
             ? !['paymentFailed', 'accessMissing', 'financialReview', 'pendingSync', 'idle'].includes(checkout.phase)
             : (
@@ -118,7 +121,7 @@ function CheckoutResultContent() {
                 ['checking', 'activating', 'paymentPending'].includes(checkout.phase)
             )
     );
-    const isFailed = !isSuccess && !isCancel && !isPending && !isReviewOrPending;
+    const isFailed = !isOrderVerificationPending && !isSuccess && !isCancel && !isPending && !isReviewOrPending;
 
     // واکشی خودکار نام دوره‌های مفقود برای خریدهای فصلی
     useEffect(() => {
@@ -351,8 +354,9 @@ function CheckoutResultContent() {
         };
     };
 
-    const paymentStatusBadgeClass = isSuccess ? styles.successBadge : isReviewOrPending ? styles.pendingBadge : isPending ? styles.pendingBadge : styles.failedBadge;
-    const paymentStatusText = isCoursePurchase ? (isVerifiedCourse ? (hasPhysicalItem ? 'خرید تأیید شد' : 'خرید و فعال‌سازی تأیید شد')
+    const paymentStatusBadgeClass = isSuccess ? styles.successBadge : (isOrderVerificationPending || isReviewOrPending || isPending) ? styles.pendingBadge : styles.failedBadge;
+    const paymentStatusText = isOrderVerificationPending ? 'تأیید شده؛ نیازمند بررسی تکمیل سفارش'
+        : isCoursePurchase ? (isVerifiedCourse ? (hasPhysicalItem ? 'خرید تأیید شد' : 'خرید و فعال‌سازی تأیید شد')
         : isFinancialReview ? 'در انتظار بررسی مالی'
         : isPendingSync ? 'در حال همگام‌سازی پرداخت'
         : isReviewOrPending ? 'در انتظار بررسی مالی'
@@ -535,13 +539,13 @@ function CheckoutResultContent() {
     return (
         <div className={styles.resultPage}>
             <div className={styles.container}>
-                <div className={`${styles.card} ${isSuccess ? styles.success : isCancel ? styles.cancel : isReviewOrPending ? styles.financialReview : isPending ? styles.pending : styles.failed}`}>
+                <div className={`${styles.card} ${isSuccess ? styles.success : isCancel ? styles.cancel : (isOrderVerificationPending || isReviewOrPending) ? styles.financialReview : isPending ? styles.pending : styles.failed}`}>
                     
                     {/* آیکون وضعیت تراکنش */}
-                    <div className={`${styles.iconWrapper} ${isSuccess ? styles.success : isCancel ? styles.cancel : isReviewOrPending ? styles.financialReview : isPending ? styles.pending : styles.failed}`}>
+                    <div className={`${styles.iconWrapper} ${isSuccess ? styles.success : isCancel ? styles.cancel : (isOrderVerificationPending || isReviewOrPending) ? styles.financialReview : isPending ? styles.pending : styles.failed}`}>
                         {isSuccess ? (
                             <CheckCircle2 />
-                        ) : isCancel || isReviewOrPending ? (
+                        ) : isCancel || isOrderVerificationPending || isReviewOrPending ? (
                             <AlertTriangle />
                         ) : isPending ? (
                             <Loader2 className={styles.spinnerIcon} />
@@ -552,7 +556,9 @@ function CheckoutResultContent() {
 
                     {/* عنوان نتیجه */}
                     <h1 className={styles.title}>
-                        {isCoursePurchase
+                        {isOrderVerificationPending
+                            ? 'پرداخت تأیید شده؛ نیازمند بررسی سفارش'
+                            : isCoursePurchase
                             ? isVerifiedCourse ? (hasPhysicalItem ? 'خرید شما با موفقیت ثبت شد' : 'خرید موفق؛ دوره‌ها فعال شدند') : isFinancialReview ? 'پرداخت در صف بررسی مالی قرار گرفت' : isPendingSync ? 'پرداخت در حال بررسی و همگام‌سازی است' : isReviewOrPending ? 'پرداخت در صف بررسی مالی قرار گرفت' : isCheckingPurchase ? (hasPhysicalItem ? 'در حال بررسی نتیجه خرید…' : 'در حال بررسی و فعال‌سازی دوره‌ها…') : (hasPhysicalItem ? 'وضعیت خرید' : 'وضعیت خرید دوره')
                             : isFinancialReview ? 'پرداخت در صف بررسی مالی قرار گرفت'
                             : isPendingSync ? 'پرداخت در حال بررسی و همگام‌سازی است'
@@ -567,7 +573,9 @@ function CheckoutResultContent() {
 
                     {/* پیام توضیحی */}
                     <p className={styles.description}>
-                        {isCoursePurchase
+                        {isOrderVerificationPending
+                            ? (message || orderVerificationMessage)
+                            : isCoursePurchase
                             ? courseMessage
                             : isReviewOrPending
                             ? reviewNoticeText
@@ -812,7 +820,11 @@ function CheckoutResultContent() {
                     </div>
 
                     {/* راهنمای کاربر */}
-                    {isCoursePurchase ? (
+                    {isOrderVerificationPending ? (
+                        <div className={styles.notice}>
+                            {orderVerificationMessage} لطفاً شناسه سفارش و کد رهگیری بالا را برای پیگیری نگه دارید.
+                        </div>
+                    ) : isCoursePurchase ? (
                         <div className={styles.notice}>
                             {isVerifiedCourse ? (hasPhysicalItem ? 'وضعیت سفارش را از بخش «سفارش‌های من» پیگیری کنید.' : 'دوره را از بخش «دوره‌های من» مشاهده کنید.')
                                 : isReviewOrPending ? reviewNoticeText
@@ -854,7 +866,19 @@ function CheckoutResultContent() {
 
                     {/* دکمه اقدام اصلی و لینک‌های متنی در انتهای کارت رسید */}
                     <div className={styles.bottomActions}>
-                        {isCoursePurchase ? (
+                        {isOrderVerificationPending ? (
+                            <>
+                                <Link href="/profile/orders" className={styles.primaryButton}>
+                                    <Receipt size={18} />
+                                    سفارش‌های من
+                                </Link>
+                                <div className={styles.textLinks}>
+                                    <Link href="/" className={styles.textLink}>
+                                        صفحه اصلی
+                                    </Link>
+                                </div>
+                            </>
+                        ) : isCoursePurchase ? (
                             isSuccess ? (
                                 isProductOnly ? (
                                     <>

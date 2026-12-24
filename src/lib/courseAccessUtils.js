@@ -244,6 +244,9 @@ export function isCoursePurchasedByUser(course, { session = null, orders = [], p
     if (Array.isArray(user.enrolledCourses)) {
       if (user.enrolledCourses.some(matchesCourseEntity)) return true;
     }
+    if (Array.isArray(user.enrolledCourseDocumentIds) && targetDocId) {
+      if (user.enrolledCourseDocumentIds.some(docId => String(docId).trim() === targetDocId)) return true;
+    }
     if (Array.isArray(user.enrolledSlugs) && targetSlug) {
       if (user.enrolledSlugs.some(s => String(s).trim().toLowerCase() === targetSlug)) return true;
     }

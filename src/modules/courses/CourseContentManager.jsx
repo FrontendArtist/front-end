@@ -218,6 +218,7 @@ export default function CourseContentManager({ course, styles: propStyles }) {
       c.slug === course.slug
     ) ||
     enrolledCourses.some((id) => String(id) === String(course.id) || (course.documentId && String(id) === String(course.documentId))) ||
+    (course.documentId && Array.isArray(session?.user?.enrolledCourseDocumentIds) && session.user.enrolledCourseDocumentIds.some((d) => String(d) === String(course.documentId))) ||
     enrolledSlugs.some((s) => s === course.slug)
   );
 
