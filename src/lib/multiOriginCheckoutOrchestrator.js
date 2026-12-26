@@ -126,8 +126,7 @@ export function isAmbiguousBatchError(error) {
     return false;
 }
 
-export async function recoverPendingBatchPayment(userId, router) {
-    const batchId = getPendingBatchPayment(userId);
+export async function recoverPendingBatchPayment(userId, router, batchId = getPendingBatchPayment(userId)) {
     if (!batchId) return null;
     const batch = await getCheckoutBatch(batchId);
     if (batch?.batchId !== batchId || !batch.status) throw new Error('وضعیت پرداخت قبلی در دسترس نیست.');
@@ -264,7 +263,7 @@ export async function startMultiOriginCheckout({
             throw error;
         }
         try {
-            return await recoverPendingBatchPayment(userId, router);
+            return await recoverPendingBatchPayment(userId, router, batch.batchId);
         } catch {
             error.batchId = batch.batchId;
             error.ambiguous = true;

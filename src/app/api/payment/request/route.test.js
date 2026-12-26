@@ -291,6 +291,19 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
   });
 
 
+  test('retry of the same ambiguous reference never sends a second SEP request or Unpaid', async () => {
+    findAttempt.mockResolvedValue(mockCreatedAttempt);
+    claimTokenIssue.mockResolvedValueOnce({ claimed: true, leaseUntil: '2099-01-01T00:00:00.000Z', attempt: mockCreatedAttempt })
+      .mockResolvedValueOnce({ claimed: false, reason: 'already_in_progress' });
+    requestSepToken.mockResolvedValueOnce({ success: false, errorCode: 'TIMEOUT_ERROR' });
+    const pay = () => POST(createJsonRequest({ paymentType: 'light_topup', amountNoor: 50 }));
+    expect((await pay()).status).toBe(502);
+    expect((await pay()).status).toBe(409);
+    expect(requestSepToken).toHaveBeenCalledTimes(1);
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
+    expect(deliverGatewayOutcome).not.toHaveBeenCalled();
+  });
+
   test('definitive SEP rejection cannot publish Unpaid after losing the token lease', async () => {
     findAttempt.mockResolvedValue(mockCreatedAttempt);
     requestSepToken.mockResolvedValue({ success: false, definitiveRejection: true, errorCode: '8' });

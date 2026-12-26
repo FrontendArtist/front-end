@@ -340,6 +340,36 @@ describe('multiOriginCheckoutOrchestrator (I17)', () => {
         expect(clearStoredBatchId).not.toHaveBeenCalled();
     });
 
+    it('retains the current payment when storage writes and removals fail but reads work', async () => {
+        const api = jest.requireActual('@/lib/checkoutBatchApi');
+        const key = 'checkout-batch-payment:71';
+        sessionStorage.setItem(key, 'stale');
+        const write = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+        const remove = jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked'); });
+        try {
+            getPendingBatchPayment.mockImplementation(api.getPendingBatchPayment);
+            setPendingBatchPayment.mockImplementation(api.setPendingBatchPayment);
+            api.setPendingBatchPayment(71, null);
+            expect(api.getPendingBatchPayment(71)).toBeNull();
+            const ready = { batchId: BATCH_ID, quoteVersion: QUOTE_VERSION, status: 'Ready', quote: sampleQuote };
+            createCheckoutBatch.mockResolvedValue({ status: 201, batch: ready });
+            global.fetch.mockRejectedValueOnce(new Error('lost payment response'));
+            getCheckoutBatch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ...ready, status: 'Paid' });
+            const args = { userId: 71, items: sampleQuote.groups[0].items, previewQuote: sampleQuote, replaceTarget: { type: 'batch' }, router: { push: jest.fn() } };
+            await expect(startMultiOriginCheckout(args)).rejects.toMatchObject({ ambiguous: true, batchId: BATCH_ID });
+            expect(api.getPendingBatchPayment(71)).toBe(BATCH_ID);
+            await expect(startMultiOriginCheckout(args)).resolves.toMatchObject({ batch: { status: 'Paid' } });
+            expect(getCheckoutBatch.mock.calls).toEqual([[BATCH_ID], [BATCH_ID]]);
+            expect(createCheckoutBatch).toHaveBeenCalledTimes(1);
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(api.getPendingBatchPayment(71)).toBeNull();
+        } finally {
+            write.mockRestore();
+            remove.mockRestore();
+            api.setPendingBatchPayment(71, null);
+        }
+    });
+
     it('recovers the same paid batch after a lost pay response without a fresh prepare or pay', async () => {
         const router = { push: jest.fn() };
         const ready = { batchId: BATCH_ID, quoteVersion: QUOTE_VERSION, status: 'Ready', quote: sampleQuote };

@@ -68,7 +68,10 @@ export function extractPurchasedLines(batch) {
     return lines;
 }
 
+const failedStorageWrites = new Set();
+
 function readStored(key) {
+    if (failedStorageWrites.has(key)) return volatileBatchStorage.get(key) ?? null;
     try {
         return sessionStorage.getItem(key);
     } catch {
@@ -85,8 +88,10 @@ function writeStored(key, value) {
     try {
         if (value === null || value === undefined) sessionStorage.removeItem(key);
         else sessionStorage.setItem(key, String(value));
+        failedStorageWrites.delete(key);
     } catch {
-        // در صورت مسدودبودن sessionStorage، شناسه در حافظه صفحه حفظ می‌شود.
+        // حتی اگر خواندن مقدار قبلی ممکن باشد، آخرین تغییر همین صفحه معتبر است.
+        failedStorageWrites.add(key);
     }
 }
 
