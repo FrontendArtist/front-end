@@ -38,7 +38,7 @@ test.each([
     const { unmount } = renderHook(() => useCartSync());
     await act(async () => {});
     expect(useCartStore.getState().items).toEqual([item]);
-    expect(updateProfileCartData).not.toHaveBeenCalledWith(null, 7);
+    expect(updateProfileCartData).not.toHaveBeenCalledWith(expect.objectContaining({ revision: null, state: expect.objectContaining({ items: [] }) }), 7);
     unmount();
 });
 
@@ -49,6 +49,6 @@ test('همگام‌سازی پرداخت موفق همچنان دورهٔ خری
     await act(async () => {});
     expect(useCartStore.getState().items).toEqual([]);
     await act(async () => { jest.advanceTimersByTime(2000); });
-    expect(updateProfileCartData).toHaveBeenCalledWith(null, 7);
+    expect(updateProfileCartData).toHaveBeenCalledWith(expect.objectContaining({ revision: null, state: expect.objectContaining({ items: [] }) }), 7);
     unmount();
 });

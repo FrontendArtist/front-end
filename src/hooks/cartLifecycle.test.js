@@ -5,7 +5,8 @@ import { useCartStore } from '@/store/useCartStore';
 import { useOrdersStore } from '@/store/useOrdersStore';
 import { fetchProfileCartData, updateProfileCartData } from '@/lib/client/profileClientApi';
 
-jest.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 7 } }, status: 'authenticated' }) }));
+let mockSession = { data: { user: { id: 7 } }, status: 'authenticated' };
+jest.mock('next-auth/react', () => ({ useSession: () => mockSession }));
 jest.mock('@/lib/client/profileClientApi', () => ({
     fetchProfileCartData: jest.fn(), updateProfileCartData: jest.fn().mockResolvedValue({}), invalidateProfileCache: jest.fn(),
 }));
@@ -15,7 +16,8 @@ const otherChapter = { id: 'chapter-3', chapterId: 3, courseId: 8, type: 'chapte
 
 beforeEach(() => {
     jest.clearAllMocks();
-    useCartStore.setState({ items: [], hydratedUserId: null, processedOrders: {}, userId: 7, pendingCartSync: false, cartSyncRevision: 0, cartRevision: null });
+    mockSession = { data: { user: { id: 7 } }, status: 'authenticated' };
+    useCartStore.setState({ items: [], hydratedUserId: null, processedOrders: {}, userId: 7, pendingCartSync: false, pendingBaseItems: null, needsServerRebase: false, pendingPurchaseLines: [], cartWriteInFlight: null, deferredServerCart: null, cartSyncRevision: 0, cartRevision: null });
     useOrdersStore.setState({ userId: '7', hasFetched: true, orders: [] });
 });
 afterEach(() => jest.useRealTimers());
@@ -47,7 +49,7 @@ test('حذف ذخیره‌نشده پس از بارگذاری مجدد با سب
     expect(useCartStore.getState().items).toEqual([]);
     expect(useCartStore.getState().pendingCartSync).toBe(true);
     await act(async () => { jest.advanceTimersByTime(2000); });
-    expect(updateProfileCartData).toHaveBeenCalledWith(null, 7);
+    expect(updateProfileCartData).toHaveBeenCalledWith(expect.objectContaining({ revision: null, state: expect.objectContaining({ items: [] }) }), 7);
     expect(useCartStore.getState().pendingCartSync).toBe(false);
     unmount();
 });
@@ -252,4 +254,84 @@ test('ذخیرهٔ واقعی سبد فیلد revision را ارسال و با �
     expect(useCartStore.getState().cartRevision).toBe(3);
     expect(useCartStore.getState().pendingCartSync).toBe(false);
     unmount();
+});
+
+test('409 with newer cart rebases only local addition and sends the newer revision', async () => {
+    jest.useFakeTimers();
+    const a = { id: 'a', type: 'product', quantity: 1 };
+    const b = { id: 'b', type: 'product', quantity: 1 };
+    fetchProfileCartData.mockResolvedValue({ cartData: { revision: 1, state: { items: [] } } });
+    updateProfileCartData.mockResolvedValueOnce({ conflict: true, cartData: { revision: 2, state: { items: [b] } } })
+        .mockImplementationOnce(async payload => ({ cartData: { ...payload, revision: 3 } }));
+    const { unmount } = renderHook(() => useCartSync());
+    await act(async () => {});
+    act(() => useCartStore.getState().addItem(a));
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(useCartStore.getState().items.map(item => item.id)).toEqual(['b', 'a']);
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(updateProfileCartData).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2,
+        state: expect.objectContaining({ items: [b, expect.objectContaining({ id: 'a' })] }) }), 7);
+    unmount();
+});
+
+test.each(['logout', 'switch'])('old save cannot change or replay after %s and login to the same account', async transition => {
+    jest.useFakeTimers();
+    const old = { id: 'old', type: 'product', quantity: 1 };
+    const fresh = { id: 'fresh', type: 'product', quantity: 1 };
+    let resolveOld;
+    fetchProfileCartData.mockResolvedValue({ id: 7, cartData: { revision: 1, state: { items: [] } } });
+    updateProfileCartData.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+    const { rerender, unmount } = renderHook(() => useCartSync());
+    await act(async () => {});
+    act(() => useCartStore.getState().addItem(old));
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(updateProfileCartData).toHaveBeenCalledTimes(1);
+    const oldAttempt = useCartStore.getState().cartWriteInFlight;
+    expect(oldAttempt).not.toBeNull();
+    const otherUser = transition === 'logout' ? null : 8;
+    if (otherUser) fetchProfileCartData.mockResolvedValue({ id: 8, cartData: { revision: 4, state: { items: [] } } });
+    await act(async () => {
+        useCartStore.getState().setCartUser(otherUser);
+        mockSession = otherUser ? { status: 'authenticated', data: { user: { id: otherUser } } } : { status: 'unauthenticated', data: null };
+        rerender();
+    });
+    expect(useCartStore.getState().cartWriteInFlight).toBeNull();
+    fetchProfileCartData.mockResolvedValue({ id: 7, cartData: { revision: 5, state: { items: [fresh] } } });
+    await act(async () => {
+        useCartStore.getState().setCartUser(7);
+        mockSession = { status: 'authenticated', data: { user: { id: 7 } } };
+        rerender();
+    });
+    expect(useCartStore.getState().items).toEqual([fresh]);
+    expect(useCartStore.getState().cartRevision).toBe(5);
+    // A delayed successful response with the same user ID must still be ignored.
+    await act(async () => resolveOld({ cartData: { revision: 2, state: { items: [old] } } }));
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(useCartStore.getState().items).toEqual([fresh]);
+    expect(useCartStore.getState().cartRevision).toBe(5);
+    expect(updateProfileCartData).toHaveBeenCalledTimes(1);
+    expect(useCartStore.getState().cartWriteInFlight).toBeNull();
+    unmount();
+});
+
+test('retry in unchanged login reuses the exact persisted mutation after network failure', async () => {
+    jest.useFakeTimers();
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    fetchProfileCartData.mockResolvedValue({ id: 7, cartData: { revision: 1, state: { items: [] } } });
+    updateProfileCartData.mockRejectedValueOnce(new Error('offline'))
+        .mockImplementationOnce(async payload => ({ cartData: { ...payload, revision: 2 } }));
+    const { unmount } = renderHook(() => useCartSync());
+    try {
+        await act(async () => {});
+        act(() => useCartStore.getState().addItem({ id: 'retry', type: 'product', quantity: 1 }));
+        await act(async () => { jest.advanceTimersByTime(2000); });
+        const first = updateProfileCartData.mock.calls[0][0];
+        expect(useCartStore.getState().cartWriteInFlight.payload).toEqual(first);
+        await act(async () => { window.dispatchEvent(new Event('online')); });
+        await act(async () => { jest.advanceTimersByTime(2000); });
+        expect(updateProfileCartData).toHaveBeenCalledTimes(2);
+        expect(updateProfileCartData.mock.calls[1][0]).toEqual(first);
+        expect(useCartStore.getState().cartWriteInFlight).toBeNull();
+        expect(useCartStore.getState().cartRevision).toBe(2);
+    } finally { log.mockRestore(); unmount(); }
 });
