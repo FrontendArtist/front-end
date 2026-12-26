@@ -104,6 +104,115 @@ describe('payment/verify course access persistence & recovery guardrails', () =>
         expect(userPut).toBeUndefined();
     });
 
+    test('دو callback خرید فصل: پاسخ قدیمی پروفایل نباید فصل خرید دوم را بازنویسی کند', async () => {
+        const { GET } = loadHandlers();
+        const orders = [42, 43].map((id) => makeOrder({
+            id,
+            documentId: `order-doc-${id}`,
+            couponCode: null,
+            items: [{
+                __component: 'order.course-order-item',
+                courseId: 9,
+                chapterId: id,
+                chapterIntegrationId: `chapter-uuid-${id}`,
+            }],
+        }));
+        const user = { id: 7, enrolledChapters: [10], enrolledChapterIntegrationIds: ['existing'], cartData: null };
+        let firstProfileRead;
+        const firstRead = new Promise((resolve) => { firstProfileRead = resolve; });
+        let releaseFirstProfile;
+        const firstRelease = new Promise((resolve) => { releaseFirstProfile = resolve; });
+        let profileReads = 0;
+        const userWrites = [];
+        global.fetch = jest.fn(async (url, init = {}) => {
+            const path = new URL(url);
+            if (init.method === 'PUT' && path.pathname.startsWith('/api/orders/')) {
+                const order = orders.find((o) => path.pathname.endsWith(o.documentId));
+                const chapter = order.items[0];
+                // مدل تحویل تراکنشی بک‌اند؛ آزمون PG این رفتار را جداگانه اثبات می‌کند.
+                user.enrolledChapters.push(chapter.chapterId);
+                user.enrolledChapterIntegrationIds.push(chapter.chapterIntegrationId);
+                Object.assign(order, { orderStatus: 'paid', paymentStatus: 'paid' });
+                return { ok: true, json: async () => ({ data: order }) };
+            }
+            if (path.pathname === '/api/orders') {
+                return { ok: true, json: async () => ({
+                    data: orders.filter((o) => o.documentId === path.searchParams.get('filters[documentId][$eq]')),
+                }) };
+            }
+            if (path.pathname === '/api/users/7' && init.method === 'PUT') {
+                const payload = JSON.parse(init.body);
+                userWrites.push(payload);
+                Object.assign(user, payload);
+                return { ok: true };
+            }
+            if (path.pathname === '/api/users/7') {
+                const snapshot = JSON.parse(JSON.stringify(user));
+                profileReads += 1;
+                if (profileReads === 1) {
+                    firstProfileRead();
+                    await firstRelease;
+                }
+                return { ok: true, json: async () => snapshot };
+            }
+            throw new Error(`Unexpected request: ${url}`);
+        });
+
+        const first = GET(makeGetReq());
+        await firstRead;
+        try {
+            const second = await GET(makeGetReq('State=OK&ResNum=order-doc-43&RefNum=bank-ref-43'));
+            expect(new URL(second.headers.get('location')).searchParams.get('status')).toBe('success');
+        } finally {
+            releaseFirstProfile();
+        }
+        const firstResult = await first;
+        expect(new URL(firstResult.headers.get('location')).searchParams.get('status')).toBe('success');
+        expect(user.enrolledChapters).toEqual([10, 42, 43]);
+        expect(user.enrolledChapterIntegrationIds).toEqual(['existing', 'chapter-uuid-42', 'chapter-uuid-43']);
+        expect(userWrites).toEqual([]);
+        await GET(makeGetReq());
+        expect(verifySepTransaction).toHaveBeenCalledTimes(2);
+    });
+
+    test('پاکسازی سبد خرید فصل در برخورد نسخه فقط cartData را دوباره می‌نویسد', async () => {
+        const { GET } = loadHandlers();
+        const order = makeOrder({
+            couponCode: null,
+            items: [{ __component: 'order.course-order-item', courseId: 9, chapterId: 42, chapterIntegrationId: 'uuid-42' }],
+        });
+        const purchased = { type: 'chapter', id: 'chapter-42', chapterId: 42, courseId: 9, price: 100 };
+        const other = { type: 'product', id: 'other', price: 50 };
+        const later = { type: 'product', id: 'later', price: 30 };
+        const cart = (revision, items) => ({ revision, state: { items } });
+        const writes = [];
+        global.fetch = jest.fn(async (url, init = {}) => {
+            const path = new URL(url).pathname;
+            if (path.startsWith('/api/orders/') && init.method === 'PUT') {
+                return { ok: true, json: async () => ({ data: { ...order, orderStatus: 'paid', paymentStatus: 'paid' } }) };
+            }
+            if (path === '/api/users/7' && init.method === 'PUT') {
+                writes.push(JSON.parse(init.body));
+                if (writes.length === 1) {
+                    return { ok: false, status: 409, json: async () => ({ cartData: cart(2, [purchased, other, later]) }) };
+                }
+                return { ok: true };
+            }
+            if (path === '/api/users/7') {
+                return { ok: true, json: async () => ({ id: 7, cartData: cart(1, [purchased, other]) }) };
+            }
+            return { ok: true, json: async () => ({ data: [order] }) };
+        });
+
+        const res = await GET(makeGetReq());
+        expect(new URL(res.headers.get('location')).searchParams.get('status')).toBe('success');
+        expect(writes).toHaveLength(2);
+        expect(writes.map(Object.keys)).toEqual([['cartData'], ['cartData']]);
+        expect(writes[0].cartData.state.items).toEqual([other]);
+        expect(writes[1].cartData.revision).toBe(2);
+        expect(writes[1].cartData.state.items).toEqual([other, later]);
+    });
+
     test('پرداخت موفق و خطای COURSE_ACCESS_DELIVERY_FAILED: بدون success، بدون مصرف کوپن، بدون تغییر دسترسی/سبد و بدون تکرار PUT', async () => {
         const { GET } = loadHandlers();
         const order = makeOrder();

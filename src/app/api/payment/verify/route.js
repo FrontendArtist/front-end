@@ -373,12 +373,11 @@ async function handlePaymentVerification(params, request) {
         console.warn('[SEP Callback revalidatePath warning]:', revErr?.message);
     }
 
-    // 9. فعال‌سازی خودکار دسترسی فصل‌ها و پاکسازی سبد برای کاربر در استراپی.
-    // ثبت دسترسی دوره کامل از طریق lifecycle سفارش در بک‌اند (grantFullCourseAccess) روی تمام نسخه‌های Draft و Published
-    // به‌صورت اتومیک انجام می‌شود تا بازنویسی کل لیست user.courses رخ ندهد.
+    // 9. فقط پاکسازی سبد. بک‌اند دسترسی دوره و فصل را همراه ثبت سفارش paid
+    // در تراکنش و زیر قفل خریدار ثبت کرده است؛ فرانت نباید آن را بازنویسی کند.
     const orderUserId = order.user?.id || order.attributes?.user?.data?.id;
     if (orderUserId) {
-        await grantUserAccessAndCredits(orderUserId, order, { skipCourseRelationOverwrite: true });
+        await cleanupPurchasedCartItems(orderUserId, order);
     }
 
     // 10. مصرف اتومیک کوپن تخفیف در استراپی پس از تأیید نهایی پرداخت
@@ -574,9 +573,9 @@ function appendOrderNote(existingNotes, newNote) {
 }
 
 /**
- * اعطای دسترسی به دوره‌ها/فصل‌ها و شارژ نور کاربر در صورت وجود در اقلام سفارش
+ * حذف اقلام پرداخت‌شده از سبد؛ ثبت دسترسی فقط مسئولیت بک‌اند است.
  */
-async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOverwrite = false } = {}) {
+async function cleanupPurchasedCartItems(userId, order) {
     if (!userId || !STRAPI_TOKEN) return;
 
     try {
@@ -595,9 +594,6 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
 
         const chapterOrderItems = items.filter((i) => (i.__component === 'order.course-order-item' && (i.chapterId || i.chapterIntegrationId)) || i.type === 'chapter');
         const chapterIds = chapterOrderItems.map((i) => Number(i.chapterId || (typeof i.id === 'string' ? i.id.replace('chapter-', '') : i.id))).filter(Boolean);
-        const chapterIntegrationIds = chapterOrderItems.map((i) => i.chapterIntegrationId).filter(Boolean).map(String)
-            .filter(Boolean);
-
         // واکشی پروفایل کاربر
         const userRes = await fetch(`${STRAPI_BASE_URL}/api/users/${userId}?populate[courses][fields][0]=id`, {
             headers: { Authorization: `Bearer ${STRAPI_TOKEN}` },
@@ -606,22 +602,6 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
         if (!userRes.ok) return;
         const userData = await userRes.json();
 
-        const updatePayload = {};
-
-        if (!skipCourseRelationOverwrite && courseIds.length > 0) {
-            console.warn('[SEP Callback] Skipping full-list overwrite of user.courses because order update failed; requires backend grantFullCourseAccess retry.');
-        }
-
-        if (chapterIds.length > 0) {
-            const existingChapters = Array.isArray(userData.enrolledChapters)
-                ? userData.enrolledChapters.map(Number)
-                : [];
-            updatePayload.enrolledChapters = [...new Set([...existingChapters, ...chapterIds])];
-            const existingUuids = Array.isArray(userData.enrolledChapterIntegrationIds) ? userData.enrolledChapterIntegrationIds.map(String) : [];
-            updatePayload.enrolledChapterIntegrationIds = [...new Set([...existingUuids, ...chapterIntegrationIds])];
-        }
-
-        // بررسی آیتم شارژ نور
         // ── حذف خودکار دوره‌ها و فصل‌های پرداخت‌شده از cartData کاربر در استراپی ──
         const prepareCartCleanup = (cartData) => {
             if (!cartData || !Array.isArray(cartData.state?.items)) return null;
@@ -659,17 +639,6 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
         };
         let cleanedCart = prepareCartCleanup(userData.cartData);
 
-        if (Object.keys(updatePayload).length > 0) {
-            await fetch(`${STRAPI_BASE_URL}/api/users/${userId}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${STRAPI_TOKEN}`,
-                },
-                body: JSON.stringify(updatePayload),
-            });
-            console.log(`[SEP Callback] Granted courses/credits for user ${userId}`);
-        }
         for (let retry = 0; cleanedCart && retry < 3; retry++) {
             // Re-read only the cart on a conflict, never retry the access/financial update.
             const cleaned = await fetch(`${STRAPI_BASE_URL}/api/users/${userId}`, {
@@ -685,8 +654,8 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
             const conflict = await cleaned.json();
             cleanedCart = prepareCartCleanup(conflict.cartData);
         }
-    } catch (grantErr) {
-        console.error('[grantUserAccessAndCredits Error]:', grantErr);
+    } catch (cleanupErr) {
+        console.error('[cleanupPurchasedCartItems Error]:', cleanupErr);
     }
 }
 
