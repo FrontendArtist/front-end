@@ -110,7 +110,7 @@ describe('SEP TopUp Verification Flow', () => {
     expect(redirectUrl.searchParams.get('topUpId')).toBe(attempt.topUpRequestId);
     expect(redirectUrl.searchParams.get('traceNo')).toBe('BANK-TRACE');
     expect(redirectUrl.searchParams.get('refNum')).toBeNull();
-    expect(claimAttempt).toHaveBeenCalledWith(attempt.resNum);
+    expect(claimAttempt).toHaveBeenCalledWith(attempt.resNum, expect.any(String));
     expect(recordGatewayOutcome).toHaveBeenCalledWith(expect.anything(),
       expect.objectContaining({ stage: 'verify', kind: 'Verified', bankTransactionId: 'BANK-REF',
         bankReferenceNumber: 'BANK-RRN', originalAmountRial: 10000, affectiveAmountRial: 10000 }));

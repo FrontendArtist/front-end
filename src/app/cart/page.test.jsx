@@ -59,9 +59,10 @@ test('نمایش، فوکوس و نمایش مجدد صفحه هیچ آماده�
         window.dispatchEvent(new Event('focus'));
         window.dispatchEvent(new Event('pageshow'));
     });
-    expect(previewCourseCart).toHaveBeenCalledTimes(previewCount);
+    await waitFor(() => expect(previewCourseCart).toHaveBeenCalledTimes(previewCount + 1));
     expect(prepareCourseCart).not.toHaveBeenCalled();
     expect(getCourseCart).not.toHaveBeenCalled();
+    expect(executeNoorCartPurchase).not.toHaveBeenCalled();
     expect(screen.queryByText('999 نور')).toBeNull();
 });
 
@@ -854,8 +855,9 @@ test('عدم بازاستفاده از سبد Ready فعال وقتی addressVer
     const cancel = jest.fn().mockResolvedValue(undefined);
     useCartStore.setState({ cancelActiveCartBestEffort: cancel });
     render(<CartPage />);
-    await waitFor(() => expect(cancel).toHaveBeenCalled());
-    expect(previewCourseCart).toHaveBeenCalled();
+    await waitFor(() => expect(previewCourseCart).toHaveBeenCalled());
+    expect(cancel).not.toHaveBeenCalled();
+    expect(prepareCourseCart).not.toHaveBeenCalled();
     expect(adoptActiveCourseCart).not.toHaveBeenCalled();
     if (originalFetch) global.fetch = originalFetch;
     else delete global.fetch;

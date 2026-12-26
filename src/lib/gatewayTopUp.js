@@ -55,10 +55,10 @@ export async function findAttempt(resNum) {
   return (await response.json()).data?.[0] || null;
 }
 
-export async function claimAttempt(resNum) {
+export async function claimAttempt(resNum, refNum = null) {
   const response = await fetch(`${attemptsUrl}/claim`, {
     method: 'POST', headers: strapiHeaders(), cache: 'no-store',
-    body: JSON.stringify({ resNum }),
+    body: JSON.stringify({ resNum, ...(refNum ? { refNum } : {}) }),
   });
   if (!response.ok) throw new Error('قفل تلاش پرداخت دریافت نشد.');
   return (await response.json()).claimed === true;

@@ -55,13 +55,14 @@ import {
     getActiveCheckoutBatch,
     cancelCheckoutBatch,
     hydrateCartItemOrigins,
+    getPendingBatchPayment,
     getBatchReasonMessage,
     buildReplaceTarget,
     isTargetReplaceable,
     matchesActiveBatchSelection,
     ACTIVE_BATCH_STATUSES,
 } from '@/lib/checkoutBatchApi';
-import { isAmbiguousBatchError, startMultiOriginCheckout } from '@/lib/multiOriginCheckoutOrchestrator';
+import { isAmbiguousBatchError, recoverPendingBatchPayment, startMultiOriginCheckout } from '@/lib/multiOriginCheckoutOrchestrator';
 
 function normalizeBatchPreviewData(payload) {
     const quote = payload?.quote || payload;
@@ -772,6 +773,7 @@ export default function CartPage() {
         }
         setErrorMessage(null);
         try {
+            if (status === 'authenticated' && getPendingBatchPayment(session.user.id) && await recoverPendingBatchPayment(session.user.id, router)) return;
             if (status === 'authenticated' && hasOwnedCartItems) {
                 const firstOwned = ownedCartItems[0];
                 const itemName = firstOwned?.title || 'انتخاب‌شده';

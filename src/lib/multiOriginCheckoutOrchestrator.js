@@ -4,6 +4,8 @@ import {
     clearStoredBatchId,
     createCheckoutBatch,
     getCheckoutBatch,
+    getPendingBatchPayment,
+    setPendingBatchPayment,
     getOrCreateBatchId,
     replaceStoredBatchId,
     sameBatchQuote,
@@ -117,11 +119,21 @@ export async function payCheckoutBatch({
 export function isAmbiguousBatchError(error) {
     if (!error) return false;
     const status = Number(error.status);
-    if (status === 408 || status === 502 || status === 503 || status === 504) return true;
+    if (status === 408 || status >= 500 || (status >= 200 && status < 300)) return true;
     if (error.code === 'BATCH_UNAVAILABLE') return true;
     if (!Number.isFinite(status) && !error.code) return true;
     if (error.name === 'AbortError' || error.name === 'TimeoutError') return true;
     return false;
+}
+
+export async function recoverPendingBatchPayment(userId, router) {
+    const batchId = getPendingBatchPayment(userId);
+    if (!batchId) return null;
+    const batch = await getCheckoutBatch(batchId);
+    if (batch?.batchId !== batchId || !batch.status) throw new Error('وضعیت پرداخت قبلی در دسترس نیست.');
+    setPendingBatchPayment(userId, null);
+    redirectToBatchResult(batchId, router);
+    return { success: true, pending: true, batch };
 }
 
 /**
@@ -147,6 +159,9 @@ export async function startMultiOriginCheckout({
     if (!Array.isArray(items) || items.length === 0) {
         throw new Error('سبد خرید خالی است.');
     }
+
+    const recoveredPayment = await recoverPendingBatchPayment(userId, router);
+    if (recoveredPayment) return recoveredPayment;
 
     let batch = readyBatch;
     let httpStatus = 200;
@@ -232,13 +247,30 @@ export async function startMultiOriginCheckout({
         };
     }
 
-    const outcome = await payCheckoutBatch({
-        batchId: batch.batchId,
-        quoteVersion: batch.quoteVersion,
-        router,
-        payOnline,
-        onStageChange,
-    });
+    setPendingBatchPayment(userId, batch.batchId);
+    let outcome;
+    try {
+        outcome = await payCheckoutBatch({
+            batchId: batch.batchId,
+            quoteVersion: batch.quoteVersion,
+            router,
+            payOnline,
+            onStageChange,
+        });
+        setPendingBatchPayment(userId, null);
+    } catch (error) {
+        if (!isAmbiguousBatchError(error)) {
+            setPendingBatchPayment(userId, null);
+            throw error;
+        }
+        try {
+            return await recoverPendingBatchPayment(userId, router);
+        } catch {
+            error.batchId = batch.batchId;
+            error.ambiguous = true;
+            throw error;
+        }
+    }
 
     if (outcome.batch && TERMINAL_BATCH_STATUSES.has(outcome.batch.status)) {
         clearStoredBatchId(userId, items, couponCode);

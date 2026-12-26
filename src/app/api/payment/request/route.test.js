@@ -280,10 +280,33 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     );
   });
 
+  test('ambiguous SEP token timeout never records or delivers Unpaid', async () => {
+    findAttempt.mockResolvedValue(mockCreatedAttempt);
+    requestSepToken.mockResolvedValue({ success: false, errorCode: 'TIMEOUT_ERROR' });
+    const response = await POST(createJsonRequest({ paymentType: 'light_topup', amountNoor: 50 }));
+    expect(response.status).toBe(502);
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
+    expect(deliverGatewayOutcome).not.toHaveBeenCalled();
+    expect(completeTokenIssue).toHaveBeenCalledWith(mockCreatedAttempt.resNum, '2099-01-01T00:00:00.000Z', 'release');
+  });
+
+
+  test('definitive SEP rejection cannot publish Unpaid after losing the token lease', async () => {
+    findAttempt.mockResolvedValue(mockCreatedAttempt);
+    requestSepToken.mockResolvedValue({ success: false, definitiveRejection: true, errorCode: '8' });
+    completeTokenIssue.mockResolvedValue({ updated: false, conflict: true, status: 'verifying' });
+    const response = await POST(createJsonRequest({ paymentType: 'light_topup', amountNoor: 50 }));
+    expect(response.status).toBe(409);
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
+    expect(deliverGatewayOutcome).not.toHaveBeenCalled();
+  });
+
   test('failure in SEP token request records outcome and marks attempt failed or pending_sync', async () => {
     findAttempt.mockResolvedValue(mockCreatedAttempt);
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'pending_sync' });
     requestSepToken.mockResolvedValue({
       success: false,
+      definitiveRejection: true,
       errorCode: '-1',
       errorDesc: 'خطا در برقراری ارتباط با بانک',
     });
@@ -308,7 +331,7 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     expect(completeTokenIssue).toHaveBeenCalledWith(
       mockCreatedAttempt.resNum,
       '2099-01-01T00:00:00.000Z',
-      'failed',
+      'pending_sync',
       { lastError: '-1' }
     );
 
@@ -512,7 +535,7 @@ describe('آدرس بازگشت درگاه', () => {
     findAttempt
       .mockResolvedValueOnce({ resNum: 'R1', status: 'created', topUpRequestId: 't1', amountRial: 1000 })
       .mockRejectedValueOnce(new Error('Strapi unreachable'));
-    requestSepToken.mockResolvedValueOnce({ success: false, errorCode: 'SEP_ERR', errorDesc: 'خطای درگاه' });
+    requestSepToken.mockResolvedValueOnce({ success: false, definitiveRejection: true, errorCode: 'SEP_ERR', errorDesc: 'خطای درگاه' });
     completeTokenIssue.mockResolvedValueOnce({ updated: true, released: true });
 
     const response = await POST(req);
@@ -657,4 +680,7 @@ describe('پرداخت خرید چندمبدأیی (I17 multi_origin_checkout)',
     expect(response.status).toBe(400);
     expect(callByeMoneyCheckoutBatch).not.toHaveBeenCalled();
   });
+
+
+
 });

@@ -2,6 +2,8 @@ jest.mock('@/lib/checkoutBatchApi', () => ({
     clearStoredBatchId: jest.fn(),
     createCheckoutBatch: jest.fn(),
     getCheckoutBatch: jest.fn(),
+    getPendingBatchPayment: jest.fn(),
+    setPendingBatchPayment: jest.fn(),
     getOrCreateBatchId: jest.fn(),
     replaceStoredBatchId: jest.fn(),
     sameBatchQuote: jest.fn(),
@@ -28,6 +30,8 @@ import {
     clearStoredBatchId,
     createCheckoutBatch,
     getCheckoutBatch,
+    getPendingBatchPayment,
+    setPendingBatchPayment,
     getOrCreateBatchId,
     replaceStoredBatchId,
     sameBatchQuote,
@@ -63,8 +67,12 @@ describe('multiOriginCheckoutOrchestrator (I17)', () => {
     const originalFetch = global.fetch;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        jest.resetAllMocks();
+        ensurePaymentConnection.mockResolvedValue(true);
         global.fetch = jest.fn();
+        let pending = null;
+        getPendingBatchPayment.mockImplementation(() => pending);
+        setPendingBatchPayment.mockImplementation((_userId, id) => { pending = id; });
         getOrCreateBatchId.mockReturnValue(BATCH_ID);
         replaceStoredBatchId.mockReturnValue('99999999-9999-4999-8999-999999999999');
         sameBatchQuote.mockReturnValue(true);
@@ -331,4 +339,33 @@ describe('multiOriginCheckoutOrchestrator (I17)', () => {
         expect(getCheckoutBatch).toHaveBeenCalledWith(freshBatchId);
         expect(clearStoredBatchId).not.toHaveBeenCalled();
     });
+
+    it('recovers the same paid batch after a lost pay response without a fresh prepare or pay', async () => {
+        const router = { push: jest.fn() };
+        const ready = { batchId: BATCH_ID, quoteVersion: QUOTE_VERSION, status: 'Ready', quote: sampleQuote };
+        createCheckoutBatch.mockResolvedValue({ status: 201, batch: ready });
+        const paid = { ...ready, status: 'Paid' };
+        global.fetch.mockRejectedValueOnce(new Error('connection reset'));
+        getCheckoutBatch.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(paid);
+        const args = { userId: 7, items: [{ type: 'product', externalId: 'p1', quantity: 1 }], previewQuote: sampleQuote, replaceTarget: { type: 'batch' }, router };
+        await expect(startMultiOriginCheckout(args)).rejects.toMatchObject({ batchId: BATCH_ID, ambiguous: true });
+        await expect(startMultiOriginCheckout(args)).resolves.toMatchObject({ batch: paid });
+        expect(createCheckoutBatch).toHaveBeenCalledTimes(1);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(getCheckoutBatch).toHaveBeenCalledTimes(2);
+        expect(router.push).toHaveBeenCalledWith('/checkout/result?source=noor&batchId=' + BATCH_ID);
+    });
+
+    it('uses GET even if pay was never persisted and the batch is still Ready', async () => {
+        const router = { push: jest.fn() };
+        const ready = { batchId: BATCH_ID, quoteVersion: QUOTE_VERSION, status: 'Ready', quote: sampleQuote };
+        createCheckoutBatch.mockResolvedValue({ status: 201, batch: ready });
+        global.fetch.mockRejectedValueOnce(new Error('connection reset'));
+        getCheckoutBatch.mockResolvedValueOnce(ready);
+        await expect(startMultiOriginCheckout({ userId: 7, items: [{ type: 'product', externalId: 'p1', quantity: 1 }], previewQuote: sampleQuote, router })).resolves.toMatchObject({ batch: ready });
+        expect(createCheckoutBatch).toHaveBeenCalledTimes(1);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(getCheckoutBatch).toHaveBeenCalledWith(BATCH_ID);
+    });
+
 });

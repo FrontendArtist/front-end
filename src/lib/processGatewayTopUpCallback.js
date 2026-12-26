@@ -169,7 +169,9 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
       message: 'شناسهٔ بانکی برای بررسی مالی ثبت شد.'
     });
   }
-  const claimed = attempt.status === 'token_issued' && await claimAttempt(attempt.resNum);
+  const claimed = validPaidCallback
+    ? await claimAttempt(attempt.resNum, refNum)
+    : attempt.status === 'token_issued' && await claimAttempt(attempt.resNum);
   await recordGatewayOutcome(attempt, {
     stage: 'callback', kind: 'Unknown', bankTransactionId: refNum,
     bankResultCode: status || state || null, rawPayload: callbackParams,

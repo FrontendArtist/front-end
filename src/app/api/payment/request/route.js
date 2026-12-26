@@ -216,7 +216,7 @@ export async function POST(request) {
                 cellNumber: session.user.phoneNumber || null,
             });
             if (!tokenResult.success) {
-                if (hadIssuedToken) {
+                if (hadIssuedToken || !tokenResult.definitiveRejection || attempt?.tokenIssuedAtUtc) {
                     await completeTokenIssue(resNum, leaseUntil, 'release').catch(() => {});
                     return NextResponse.json({ success: false, message: tokenResult.errorDesc || 'دریافت توکن انجام نشد.' }, { status: 502 });
                 }
@@ -250,9 +250,21 @@ export async function POST(request) {
                         { status: 409, headers: { 'Cache-Control': 'no-store' } },
                     );
                 }
-                if (latestAttempt.status === 'token_issued') {
+                if (latestAttempt.status !== 'created' || latestAttempt.refNum || latestAttempt.tokenIssuedAtUtc) {
                     await completeTokenIssue(resNum, leaseUntil, 'release').catch(() => {});
                     return NextResponse.json({ success: false, message: tokenResult.errorDesc || 'دریافت توکن انجام نشد.' }, { status: 502 });
+                }
+                const failureUpdate = await completeTokenIssue(
+                    resNum, leaseUntil, 'pending_sync',
+                    { lastError: tokenResult.errorCode || 'TOKEN_FAILED' },
+                ).catch(() => null);
+                if (!failureUpdate?.updated || failureUpdate.conflict || failureUpdate.status !== 'pending_sync') {
+                    return NextResponse.json({
+                        success: false,
+                        code: 'PAYMENT_ALREADY_IN_PROGRESS',
+                        message: 'وضعیت پرداخت قبلی نیازمند بررسی است.',
+                        ...(isMultiOriginCheckout ? { batchId: batchResponse?.batchId || body.batchId } : {}),
+                    }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
                 }
                 const recorded = await recordGatewayOutcome(latestAttempt, {
                     stage: 'callback', kind: 'Unpaid',
@@ -261,24 +273,7 @@ export async function POST(request) {
                         success: false, errorCode: tokenResult.errorCode, errorDesc: tokenResult.errorDesc,
                     } },
                 });
-                const delivery = await deliverGatewayOutcome(recorded).catch(() => ({ ok: false }));
-                const failureUpdate = await completeTokenIssue(
-                    resNum,
-                    leaseUntil,
-                    delivery.ok ? 'failed' : 'pending_sync',
-                    { lastError: tokenResult.errorCode || 'TOKEN_FAILED' },
-                ).catch(() => null);
-                if (failureUpdate?.conflict) {
-                    return NextResponse.json(
-                        {
-                            success: false,
-                            code: 'PAYMENT_ALREADY_IN_PROGRESS',
-                            message: 'وضعیت پرداخت قبلی در حال بررسی یا ثبت است. لطفاً پیش از پرداخت جدید، نتیجه را مشاهده کنید.',
-                            ...(isMultiOriginCheckout ? { batchId: batchResponse?.batchId || body.batchId } : {}),
-                        },
-                        { status: 409, headers: { 'Cache-Control': 'no-store' } },
-                    );
-                }
+                await deliverGatewayOutcome(recorded).catch(() => ({ ok: false }));
                 return NextResponse.json({ success: false, message: tokenResult.errorDesc || 'دریافت توکن انجام نشد.' }, { status: 502 });
             }
             let completed;

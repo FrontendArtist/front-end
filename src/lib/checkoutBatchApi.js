@@ -90,6 +90,14 @@ function writeStored(key, value) {
     }
 }
 
+export function getPendingBatchPayment(userId) {
+    return readStored('checkout-batch-payment:' + (userId ?? ''));
+}
+
+export function setPendingBatchPayment(userId, batchId) {
+    writeStored('checkout-batch-payment:' + (userId ?? ''), batchId);
+}
+
 export function normalizeSelectionItems(items) {
     return (Array.isArray(items) ? items : [])
         .map((item) => ({
