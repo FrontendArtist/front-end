@@ -1,11 +1,12 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import ProductGallery from '../ProductGallery/ProductGallery';
 import ProductAddToCart from '../ProductAddToCart/ProductAddToCart';
 import ProductCard from '@/components/cards/ProductCard/ProductCard';
 import ProductPurchaseBox from '@/modules/products/ProductDetails/ProductPurchaseBox';
 import { useCartStore } from '@/store/useCartStore';
+import { GUEST_CART_KEY } from '@/lib/cartSyncMerge';
 
 jest.mock('next/image', () => {
   return function MockImage({ src, alt, className }) {
@@ -35,6 +36,16 @@ jest.mock('@/lib/client/productAvailability', () => ({
 const { useAccountOrderItems } = require('@/hooks/useAccountOrders');
 const { checkProductAvailability } = require('@/lib/client/productAvailability');
 
+function seedGuestCart(items = []) {
+  localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
+  useCartStore.setState({ items, userId: null, hydratedUserId: null,
+    pendingCartSync: false, pendingBaseItems: null, needsServerRebase: false,
+    pendingPurchaseLines: [], cartWriteInFlight: null, deferredServerCart: null, appliedCoupon: null });
+}
+
+beforeEach(() => seedGuestCart());
+afterEach(async () => { await act(async () => {}); });
+
 describe.each([
   ['ProductCard', ProductCard],
   ['ProductAddToCart', ProductAddToCart],
@@ -44,7 +55,7 @@ describe.each([
     ['تطابق شناسهٔ پایدار', { id: 49, documentId: 'doc-25' }],
   ])('%s، تغییر تعداد و حذف روی ردیف موجود انجام می‌شود', async (_case, identity) => {
     const product = { id: 25, documentId: 'doc-25', slug: 'sample-book', title: 'کتاب نمونه', price: 100, stock: 5, isAvailable: true };
-    useCartStore.setState({ items: [{ ...identity, type: 'product', quantity: 1 }], userId: null });
+    seedGuestCart([{ ...identity, type: 'product', quantity: 1 }]);
     checkProductAvailability.mockResolvedValue({ available: true, stock: 5, isAvailable: true, fallback: false });
 
     render(<ProductComponent product={product} />);

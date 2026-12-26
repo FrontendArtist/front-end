@@ -112,8 +112,22 @@ export const useCartStore = create(
                             guestWrites++;
                             saveGuestEdit(state.items, next.items, () => get().userId == null).then(items => {
                                 if (get().userId == null && get().cartSyncRevision === revision) {
-                                    rawSet({ items, pendingBaseItems: null, pendingCartSync: false, needsServerRebase: false, pendingPurchaseLines: [],
-                                        appliedCoupon: get().appliedCoupon && items.length ? { code: get().appliedCoupon.code, pending: true } : null });
+                                    rawSet(current => {
+                                        const changed = JSON.stringify(items) !== JSON.stringify(current.items);
+                                        // تأیید ذخیرهٔ همان اقلام نباید اعتبارسنجی کوپن در جریان را باطل کند.
+                                        return {
+                                            pendingBaseItems: null,
+                                            pendingCartSync: false,
+                                            needsServerRebase: false,
+                                            pendingPurchaseLines: [],
+                                            ...(changed ? {
+                                                items,
+                                                appliedCoupon: current.appliedCoupon && items.length
+                                                    ? { code: current.appliedCoupon.code, pending: true }
+                                                    : null,
+                                            } : {}),
+                                        };
+                                    });
                                 }
                             }).catch(() => {}).finally(() => { guestWrites--; if (!guestWrites) get().syncGuestCart(); });
                         }

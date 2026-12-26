@@ -9,6 +9,7 @@ import { fetchProfileCartData } from '@/lib/client/profileClientApi';
 jest.mock('next-auth/react');
 jest.mock('@/store/useOrdersStore');
 jest.mock('@/lib/client/profileClientApi');
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 jest.mock('next/link', () => {
     return ({ children, href, className, style }) => (
         <a href={href} className={className} style={style}>

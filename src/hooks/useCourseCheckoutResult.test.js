@@ -17,7 +17,9 @@ const response = (purchaseStatus, topUpStatus = 'Confirmed') => ({ topUpStatus, 
 beforeEach(() => {
     jest.clearAllMocks();
     getCurrentCourseAccess.mockResolvedValue(new Set(['course-1', 'course-2']));
-    useCartStore.setState({ items: [course, otherCourse], hydratedUserId: 7 });
+    useCartStore.setState({ items: [course, otherCourse], userId: 7, hydratedUserId: 7,
+        pendingCartSync: false, pendingBaseItems: null, needsServerRebase: false,
+        pendingPurchaseLines: [], cartWriteInFlight: null, deferredServerCart: null });
 });
 afterEach(() => jest.useRealTimers());
 

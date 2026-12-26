@@ -6,6 +6,7 @@ import { useAccountOrders } from '@/hooks/useAccountOrders';
 import { useDisplayRate } from '@/context/DisplayRateContext';
 
 jest.mock('@/hooks/useAccountOrders');
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 jest.mock('@/context/DisplayRateContext', () => ({
   useDisplayRate: jest.fn(() => ({ tomanPerNoor: null })),
 }));

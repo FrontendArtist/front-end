@@ -27,6 +27,7 @@ jest.mock('@/lib/client/notificationsClientApi',()=>({
 jest.mock('@/lib/client/profileClientApi',()=>({setProfileUser:jest.fn(),fetchProfileCartData:jest.fn(),updateProfileCartData:jest.fn().mockResolvedValue({})}));
 jest.mock('@/store/useUserMessagesStore',()=>({useUserMessagesStore:Object.assign((selector)=>selector({messages:[],isLoading:false,hasFetched:true,fetchMessages:jest.fn(),setMessagesUser:jest.fn()}),{getState:()=>({fetchMessages:jest.fn(),setMessagesUser:jest.fn()})})}));
 jest.mock('next/image',()=>({__esModule:true,default:()=>null}));
+jest.mock('next/navigation',()=>({useRouter:()=>({refresh:jest.fn()})}));
 jest.mock('@/components/ui/DiscountCountdown/DiscountCountdown',()=>()=>null);
 jest.mock('@/components/ui/GradientBorderCard/GradientBorderCard',()=>({children})=><div>{children}</div>);
 
@@ -39,6 +40,9 @@ const App=()=> <Providers><OrdersList/><CourseCard course={course}/><CartSyncPro
 
 beforeEach(()=>{
  jest.clearAllMocks();
+ fetchClientOrders.mockReset();
+ fetchProfileCartData.mockReset();
+ fetchClientNotifications.mockReset();
  login(1);
  useOrdersStore.getState().setOrdersUser(null);
  useNotificationsStore.getState().setNotificationsUser(null);
