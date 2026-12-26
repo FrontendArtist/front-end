@@ -1,4 +1,16 @@
 import { previewCourseCart, sameCourseCartPrice } from '../courseCartPreviewApi';
+test('پس از تغییر نسخه خواندن آدرس، درخواست قدیمی قیمت‌گذاری دوباره استفاده نمی‌شود', async () => {
+    const resolvers = [];
+    global.fetch = jest.fn(() => new Promise(resolve => resolvers.push(resolve)));
+    const body = { items: [{ type: 'product', externalId: 'p1', quantity: 1 }] };
+    const first = previewCourseCart(body, 'jwt', undefined, 'old-address');
+    const second = previewCourseCart(body, 'jwt', undefined, 'new-address');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    resolvers[1]({ ok: true, json: async () => ({ addressVersion: 'new' }) });
+    resolvers[0]({ ok: true, json: async () => ({ addressVersion: 'old' }) });
+    await expect(second).resolves.toEqual({ addressVersion: 'new' });
+    await expect(first).resolves.toEqual({ addressVersion: 'old' });
+});
 test('درخواست هم‌زمان مشترک است و لغو مصرف‌کننده پاسخ مشترک را از بین نمی‌برد', async () => {
     let finish;
     global.fetch = jest.fn(() => new Promise(resolve => { finish = resolve; }));

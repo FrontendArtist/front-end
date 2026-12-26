@@ -420,7 +420,7 @@ export const useCartStore = create(
             appliedCoupon: null,
             couponError: '',
 
-            validateCoupon: async (code) => {
+            validateCoupon: async (code, { preserveOnExhausted = false } = {}) => {
                 const { items, userId, appliedCoupon } = get();
                 if (!items.length || !code?.trim()) return;
                 // کوپن دوره و فصل همراه پیش‌نمایش قیمت استرپی بررسی می‌شود؛ این مرحله رزرو نمی‌کند.
@@ -442,6 +442,21 @@ export const useCartStore = create(
                     const data = await response.json();
                     if (get().appliedCoupon !== pending || get().items !== items || get().userId !== userId) return;
                     if (!response.ok || !data.valid) {
+                        const isCapacityExhausted = data?.code === 'COUPON_EXHAUSTED' || /ظرفیت/.test(String(data?.message || ''));
+                        if (preserveOnExhausted && isCapacityExhausted) {
+                            set({
+                                appliedCoupon: {
+                                    code: pending.code,
+                                    pending: false,
+                                    awaitingQuote: true,
+                                    discountAmount: 0,
+                                    validationItems: items,
+                                    validationUserId: userId,
+                                },
+                                couponError: '',
+                            });
+                            return;
+                        }
                         set({ appliedCoupon: null, couponError: data.message || 'کد تخفیف برای سبد فعلی معتبر نیست.' });
                         return;
                     }

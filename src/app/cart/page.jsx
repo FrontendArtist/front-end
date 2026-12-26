@@ -205,9 +205,9 @@ function addressIdentity(address) {
     if (!address || typeof address !== 'object') return null;
     const link = address.cityLink;
     const text = (value) => (typeof value === 'string' ? value.trim() : '');
-    const postal = address.postalCode == null || address.postalCode === '' ? null : text(String(address.postalCode));
+    const postal = address.postalCode == null ? null : text(String(address.postalCode)) || null;
     return JSON.stringify([
-        text(link?.documentId),
+        text(link?.documentId || (typeof link === 'string' ? link : '')),
         text(link?.province?.name) || text(address.province),
         text(link?.name) || text(address.city),
         postal,
@@ -313,8 +313,18 @@ export default function CartPage() {
 
     // آیا محصول فیزیکی نیازمند آدرس پستی در سبد وجود دارد؟
     const hasPhysicalProducts = items.some((item) => item.type === 'product');
-    const [userAddress, setUserAddress] = useState(null);
+    const [addressProfile, setAddressProfile] = useState(null);
+    const [addressRefresh, setAddressRefresh] = useState(0);
+    const addressOwnerKey = JSON.stringify([session?.user?.id, session?.user?.jwt]);
+    const addressReadKey = JSON.stringify([addressOwnerKey, addressRefresh]);
+    const addressOwnerRef = useRef(addressOwnerKey);
+    addressOwnerRef.current = addressOwnerKey;
+    const savedAddressRef = useRef(null);
+    const addressReadPending = hasPhysicalProducts && status === 'authenticated' && addressProfile?.key !== addressReadKey;
+    const addressReadError = hasPhysicalProducts && status === 'authenticated' && addressProfile?.key === addressReadKey && addressProfile.error;
+    const userAddress = addressProfile?.key === addressReadKey ? addressProfile.address : null;
     const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+    const [addressForEdit, setAddressForEdit] = useState(null);
     const [addressModalMode, setAddressModalMode] = useState('edit');
     const [activeBatch, setActiveBatch] = useState(null);
     const [activeCart, setActiveCart] = useState(null);
@@ -323,11 +333,16 @@ export default function CartPage() {
     const [serverBatchRoute, setServerBatchRoute] = useState(false);
     const { groups: cartGroups, isMultiGroup: localIsMultiGroup } = groupCartItems(items);
     const isMultiGroup = localIsMultiGroup || serverBatchRoute;
-    const isPendingReadyCurrent = Boolean(pendingReadyBatch && pendingReadyBatch.key === (preview?.key ?? null));
     const openAddressModal = (mode = 'edit') => {
+        if (addressReadPending || addressReadError) return;
+        setAddressForEdit({ ownerKey: addressOwnerKey, address: userAddress });
         setAddressModalMode(mode);
         setIsAddressModalOpen(true);
     };
+    useEffect(() => {
+        setIsAddressModalOpen(false);
+        if (savedAddressRef.current?.ownerKey !== addressOwnerKey) savedAddressRef.current = null;
+    }, [addressOwnerKey]);
 
     const physicalItemIdsKey = items
         .filter((item) => item.type === 'product')
@@ -388,20 +403,40 @@ export default function CartPage() {
 
     // دریافت آدرس کاربر از پروفایل در صورت وجود کالای فیزیکی در سبد
     useEffect(() => {
-        if (!hasPhysicalProducts || status !== 'authenticated' || typeof fetch !== 'function') return;
-        let active = true;
-        fetch('/api/profile?include=address')
-            .then((res) => res.json())
-            .then((data) => {
-                if (active && data?.address) {
-                    setUserAddress(data.address);
-                }
+        if (!hasPhysicalProducts || status !== 'authenticated' || typeof fetch !== 'function') {
+            setAddressProfile(null);
+            return;
+        }
+        const controller = new AbortController();
+        fetch('/api/profile?include=address', { cache: 'no-store', signal: controller.signal })
+            .then((res) => {
+                if (!res.ok) throw new Error('profile unavailable');
+                return res.json();
             })
-            .catch(() => {});
+            .then((data) => {
+                if (controller.signal.aborted) return;
+                if (!data || !Object.prototype.hasOwnProperty.call(data, 'address')) {
+                    throw new Error('profile address unavailable');
+                }
+                const address = data.address ?? null;
+                const expected = savedAddressRef.current;
+                if (expected?.ownerKey === addressOwnerKey) {
+                    if (!profileAddressVersion(true, address) || addressIdentity(address) !== expected.identity) {
+                        throw new Error('saved address not yet confirmed');
+                    }
+                    savedAddressRef.current = null;
+                }
+                setAddressProfile({ key: addressReadKey, address });
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setAddressProfile({ key: addressReadKey, error: true, address: null });
+            });
         return () => {
-            active = false;
+            controller.abort();
         };
-    }, [hasPhysicalProducts, status]);
+    }, [hasPhysicalProducts, status, addressReadKey, addressOwnerKey]);
+
+    const reloadAddress = () => setAddressRefresh((value) => value + 1);
 
     // سبد خرید یکپارچه نوری (دوره، فصل و کالای فیزیکی)
     const isCartEligible = items.length > 0 && items.every(item => item.type === 'course' || item.type === 'chapter' || item.type === 'product');
@@ -411,8 +446,11 @@ export default function CartPage() {
         quantity: item.quantity || 1,
     })));
     const couponCode = appliedCoupon?.code || null;
-    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision, isMultiGroup, hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null]);
+    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision, isMultiGroup, hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null, hasPhysicalProducts ? addressReadKey : null]);
     const preview = checkoutPreview?.key === previewKey ? checkoutPreview : null;
+    const addressQuoteMismatch = Boolean(hasPhysicalProducts && profileAddressVersion(true, userAddress) &&
+        preview?.data && preview.data.status !== 'Paid' && preview.data.addressVersion !== userAddress.addressVersion);
+    const isPendingReadyCurrent = Boolean(pendingReadyBatch && pendingReadyBatch.key === (preview?.key ?? null));
     const deliveryAddress = quotedShippingAddress(preview?.data, userAddress);
     const shippingOriginName = quotedShippingOriginText(preview?.data);
     const hasAddressPreviewError = hasPhysicalProducts && isAddressError(preview?.error);
@@ -428,7 +466,7 @@ export default function CartPage() {
     const hasLegacyChapter = items.some(item => item.type === 'chapter' && !item.integrationId && !item.externalCourseId);
     const hasMissingExternalId = items.some((item) => !getCartItemExternalId(item));
     const hasInvalidCartItems = isCartEligible && (hasLegacyChapter || hasMissingExternalId);
-    const isPreviewLoading = isCartEligible && status === 'authenticated' && !preview;
+    const isPreviewLoading = isCartEligible && status === 'authenticated' && !preview && !addressReadError;
     const isCurrentWallet = Boolean(walletPreview && session?.user?.jwt && walletPreview.jwt === session.user.jwt);
     const previewServerBalance = typeof preview?.data?.balanceInNoor === 'number' && Number.isFinite(preview.data.balanceInNoor)
         ? preview.data.balanceInNoor
@@ -530,6 +568,7 @@ export default function CartPage() {
 
     useEffect(() => {
         if (!isCartEligible || status !== 'authenticated') return;
+        if (addressReadPending || addressReadError) return;
         if (!session?.user?.jwt) {
             setCheckoutPreview({ key: previewKey, error: 'نشست شما معتبر نیست. لطفاً دوباره وارد حساب شوید.' });
             return;
@@ -585,7 +624,8 @@ export default function CartPage() {
                     }
                 }
                 // پیش‌نمایش و تغییر آدرس فقط خواندنی هستند؛ جایگزینی رزرو فعال فقط با اقدام صریح پرداخت انجام می‌شود.
-                return previewCourseCart({ items: parsedItems, couponCode }, session.user.jwt, controller.signal);
+                return previewCourseCart({ items: parsedItems, couponCode }, session.user.jwt, controller.signal,
+                    hasPhysicalProducts ? JSON.stringify([addressReadKey, addressVersion]) : null);
             };
             return loadPreview()
                 .then(data => {
@@ -738,20 +778,22 @@ export default function CartPage() {
         }
         runSingleCartPreview();
         return () => controller.abort();
-    }, [isCartEligible, itemsKey, couponCode, session?.user?.jwt, status, previewKey, isMultiGroup]);
+    }, [isCartEligible, itemsKey, couponCode, session?.user?.jwt, status, previewKey, isMultiGroup, addressReadPending, addressReadError]);
 
     /**
      * شروع پرداخت برای سبد یکپارچه نوری
      */
-    const handleStartPayment = async (addressOverride = null) => {
+    const handleStartPayment = async () => {
+        if (addressReadPending || addressReadError || addressQuoteMismatch) return;
         if (paymentLock.current) return;
         paymentLock.current = true;
         const paymentKey = previewKey;
-        const candidateAddress = addressOverride || userAddress;
+        const candidateAddress = userAddress;
         const needsAddressPrompt = hasPhysicalProducts && (
             !candidateAddress ||
             !isFullAddressLongEnough(candidateAddress.fullAddress) ||
-            !candidateAddress.recipientName?.trim()
+            !candidateAddress.recipientName?.trim() ||
+            !profileAddressVersion(true, candidateAddress)
         );
         const initialPhase = preview?.data?.status === 'Paid'
             ? 'redirecting'
@@ -795,20 +837,8 @@ export default function CartPage() {
                 // اگر کالای فیزیکی در سبد است، ابتدا کنترل وجود آدرس کامل بدون ساخت رزرو
                 let paymentAddress = null;
                 if (hasPhysicalProducts) {
-                    let addr = addressOverride || userAddress;
-                    if (!addr || !isFullAddressLongEnough(addr.fullAddress) || !addr.recipientName?.trim()) {
-                        if (typeof fetch === 'function') {
-                            try {
-                                const profileRes = await fetch('/api/profile?include=address');
-                                const profileData = await profileRes.json().catch(() => ({}));
-                                addr = profileData?.address || null;
-                                if (addr) setUserAddress(addr);
-                            } catch {
-                                addr = null;
-                            }
-                        }
-                    }
-                    if (!addr || !isFullAddressLongEnough(addr.fullAddress) || !addr.recipientName?.trim()) {
+                    const addr = userAddress;
+                    if (!addr || !isFullAddressLongEnough(addr.fullAddress) || !addr.recipientName?.trim() || !profileAddressVersion(true, addr)) {
                         paymentLock.current = false;
                         setIsProcessing(false);
                         setProcessingPhase(null);
@@ -1009,6 +1039,10 @@ export default function CartPage() {
                     router.push('/checkout/result?source=noor&cartId=' + encodeURIComponent(data.cartId));
                     return;
                 }
+                if (hasPhysicalProducts && data.addressVersion !== profileAddressVersion(true, paymentAddress)) {
+                    reloadAddress();
+                    return;
+                }
                 const isDataPayable = data.status === 'Ready' || data.status === 'AwaitingTopUp' || isUnderReviewCart(data);
                 if (!isDataPayable) throw new Error('سبد برای پرداخت آماده نیست. دوباره تلاش کنید.');
                 walletRequest.current += 1;
@@ -1075,9 +1109,8 @@ export default function CartPage() {
                 if (err?.code === 'CART_CONFLICT' && conflictCartId && typeof getCourseCart === 'function' && session?.user?.jwt) {
                     getCourseCart(conflictCartId, session.user.jwt).then((freshCart) => {
                         if (isStaleRefresh() || !freshCart) return;
-                        if (['Preparing', 'Ready', 'AwaitingTopUp'].includes(freshCart.status)) {
-                            setActiveCart(freshCart);
-                        }
+                        if (!['Preparing', 'Ready', 'AwaitingTopUp'].includes(freshCart.status)) return;
+                        setActiveCart(freshCart);
                         setCheckoutPreview({
                             key: paymentKey,
                             data: freshCart && typeof freshCart === 'object'
@@ -1131,19 +1164,13 @@ export default function CartPage() {
     };
 
     /**
-     * ثبت موفق آدرس از درون مدال و ادامهٔ خودکار پرداخت
+     * پس از ذخیره، پروفایل و مبلغ را بازخوانی می‌کنیم؛ پرداخت نیازمند اقدام دوباره است.
      */
     const handleAddressSuccess = (savedAddr) => {
-        const shouldContinueCheckout = addressModalMode === 'checkout';
+        if (addressOwnerRef.current !== addressOwnerKey) return;
         setIsAddressModalOpen(false);
-        // ذخیره آدرس فقط خواندنی است؛ جایگزینی رزرو فعال فقط با اقدام صریح پرداخت انجام می‌شود.
-        setUserAddress(savedAddr);
-        setPreviewRevision((rev) => rev + 1);
-        if (shouldContinueCheckout) {
-            setTimeout(() => {
-                handleStartPayment(savedAddr);
-            }, 50);
-        }
+        savedAddressRef.current = { ownerKey: addressOwnerKey, identity: addressIdentity(savedAddr) };
+        reloadAddress();
     };
 
     /**
@@ -1617,7 +1644,9 @@ export default function CartPage() {
                                         </span>
                                         <div className={styles.awaitingTopUpLinkWrap}>
                                             <Link
-                                                href={`/checkout/result?source=noor&cartId=${encodeURIComponent(preview.data.cartId)}`}
+                                                href={preview.data.batchId && !preview.data.cartId
+                                                    ? `/checkout/result?batchId=${encodeURIComponent(preview.data.batchId)}`
+                                                    : `/checkout/result?source=noor&cartId=${encodeURIComponent(preview.data.cartId)}`}
                                                 className={styles.awaitingTopUpLink}
                                             >
                                                 پیگیری و استعلام وضعیت پرداخت قبلی
@@ -1635,7 +1664,7 @@ export default function CartPage() {
                         )}
 
                         {/* آدرس تحویل و مبدأ ارسال سفارش فیزیکی */}
-                        {hasPhysicalProducts && (deliveryAddress?.fullAddress || shippingOriginName || (status === 'authenticated' && hasAddressPreviewError)) && (
+                        {hasPhysicalProducts && !addressReadPending && !addressReadError && (deliveryAddress?.fullAddress || shippingOriginName || (status === 'authenticated' && hasAddressPreviewError)) && (
                             <div className={styles.shippingSection}>
                                 {deliveryAddress?.fullAddress ? (
                                     <div className={styles.addressSummaryCard}>
@@ -1848,7 +1877,7 @@ export default function CartPage() {
                                 </div>
                             )}
 
-                            {errorMessage && errorMessage !== preview?.error && !hasAddressPaymentError && (
+                            {errorMessage && String(errorMessage).trim() !== String(preview?.error || '').trim() && !hasAddressPaymentError && (
                                 <div
                                     className={`${styles.cartErrorMessage} ${errorMessage.includes('فیلترشکن') ? styles.vpnError : ''}`}
                                     role="alert"
@@ -1902,6 +1931,11 @@ export default function CartPage() {
                                 </div>
                             )}
 
+                            {(addressReadError || addressQuoteMismatch) && (
+                                <div className={styles.cartErrorMessage} role="alert">
+                                    آدرس و مبلغ ارسال هنوز همگام نشده‌اند. لطفاً اطلاعات را دوباره بررسی کنید.
+                                </div>
+                            )}
                             {/* دکمه پرداخت یا ادامه تسویه حساب */}
                             {(() => {
                                 const freeActionLabel = !hasPhysicalProducts
@@ -1927,14 +1961,15 @@ export default function CartPage() {
                                                         : processingPhase === 'gateway'
                                                             ? 'در حال اتصال به درگاه پرداخت...'
                                                             : 'در حال پردازش سفارش...';
+                                const addressNeedsRetry = addressReadError || addressQuoteMismatch;
                                 const isButtonDisabled = isProcessing ||
                                     status === 'loading' ||
                                     !isCartEligible ||
                                     hasInvalidCartItems ||
                                     hasOwnedCartItems ||
                                     isPreviewLoading ||
-                                    (isWalletLoading && effectivePrice > 0 && !isRetryOnlineCart) ||
-                                    (couponPending && !(isCartEligible && preview?.error));
+                                    (!addressNeedsRetry && isWalletLoading && effectivePrice > 0 && !isRetryOnlineCart) ||
+                                    (!addressNeedsRetry && couponPending && !(isCartEligible && preview?.error));
 
                                 const buttonLabel = isProcessing
                                     ? processingLabel
@@ -1950,6 +1985,8 @@ export default function CartPage() {
                                                         ? 'حذف قلم نامعتبر برای ادامه'
                                                         : isPreviewLoading
                                                             ? 'در حال بررسی قیمت...'
+                                                            : addressNeedsRetry
+                                                                    ? 'بررسی مجدد آدرس'
                                                             : hasAddressPreviewError
                                                                 ? `${addressActionLabel} و ادامه پرداخت`
                                                                 : isCartEligible && preview?.error
@@ -1977,6 +2014,10 @@ export default function CartPage() {
                                             if (status === 'loading') return;
                                             if (status !== 'authenticated') {
                                                 openAuthModal();
+                                                return;
+                                            }
+                                            if (addressReadError || addressQuoteMismatch) {
+                                                reloadAddress();
                                                 return;
                                             }
                                             if (hasAddressPreviewError) {
@@ -2009,9 +2050,10 @@ export default function CartPage() {
             </div>
             </div>
             <AddressModal
-                isOpen={isAddressModalOpen}
+                isOpen={isAddressModalOpen && addressForEdit?.ownerKey === addressOwnerKey}
                 onClose={() => setIsAddressModalOpen(false)}
-                initialAddress={userAddress}
+                key={addressOwnerKey}
+                initialAddress={addressForEdit?.address ?? null}
                 onSuccess={handleAddressSuccess}
                 submitLabel={addressModalMode === 'checkout' ? 'ثبت آدرس و ادامه پرداخت' : 'ذخیره آدرس'}
             />

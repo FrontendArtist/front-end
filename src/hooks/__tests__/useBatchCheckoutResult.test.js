@@ -207,6 +207,23 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         expect(useCartStore.getState().items).toHaveLength(3);
     });
 
+    it('treats AwaitingTopUp with Rejected topUpStatus as failed instead of pending bank verification', async () => {
+        getCheckoutBatchByTopUp.mockResolvedValue({
+            batchId: 'batch-rejected-topup',
+            status: 'AwaitingTopUp',
+            syncStatus: 'None',
+            topUpRequestId: 'topup-rejected',
+            topUpStatus: 'Rejected',
+            orders: [],
+            quote: paidBatch.quote,
+        });
+
+        const { result } = renderHook(() => useBatchCheckoutResult({ topUpId: 'topup-rejected' }));
+        await waitFor(() => expect(result.current.phase).toBe('failed'));
+        expect(result.current.errorMessage).toContain('پرداخت بانکی تأیید نشد یا لغو شد');
+        expect(useCartStore.getState().items).toHaveLength(3);
+    });
+
     it('reconciles with newer server cartData.revision after Paid to preserve items and surplus added on another device', async () => {
         useCartStore.setState({
             userId: 7,

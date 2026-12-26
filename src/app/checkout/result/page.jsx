@@ -436,7 +436,7 @@ function CheckoutResultContent() {
                         </h1>
 
                         {batchCheckout.errorMessage && (
-                            <p className={styles.subtitle}>{batchCheckout.errorMessage}</p>
+                            <p className={styles.description}>{batchCheckout.errorMessage}</p>
                         )}
 
                         {hasCreditKeptInWallet && (
@@ -448,9 +448,9 @@ function CheckoutResultContent() {
                         )}
 
                         {totalInNoor != null && (
-                            <div className={styles.batchOrderMeta} data-testid="batch-total-summary">
-                                <span>جمع کل فاکتور:</span>
-                                <strong>{formatPrice(totalInNoor)} نور</strong>
+                            <div className={styles.batchTotalSummary} data-testid="batch-total-summary">
+                                <span className={styles.batchTotalLabel}>جمع کل فاکتور:</span>
+                                <strong className={styles.batchTotalValue}>{formatPrice(totalInNoor)} نور</strong>
                             </div>
                         )}
 

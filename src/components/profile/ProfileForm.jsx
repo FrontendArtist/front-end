@@ -125,6 +125,16 @@ export default function ProfileForm() {
             setError(SHORT_FULL_ADDRESS_MESSAGE);
             return;
         }
+        const recipientName = formData.recipientName?.trim();
+        const recipientPhone = formData.recipientPhone?.trim();
+        if (!recipientName) {
+            setError('لطفاً نام و نام خانوادگی تحویل‌گیرنده را وارد کنید.');
+            return;
+        }
+        if (!recipientPhone) {
+            setError('لطفاً شماره تماس گیرنده را وارد کنید.');
+            return;
+        }
         const { province, city, cityLink } = localityRef.current || {};
 
         setSaving(true);
@@ -147,7 +157,6 @@ export default function ProfileForm() {
 
             // مرحله 2: ذخیره آدرس (در مدل Address)
             let addressResponse;
-            const effectiveCityLink = cityLink || formData.cityLink || null;
             const addressData = {
                 title: 'آدرس اصلی',
 
@@ -156,12 +165,10 @@ export default function ProfileForm() {
                 province,
                 city,
                 postalCode: formData.postalCode,
-                recipientName: formData.recipientName,
-                recipientPhone: formData.recipientPhone,
+                recipientName,
+                recipientPhone,
+                cityLink,
             };
-            if (effectiveCityLink) {
-                addressData.cityLink = effectiveCityLink;
-            }
 
             if (formData.addressDocumentId) {
                 // اگر آدرس وجود دارد، آن را به‌روزرسانی کن
@@ -215,7 +222,9 @@ export default function ProfileForm() {
                 ...formData,
                 province,
                 city,
-                cityLink: effectiveCityLink || null,
+                cityLink,
+                recipientName,
+                recipientPhone,
                 addressDocumentId: formData.addressDocumentId || createdDocumentId || null
             });
             setSuccess('اطلاعات با موفقیت ذخیره شد');
@@ -407,7 +416,7 @@ export default function ProfileForm() {
                         </div>
                         <div className={styles.inputGroup}>
                             <label htmlFor="recipientName" className={styles.label}>
-                                نام گیرنده
+                                نام گیرنده <span className={styles.required}>*</span>
                             </label>
                             <input
                                 type="text"
@@ -418,14 +427,15 @@ export default function ProfileForm() {
                                 className={styles.input}
                                 placeholder="نام و نام خانوادگی گیرنده"
                                 disabled={!isEditing || saving}
+                                required
                             />
                         </div>
                     </div>
 
-                    {/* Recipient Phone (If different from user's phone, otherwise remove) */}
+                    {/* شماره تماس گیرنده برای ارسال کالا الزامی است. */}
                     <div className={styles.inputGroup}>
                         <label htmlFor="recipientPhone" className={styles.label}>
-                            تلفن گیرنده
+                            تلفن گیرنده <span className={styles.required}>*</span>
                         </label>
                         <input
                             type="tel"
@@ -434,9 +444,10 @@ export default function ProfileForm() {
                             value={formData.recipientPhone}
                             onChange={handleChange}
                             className={styles.input}
-                            placeholder="شماره تماس گیرنده (در صورت تفاوت)"
+                            placeholder="شماره تماس گیرنده"
                             dir="ltr"
                             disabled={!isEditing || saving}
+                            required
                         />
                     </div>
 

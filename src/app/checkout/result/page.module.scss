@@ -845,6 +845,35 @@
     margin-top: 4px;
 }
 
+.batchTotalSummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto 24px;
+    padding: 14px 20px;
+    background: color-mix(in srgb, var(--color-card-text) 5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-gold) 24%, transparent);
+    border-radius: var(--border-radius);
+    box-sizing: border-box;
+}
+
+.batchTotalLabel {
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-medium);
+    color: color-mix(in srgb, var(--color-card-text) 78%, transparent);
+    white-space: nowrap;
+}
+
+.batchTotalValue {
+    font-size: var(--font-md);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-gold);
+    white-space: nowrap;
+}
+
 .batchOrdersList {
     display: flex;
     flex-direction: column;

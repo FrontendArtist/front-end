@@ -35,6 +35,7 @@ function mapBatchToPhase(batch) {
         case 'Ready':
             return 'ready';
         case 'AwaitingTopUp':
+            if (batch.topUpStatus === 'Rejected') return 'failed';
             return 'awaiting_topup';
         case 'Finalizing':
             return 'finalizing';
@@ -118,6 +119,9 @@ function resolveBatchMessage(batch, phase) {
     }
     if (phase === 'ready') {
         return 'پیشنهاد قیمت آماده تأیید است. برای تکمیل خرید به سبد خرید بازگردید.';
+    }
+    if (batch.status === 'AwaitingTopUp' && batch.topUpStatus === 'Rejected') {
+        return 'پرداخت بانکی تأیید نشد یا لغو شد؛ هیچ سفارشی ثبت نشده است.';
     }
     return 'تکمیل سفارش‌ها انجام نشد.';
 }

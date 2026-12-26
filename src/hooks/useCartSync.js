@@ -22,7 +22,7 @@ const useCartSync = () => {
   // تغییر اقلام یا هویت، مبلغ قبلی را بی‌اعتبار می‌کند؛ برای دوره کامل، بررسی با قیمت معتبر سبد انجام می‌شود.
   useEffect(() => {
     const current = useCartStore.getState();
-    if (selectCouponPending(current)) current.validateCoupon(current.appliedCoupon.code);
+    if (selectCouponPending(current)) current.validateCoupon(current.appliedCoupon.code, { preserveOnExhausted: true });
   }, [items, cartState.appliedCoupon?.code, cartState.userId]);
 
   // ۰. بروزرسانی قیمت‌های سبد بر اساس وضعیت کاربر (ایرانی یا خارجی)

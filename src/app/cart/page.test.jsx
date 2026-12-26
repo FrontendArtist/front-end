@@ -32,14 +32,29 @@ const ready = (price = 150, shortfall = 0, courses = [byeMoneyCourse('course-1',
     courses,
 });
 const purchaseButton = () => screen.findByRole('button', { name: 'خرید با کیف نور' });
+const validAddress = (overrides = {}) => ({
+    addressVersion: 'ver-default',
+    recipientName: 'علی',
+    recipientPhone: '09120000000',
+    province: 'تهران',
+    city: 'تهران',
+    fullAddress: 'تهران، خیابان آزادی، پلاک ۱',
+    cityLink: { documentId: 'city-1', name: 'تهران', province: { name: 'تهران' } },
+    ...overrides,
+});
+const originalGlobalFetch = global.fetch;
 beforeEach(() => {
     jest.resetAllMocks();
+    global.fetch = jest.fn(async (url) => String(url).includes('/api/profile')
+        ? { ok: true, json: async () => ({ address: validAddress() }) }
+        : { ok: false, json: async () => ({}) });
     getCourseCartId.mockImplementation(() => 'cart-1');
     useCartStore.setState({ items: [{ id: 42, documentId: 'course-1', type: 'course', title: 'دوره', price: 999, quantity: 1, slug: 'course' }], appliedCoupon: null, userId: 7, hydratedUserId: 7 });
     previewCourseCart.mockResolvedValue(quote());
     prepareCourseCart.mockResolvedValue(ready());
     getWalletBalanceWithByeMoney.mockResolvedValue({ success: true, balance: 1000 });
 });
+afterEach(() => { global.fetch = originalGlobalFetch; });
 
 test('خطای کوپن حالت انتظار را پایان می‌دهد و قیمت بدون کوپن بازیابی می‌شود', async () => {
     useCartStore.setState({ appliedCoupon: { code: 'INVALID', awaitingQuote: true } });
@@ -397,6 +412,7 @@ test('رزرو انتخاب قبلی مانع شروع پرداخت انتخاب
 
 test('سبد مختلط شامل دوره و کالای فیزیکی پیش‌نمایش را درست دریافت و نمایش می‌دهد', async () => {
     const mixedPreview = {
+        addressVersion: 'ver-default',
         couponCode: null,
         originalTotalInNoor: 250,
         itemDiscountInNoor: 0,
@@ -432,10 +448,19 @@ test('سبد فقط دوره‌ای: بدون باز شدن مدال آدرس و
     await waitFor(() => expect(prepareCourseCart).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('ثبت آدرس تحویل سفارش')).toBeNull();
     expect(mockPush).not.toHaveBeenCalledWith('/checkout');
+    expect(global.fetch.mock.calls.some(([url]) => String(url).includes('/api/profile'))).toBe(false);
 });
 
-test('سبد کالای فیزیکی بدون آدرس: کلیک روی پرداخت، مدال آدرس را باز می‌کند و پس از ثبت، پرداخت ادامه می‌یابد', async () => {
+test('سبد بدون آدرس: ثبت یک‌باره، بازخوانی پروفایل و مبلغ جدید بدون آماده‌سازی تا کلیک دوباره', async () => {
     const originalFetch = global.fetch;
+    let saved = false;
+    let finishProfile;
+    const savedAddress = validAddress({
+        addressVersion: 'ver-new', documentId: 'new-addr-doc',
+        recipientName: 'رضا حسینی', province: 'خراسان رضوی', city: 'مشهد',
+        fullAddress: 'مشهد، بلوار سجاد، پلاک ۱۲',
+        cityLink: { documentId: 'city-mashhad', name: 'مشهد', province: { name: 'خراسان رضوی' } },
+    });
     global.fetch = jest.fn((url) => {
         if (url === '/api/localities') {
             return Promise.resolve({
@@ -449,10 +474,14 @@ test('سبد کالای فیزیکی بدون آدرس: کلیک روی پردا
             });
         }
         if (url === '/api/addresses') {
+            saved = true;
             return Promise.resolve({
                 ok: true,
                 json: async () => ({ data: { id: 1, documentId: 'new-addr-doc', cityLink: 'city-mashhad' } }),
             });
+        }
+        if (String(url).includes('/api/profile') && saved) {
+            return new Promise(resolve => { finishProfile = resolve; });
         }
         return Promise.resolve({
             ok: true,
@@ -467,6 +496,7 @@ test('سبد کالای فیزیکی بدون آدرس: کلیک روی پردا
     });
 
     const physicalPreview = {
+        addressVersion: 'ver-new',
         couponCode: null,
         originalTotalInNoor: 100,
         itemDiscountInNoor: 0,
@@ -478,8 +508,10 @@ test('سبد کالای فیزیکی بدون آدرس: کلیک روی پردا
             { externalId: 'prod-doc-1', externalCourseId: 'prod-doc-1', title: 'کتاب فیزیکی', type: 'product', basePriceInNoor: 100, priceInNoor: 100, quantity: 1 },
         ],
     };
-    previewCourseCart.mockResolvedValue(physicalPreview);
+    previewCourseCart.mockRejectedValueOnce(new Error('شهر آدرس باید از فهرست شهرها انتخاب شود.'))
+        .mockResolvedValue(physicalPreview);
     prepareCourseCart.mockResolvedValue({
+        ...physicalPreview,
         cartId: 'cart-1',
         status: 'Ready',
         priceInNoor: 120,
@@ -488,7 +520,7 @@ test('سبد کالای فیزیکی بدون آدرس: کلیک روی پردا
     });
 
     render(<CartPage />);
-    const btn = await purchaseButton();
+    const [btn] = await screen.findAllByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' });
 
     // کلیک روی پرداخت -> باز شدن مدال در همان صفحه
     fireEvent.click(btn);
@@ -503,6 +535,7 @@ test('سبد کالای فیزیکی بدون آدرس: کلیک روی پردا
     fireEvent.change(screen.getByLabelText(/نام و نام خانوادگی گیرنده/), {
         target: { value: 'رضا حسینی' },
     });
+    fireEvent.change(screen.getByLabelText(/شماره تماس گیرنده/), { target: { value: '09120000000' } });
     await waitFor(() => {
         expect(screen.getByLabelText(/استان/).disabled).toBe(false);
     });
@@ -516,12 +549,20 @@ test('سبد کالای فیزیکی بدون آدرس: کلیک روی پردا
         target: { value: 'مشهد، بلوار سجاد، پلاک ۱۲' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' }).find(button => button.type === 'submit'));
 
-    // ۳. پس از ثبت موفق، مدال بسته شده و آماده‌سازی پرداخت خودکار انجام می‌شود
-    await waitFor(() => {
-        expect(prepareCourseCart).toHaveBeenCalledTimes(1);
-    });
+    await waitFor(() => expect(finishProfile).toBeDefined());
+    expect(prepareCourseCart).not.toHaveBeenCalled();
+    expect(previewCourseCart).toHaveBeenCalledTimes(1);
+    await act(async () => finishProfile({ ok: true, json: async () => ({ address: savedAddress }) }));
+    const confirm = await purchaseButton();
+    expect(prepareCourseCart).not.toHaveBeenCalled();
+    expect(screen.queryByText('ثبت آدرس تحویل سفارش')).toBeNull();
+    expect(global.fetch.mock.calls.filter(([url]) => url === '/api/addresses')).toHaveLength(1);
+    expect(previewCourseCart).toHaveBeenCalledTimes(2);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(prepareCourseCart).toHaveBeenCalledTimes(1));
+    expect(getCourseCartId).toHaveBeenCalledWith(7, [], null, expect.any(Number), expect.any(Array), 'ver-new');
 
     if (originalFetch) global.fetch = originalFetch;
     else delete global.fetch;
@@ -536,6 +577,7 @@ test('سبد کالای فیزیکی دارای آدرس: نمایش آدرس د
         ok: true,
         json: async () => ({
             address: {
+                ...validAddress(),
                 recipientName: 'مهدی احمدی',
                 fullAddress: 'اصفهان، خیابان چهارباغ، کوچه نسیم',
             },
@@ -549,6 +591,7 @@ test('سبد کالای فیزیکی دارای آدرس: نمایش آدرس د
     });
 
     const physicalPreview = {
+        addressVersion: 'ver-default',
         couponCode: null,
         originalTotalInNoor: 100,
         itemDiscountInNoor: 0,
@@ -568,6 +611,7 @@ test('سبد کالای فیزیکی دارای آدرس: نمایش آدرس د
     };
     previewCourseCart.mockResolvedValue(physicalPreview);
     prepareCourseCart.mockResolvedValue({
+        ...physicalPreview,
         cartId: 'cart-1',
         status: 'Ready',
         priceInNoor: 120,
@@ -611,6 +655,7 @@ test('زیرنویس معادل تومان در سایدبار فقط برای �
 });
 test('نام حامل در خطای سبد و برچسب ارسال خریدار دیده نمی‌شود', async () => {
     previewCourseCart.mockResolvedValueOnce({
+        addressVersion: 'ver-default',
         couponCode: null,
         originalTotalInNoor: 100,
         itemDiscountInNoor: 0,
@@ -659,11 +704,12 @@ test('کمبود موجودی کالا هنگام آماده‌سازی: پیا�
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ address: { recipientName: 'گیرنده', fullAddress: 'تهران، خیابان آزادی' } }),
+        json: async () => ({ address: validAddress({ recipientName: 'گیرنده', fullAddress: 'تهران، خیابان آزادی' }) }),
     });
     const cartItems = [{ id: 10, documentId: 'prod-doc-1', type: 'product', title: 'کتاب فیزیکی', price: 100, quantity: 3, slug: 'book' }];
     useCartStore.setState({ items: cartItems });
     previewCourseCart.mockResolvedValue({
+        addressVersion: 'ver-default',
         couponCode: null, originalTotalInNoor: 300, itemDiscountInNoor: 0, couponDiscountInNoor: 0,
         shippingAmountInNoor: 0, priceInNoor: 300,
         items: [{ externalId: 'prod-doc-1', externalCourseId: 'prod-doc-1', title: 'کتاب فیزیکی', type: 'product', basePriceInNoor: 100, priceInNoor: 300, quantity: 3 }],
@@ -886,6 +932,8 @@ test('تغییر addressVersion کالای فیزیکی cartId تازه می‌�
         appliedCoupon: null,
     });
     global.fetch = profile('ver-1');
+    previewCourseCart.mockResolvedValue({ ...quote(), addressVersion: 'ver-1' });
+    prepareCourseCart.mockResolvedValue({ ...ready(), addressVersion: 'ver-1' });
     const view = render(<CartPage />);
     await waitFor(() => expect(getExistingCourseCartId).toHaveBeenCalledWith(
         7, null, null, expect.any(Number), expect.any(Array), 'ver-1',
@@ -898,6 +946,8 @@ test('تغییر addressVersion کالای فیزیکی cartId تازه می‌�
 
     prepareCourseCart.mockClear();
     global.fetch = profile('ver-2');
+    previewCourseCart.mockResolvedValue({ ...quote(), addressVersion: 'ver-2' });
+    prepareCourseCart.mockResolvedValue({ ...ready(), addressVersion: 'ver-2' });
     const nextView = render(<CartPage />);
     await waitFor(() => expect(getExistingCourseCartId).toHaveBeenCalledWith(
         7, null, null, expect.any(Number), expect.any(Array), 'ver-2',
@@ -920,6 +970,8 @@ test('تغییر addressVersion کالای فیزیکی cartId تازه می‌�
         appliedCoupon: null,
     });
     global.fetch = profile('ver-course-1');
+    previewCourseCart.mockResolvedValue(quote());
+    prepareCourseCart.mockResolvedValue(ready());
     const courseView = render(<CartPage />);
     fireEvent.click(await purchaseButton());
     await waitFor(() => expect(prepareCourseCart).toHaveBeenCalled());
@@ -955,6 +1007,7 @@ test('خطای پیش‌نمایش و پرداخت با reason ساختاریا�
         ok: true,
         json: async () => ({
             address: {
+                ...validAddress(),
                 recipientName: 'گیرنده',
                 recipientPhone: '09120000000',
                 fullAddress: 'تهران، خیابان آزادی، پلاک ۱',
@@ -963,6 +1016,7 @@ test('خطای پیش‌نمایش و پرداخت با reason ساختاریا�
         }),
     });
     previewCourseCart.mockResolvedValue({
+        addressVersion: 'ver-default',
         couponCode: null, originalTotalInNoor: 100, itemDiscountInNoor: 0, couponDiscountInNoor: 0,
         shippingAmountInNoor: 10, priceInNoor: 110,
         items: [{ externalId: 'prod-doc-1', externalCourseId: 'prod-doc-1', title: 'کتاب فیزیکی', type: 'product', basePriceInNoor: 100, priceInNoor: 100, quantity: 1 }],
@@ -1068,7 +1122,7 @@ test('سبد رایگان برای کالای فیزیکی و دوره: عنوا
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ address: { recipientName: 'علی', fullAddress: 'تهران، خیابان آزادی، پلاک ۱' } }),
+        json: async () => ({ address: validAddress() }),
     });
     let finishPrepare;
     prepareCourseCart.mockImplementation(() => new Promise((resolve) => { finishPrepare = resolve; }));
@@ -1078,6 +1132,7 @@ test('سبد رایگان برای کالای فیزیکی و دوره: عنوا
         appliedCoupon: { code: 'FREE100' },
     });
     previewCourseCart.mockResolvedValue({
+        addressVersion: 'ver-default',
         couponCode: 'FREE100',
         originalTotalInNoor: 100,
         itemDiscountInNoor: 0,
@@ -1093,7 +1148,7 @@ test('سبد رایگان برای کالای فیزیکی و دوره: عنوا
     expect(screen.queryByText('پرداخت امن و مطمئن')).toBeNull();
     fireEvent.click(freeProductBtn);
     expect(await screen.findByRole('button', { name: 'در حال ثبت سفارش رایگان...' })).toBeTruthy();
-    await act(async () => finishPrepare({ cartId: 'cart-1', status: 'Ready', priceInNoor: 0, balanceInNoor: 0, shortfallInNoor: 0 }));
+    await act(async () => finishPrepare({ cartId: 'cart-1', status: 'Ready', priceInNoor: 0, balanceInNoor: 0, shortfallInNoor: 0, addressVersion: 'ver-default' }));
     unmount();
 
     // حالت دوره رایگان
@@ -1143,6 +1198,10 @@ test('تفکیک حالت در حال بررسی موجودی و خطای دری
 
 test('ویرایش آدرس از سایدبار بدون شروع خودکار پرداخت انجام می‌شود', async () => {
     const originalFetch = global.fetch;
+    const oldAddress = validAddress({ documentId: 'addr-1', addressVersion: 'old-ver', fullAddress: 'تهران، خیابان انقلاب، پلاک ۱۰' });
+    const newAddress = { ...oldAddress, addressVersion: 'new-ver', fullAddress: 'تهران، خیابان انقلاب، پلاک ۲۰' };
+    let saved = false;
+    let staleRead = true;
     global.fetch = jest.fn((url) => {
         if (url === '/api/localities') {
             return Promise.resolve({
@@ -1152,19 +1211,18 @@ test('ویرایش آدرس از سایدبار بدون شروع خودکار �
                 }),
             });
         }
-        if (url === '/api/addresses') {
+        if (url === '/api/addresses/addr-1') {
+            saved = true;
             return Promise.resolve({
                 ok: true,
                 json: async () => ({ data: { id: 1, documentId: 'addr-1', cityLink: 'city-1' } }),
             });
         }
+        const address = saved && !staleRead ? newAddress : oldAddress;
         return Promise.resolve({
             ok: true,
             json: async () => ({
-                address: {
-                    recipientName: 'علی',
-                    fullAddress: 'تهران، خیابان انقلاب، پلاک ۱۰',
-                },
+                address,
             }),
         });
     });
@@ -1172,7 +1230,8 @@ test('ویرایش آدرس از سایدبار بدون شروع خودکار �
     useCartStore.setState({
         items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 1, slug: 'book' }],
     });
-    previewCourseCart.mockResolvedValue({
+    const addressPreview = {
+        addressVersion: 'old-ver',
         couponCode: null,
         originalTotalInNoor: 100,
         itemDiscountInNoor: 0,
@@ -1180,7 +1239,8 @@ test('ویرایش آدرس از سایدبار بدون شروع خودکار �
         shippingAmountInNoor: 20,
         priceInNoor: 120,
         items: [{ externalId: 'prod-1', externalCourseId: 'prod-1', title: 'کتاب', type: 'product', basePriceInNoor: 100, priceInNoor: 100, quantity: 1 }],
-    });
+    };
+    previewCourseCart.mockResolvedValueOnce(addressPreview).mockResolvedValue({ ...addressPreview, addressVersion: 'new-ver' });
 
     render(<CartPage />);
     const changeAddressBtn = await screen.findByRole('button', { name: 'تغییر آدرس' });
@@ -1191,13 +1251,92 @@ test('ویرایش آدرس از سایدبار بدون شروع خودکار �
     await waitFor(() => expect(screen.getByLabelText(/استان/).disabled).toBe(false));
     fireEvent.change(screen.getByLabelText(/استان/), { target: { value: 'تهران' } });
     fireEvent.change(screen.getByLabelText(/شهر/), { target: { value: 'تهران' } });
+    fireEvent.change(screen.getByLabelText(/نشانی پستی کامل/), { target: { value: newAddress.fullAddress } });
     fireEvent.click(saveBtn);
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'ذخیره آدرس' })).toBeNull());
+    const retry = await screen.findByRole('button', { name: 'بررسی مجدد آدرس' });
+    expect(previewCourseCart).toHaveBeenCalledTimes(1);
+    expect(prepareCourseCart).not.toHaveBeenCalled();
+    staleRead = false;
+    fireEvent.click(retry);
+    await purchaseButton();
+    expect(screen.getByText(/پلاک ۲۰/)).toBeTruthy();
+    expect(global.fetch.mock.calls.filter(([url]) => url === '/api/addresses/addr-1')).toHaveLength(1);
     expect(prepareCourseCart).not.toHaveBeenCalled();
 
     if (originalFetch) global.fetch = originalFetch;
     else delete global.fetch;
+});
+
+test('پیش‌نمایش فیزیکی تا دریافت پروفایل منتظر می‌ماند و خطای خواندن را نبود آدرس تلقی نمی‌کند', async () => {
+    let resolveProfile;
+    global.fetch = jest.fn(async (url) => {
+        if (String(url).includes('/api/profile')) return new Promise(resolve => { resolveProfile = resolve; });
+        return { ok: false, json: async () => ({}) };
+    });
+    useCartStore.setState({ items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 1 }] });
+    render(<CartPage />);
+    await waitFor(() => expect(resolveProfile).toBeDefined());
+    expect(previewCourseCart).not.toHaveBeenCalled();
+    await act(async () => resolveProfile({ ok: false, json: async () => ({}) }));
+    const retry = await screen.findByRole('button', { name: 'بررسی مجدد آدرس' });
+    expect(screen.queryByTestId('address-prompt-box')).toBeNull();
+    expect(prepareCourseCart).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('/api/profile'))).toHaveLength(2));
+    previewCourseCart.mockResolvedValue({ ...quote(), addressVersion: 'ver-default' });
+    await act(async () => resolveProfile({ ok: true, json: async () => ({ address: validAddress() }) }));
+    await purchaseButton();
+    expect(prepareCourseCart).not.toHaveBeenCalled();
+});
+
+test('سبد چندمبدأیی نسخه آدرس متفاوت در پیشنهاد را نمی‌پذیرد و فقط پیش‌نمایش تازه می‌گیرد', async () => {
+    let latest = false;
+    const items = [
+        { id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 1, shippingOrigin: { originId: 'origin-a', label: 'الف' } },
+        { id: 11, documentId: 'prod-2', type: 'product', title: 'کالا', price: 100, quantity: 1, shippingOrigin: { originId: 'origin-b', label: 'ب' } },
+    ];
+    useCartStore.setState({ items });
+    global.fetch = jest.fn(async (url) => {
+        if (String(url).includes('/api/profile')) return { ok: true, json: async () => ({ address: validAddress() }) };
+        if (url === '/api/checkout-batches/preview') {
+            return { ok: true, json: async () => ({ route: 'Batch', quote: {
+                addressVersion: latest ? 'ver-default' : 'old-version',
+                couponCode: null,
+                groups: items.map(item => ({ groupKey: item.shippingOrigin.originId, shippingOriginId: item.shippingOrigin.originId, items: [], totals: { shippingAmountInNoor: 10 } })),
+                totals: { originalTotalInNoor: 200, itemDiscountInNoor: 0, couponDiscountInNoor: 0, shippingAmountInNoor: 20, priceInNoor: 220 },
+            } }) };
+        }
+        return { ok: false, json: async () => ({}) };
+    });
+    render(<CartPage />);
+    const retry = await screen.findByRole('button', { name: 'بررسی مجدد آدرس' });
+    latest = true;
+    fireEvent.click(retry);
+    await screen.findByRole('button', { name: /خرید با کیف نور.*سفارش/ });
+    expect(global.fetch.mock.calls.filter(([url]) => url === '/api/checkout-batches/preview')).toHaveLength(2);
+    expect(global.fetch.mock.calls.some(([url]) => url === '/api/checkout-batches/checkout')).toBe(false);
+    expect(prepareCourseCart).not.toHaveBeenCalled();
+});
+
+test('تغییر آدرس بین پیش‌نمایش و prepare حتی با مبلغ یکسان اجرای پرداخت را متوقف می‌کند', async () => {
+    let changed = false;
+    global.fetch = jest.fn(async (url) => String(url).includes('/api/profile')
+        ? { ok: true, json: async () => ({ address: validAddress({ addressVersion: changed ? 'ver-next' : 'ver-default' }) }) }
+        : { ok: false, json: async () => ({}) });
+    useCartStore.setState({ items: [{ id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 100, quantity: 1 }] });
+    previewCourseCart.mockImplementation(async () => ({ ...quote(), addressVersion: changed ? 'ver-next' : 'ver-default' }));
+    prepareCourseCart.mockImplementation(async () => {
+        changed = true;
+        return { ...ready(), addressVersion: 'ver-next' };
+    });
+    render(<CartPage />);
+    fireEvent.click(await purchaseButton());
+    await waitFor(() => expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('/api/profile'))).toHaveLength(2));
+    await purchaseButton();
+    expect(prepareCourseCart).toHaveBeenCalledTimes(1);
+    expect(executeNoorCartPurchase).not.toHaveBeenCalled();
 });
 
 test('حالت پردازش خطای پیش‌نمایش و پاک‌شدن خطا هنگام تغییر اقلام سبد', async () => {
@@ -1304,6 +1443,38 @@ test('خطای 409 CART_CONFLICT سبد را با GET /api/carts/{cartId} باز
 
     await waitFor(() => expect(getCourseCart).toHaveBeenCalledWith('cart-1', 'jwt'));
     expect(prepareCourseCart).toHaveBeenCalledTimes(1);
+    expect(executeNoorCartPurchase).not.toHaveBeenCalled();
+});
+
+test('خطای 409 CART_CONFLICT با بازگشت سبد Failed دارای مبلغ صفر، پیش‌نمایش را رایگان و دکمه را ثبت سفارش رایگان نمی‌کند', async () => {
+    const conflictErr = Object.assign(new Error('محاسبهٔ هزینهٔ ارسال این سبد ممکن نیست.'), {
+        status: 409,
+        code: 'CART_CONFLICT',
+        reason: 'CARRIER_UNAVAILABLE',
+    });
+    prepareCourseCart.mockRejectedValueOnce(conflictErr);
+    getActiveCourseCart.mockResolvedValue(null);
+    getCourseCart.mockResolvedValueOnce({
+        cartId: 'cart-1',
+        status: 'Failed',
+        reservationId: 'cart-1',
+        items: [],
+        originalTotalInNoor: 0,
+        couponDiscountInNoor: 0,
+        shippingAmountInNoor: 0,
+        priceInNoor: 0,
+        shortfallInNoor: 0,
+        amountRial: 0,
+    });
+
+    render(<CartPage />);
+    const btn = await purchaseButton();
+    fireEvent.click(btn);
+
+    await waitFor(() => expect(getCourseCart).toHaveBeenCalledWith('cart-1', 'jwt'));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'ثبت سفارش رایگان' })).toBeNull();
+    expect(screen.queryByText('رایگان')).toBeNull();
     expect(executeNoorCartPurchase).not.toHaveBeenCalled();
 });
 

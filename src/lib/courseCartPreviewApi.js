@@ -1,11 +1,11 @@
 const previews = new Map();
 
 // درخواست هم‌زمان مشترک است؛ پیش‌نمایش هیچ رزرو یا رکورد پرداختی نمی‌سازد.
-export function previewCourseCart(body, jwt, signal) {
+export function previewCourseCart(body, jwt, signal, addressReadKey = null) {
     const itemsKey = Array.isArray(body.items)
         ? body.items.map(i => `${i.type || 'course'}:${i.externalId}:${i.quantity || 1}`).sort().join(',')
         : ([...(body.externalCourseIds || [])]).sort().join(',');
-    const key = JSON.stringify([jwt, itemsKey, body.couponCode || null]);
+    const key = JSON.stringify([jwt, itemsKey, body.couponCode || null, addressReadKey]);
     let pending = previews.get(key);
     if (!pending) {
         pending = fetch('/api/course-carts/preview', {
