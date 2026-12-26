@@ -80,3 +80,25 @@ describe('useCartStore Noor calculations', () => {
     expect(finalTotal).toBe(79.5);
   });
 });
+
+test('unknown writer cannot replay an unidentified in-flight mutation; blocked sessionStorage has a stable document ID', () => {
+    const opts = useCartStore.persist.getOptions();
+    const originalGet = Storage.prototype.getItem;
+    const spy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(function(key) {
+        if (this === sessionStorage) throw new Error('storage denied');
+        return originalGet.call(this, key);
+    });
+    try {
+        const firstId = opts.partialize(useCartStore.getState()).writerTabId;
+        expect(firstId).toBeTruthy();
+        expect(opts.partialize(useCartStore.getState()).writerTabId).toBe(firstId);
+        const persisted = { userId: 7, items: [{ id: 'old', type: 'product', quantity: 1 }], pendingCartSync: true,
+            pendingBaseItems: [], cartWriteInFlight: { userId: 7, payload: {} }, writerTabId: null };
+        const merged = opts.merge(persisted, useCartStore.getState());
+        expect(merged.cartWriteInFlight).toBeNull();
+        expect(merged.pendingCartSync).toBe(false);
+        expect(merged.items).toEqual([]);
+        const own = opts.merge({ ...persisted, writerTabId: firstId }, useCartStore.getState());
+        expect(own.cartWriteInFlight).toEqual(persisted.cartWriteInFlight);
+    } finally { spy.mockRestore(); }
+});

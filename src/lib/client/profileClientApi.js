@@ -40,7 +40,7 @@ export async function fetchProfileCartData(force = false, expectedUserId = userI
             const response = await fetch(url);
             if (!response.ok) throw new Error('خطا در دریافت اطلاعات پروفایل');
             const data = await response.json();
-            if (request.generation !== generation) return null;
+            if (request.generation !== generation || (data?.id != null && String(data.id) !== String(expectedUserId))) return null;
             slice.cachedData = data;
             slice.cacheTimestamp = Date.now();
             return data;
@@ -58,11 +58,18 @@ export async function updateProfileCartData(cartDataPayload, expectedUserId = us
     const response = await fetch('/api/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cartData: cartDataPayload }),
+        body: JSON.stringify({ cartData: cartDataPayload, expectedUserId }),
     });
-    if (!response.ok) throw new Error('خطا در همگام‌سازی سبد خرید با سرور');
+    if (response.status === 409) {
+        const data = await response.json();
+        if (requestGeneration !== generation) return null;
+        if (data.code === 'CART_REVISION_CONFLICT') return { ...data, conflict: true };
+        throw new Error('Cart conflict');
+    }
+    if (!response.ok) throw new Error('Cart synchronization failed');
     const data = await response.json();
     if (requestGeneration !== generation) return null;
+    if (!Number.isSafeInteger(data?.cartData?.revision) || !Array.isArray(data?.cartData?.state?.items)) throw new Error('Invalid cart save response');
     if (data) {
         const cartSlice = getSlice('cart');
         cartSlice.cachedData = data;

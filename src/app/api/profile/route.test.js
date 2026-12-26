@@ -71,7 +71,7 @@ describe('/api/profile', () => {
       new Request('https://site.test/api/profile', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ cartData: { state: { items: [{ id: 1 }] } } }),
+        body: JSON.stringify({ expectedUserId: 12, cartData: { revision: null, state: { items: [{ id: 1 }] } } }),
       })
     );
     expect(res.status).toBe(200);
@@ -80,6 +80,22 @@ describe('/api/profile', () => {
       id: 12,
       cartData: { state: { items: [] } },
     });
+  });
+
+  test('rejects a stale tab belonging to another account before calling Strapi', async () => {
+    const res = await PUT(new Request('https://site.test/api/profile', { method: 'PUT',
+      body: JSON.stringify({ expectedUserId: 99, cartData: { revision: 1, state: { items: [] } } }) }));
+    expect(res.status).toBe(409);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test('returns the current cart on a conditional write conflict', async () => {
+    const conflict = { code: 'CART_REVISION_CONFLICT', cartData: { revision: 5, state: { items: [] } } };
+    fetch.mockResolvedValueOnce({ ok: false, status: 409, text: async () => JSON.stringify(conflict) });
+    const res = await PUT(new Request('https://site.test/api/profile', { method: 'PUT',
+      body: JSON.stringify({ expectedUserId: 12, cartData: { revision: 4, state: { items: [] } } }) }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(conflict);
   });
 
   test('computeAddressVersion دقیقاً با الگوریتم physicalCartQuote استرپی یکسان است', () => {

@@ -14,6 +14,7 @@ describe('useCartStore completeBatch & syncItemOrigins', () => {
             processedOrders: {},
             cartRevision: 2,
             pendingCartSync: false,
+            pendingBaseItems: null,
             cartSyncRevision: 0,
         });
     });
@@ -81,7 +82,7 @@ describe('useCartStore completeBatch & syncItemOrigins', () => {
             { state: { items: [] }, revision: 9 },
             { expectedSyncRevision: syncRevBefore },
         );
-        expect(blocked).toEqual({ applied: false, reason: 'local_mutated_in_flight' });
+        expect(blocked).toEqual({ applied: true, revision: 9 });
         expect(useCartStore.getState().items.map((i) => i.id)).toEqual(['p-local']);
     });
 

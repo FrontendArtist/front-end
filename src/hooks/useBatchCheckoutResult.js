@@ -1,4 +1,5 @@
 'use client';
+import { SERVER_CART_EVENT_KEY } from '@/lib/cartSyncMerge';
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as NextAuthReact from 'next-auth/react';
@@ -174,7 +175,8 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
                 .then(() => fetchProfileCartData?.(true, userId))
                 .then((profile) => {
                     if (!profile || String(useCartStore.getState().userId) !== String(userId)) return;
-                    useCartStore.getState().applyServerCart?.(profile.cartData, { expectedSyncRevision });
+                    useCartStore.getState().applyServerCart?.(profile.cartData, { expectedSyncRevision, afterPurchase: true });
+                    try { localStorage.setItem(SERVER_CART_EVENT_KEY, `${userId}:${Date.now()}:${Math.random()}`); } catch { /* storage unavailable */ }
                 })
                 .catch(() => {
                     // عدم دسترسی موقت به پروفایل نباید نمایش نتیجهٔ خرید را متوقف یا سبد سرور را بازنویسی کند.

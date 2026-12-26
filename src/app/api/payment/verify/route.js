@@ -623,8 +623,9 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
 
         // بررسی آیتم شارژ نور
         // ── حذف خودکار دوره‌ها و فصل‌های پرداخت‌شده از cartData کاربر در استراپی ──
-        if (userData.cartData && userData.cartData.state && Array.isArray(userData.cartData.state.items)) {
-            const currentCartItems = userData.cartData.state.items;
+        const prepareCartCleanup = (cartData) => {
+            if (!cartData || !Array.isArray(cartData.state?.items)) return null;
+            const currentCartItems = cartData.state.items;
             const remainingCartItems = currentCartItems.filter((cartItem) => {
                 if (cartItem.type === 'course') {
                     const isPaidCourse = courseIds.includes(Number(cartItem.id)) ||
@@ -641,13 +642,12 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
                 return true;
             });
 
-            if (remainingCartItems.length === 0) {
-                updatePayload.cartData = null;
-            } else if (remainingCartItems.length !== currentCartItems.length) {
-                updatePayload.cartData = {
-                    ...userData.cartData,
+            if (remainingCartItems.length !== currentCartItems.length) {
+                return {
+                    ...cartData,
+                    revision: cartData.revision ?? null,
                     state: {
-                        ...userData.cartData.state,
+                        ...cartData.state,
                         items: remainingCartItems,
                         itemsCount: remainingCartItems.length,
                         totalPrice: remainingCartItems.reduce((acc, it) => acc + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0),
@@ -655,9 +655,9 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
                     updatedAt: new Date().toISOString(),
                 };
             }
-        } else if (userData.cartData) {
-            updatePayload.cartData = null;
-        }
+            return null;
+        };
+        let cleanedCart = prepareCartCleanup(userData.cartData);
 
         if (Object.keys(updatePayload).length > 0) {
             await fetch(`${STRAPI_BASE_URL}/api/users/${userId}`, {
@@ -668,7 +668,22 @@ async function grantUserAccessAndCredits(userId, order, { skipCourseRelationOver
                 },
                 body: JSON.stringify(updatePayload),
             });
-            console.log(`[SEP Callback] Successfully granted courses/credits and cleaned cartData for user ${userId}`);
+            console.log(`[SEP Callback] Granted courses/credits for user ${userId}`);
+        }
+        for (let retry = 0; cleanedCart && retry < 3; retry++) {
+            // Re-read only the cart on a conflict, never retry the access/financial update.
+            const cleaned = await fetch(`${STRAPI_BASE_URL}/api/users/${userId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${STRAPI_TOKEN}` },
+                body: JSON.stringify({ cartData: cleanedCart }),
+            });
+            if (cleaned.ok) break;
+            if (cleaned.status !== 409 || retry === 2) {
+                console.warn('[SEP Callback] Cart cleanup deferred:', cleaned.status);
+                break;
+            }
+            const conflict = await cleaned.json();
+            cleanedCart = prepareCartCleanup(conflict.cartData);
         }
     } catch (grantErr) {
         console.error('[grantUserAccessAndCredits Error]:', grantErr);
