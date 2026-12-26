@@ -7,7 +7,7 @@ export async function POST(request) {
     } catch {
         return batchErrorResponse('BATCH_INVALID', 'درخواست سبد معتبر نیست.', 400);
     }
-    const parsed = parseBatchSelection(body, { requireBatchId: true });
+    const parsed = parseBatchSelection(body, { requireBatchId: true, allowReplaceTarget: true });
     if (parsed.error) {
         return batchErrorResponse('BATCH_INVALID', parsed.error, 400);
     }

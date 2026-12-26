@@ -1,5 +1,11 @@
 'use client';
 
+import {
+    buildReplaceTarget,
+    isTargetReplaceable,
+    parseReplaceTarget,
+} from '@/lib/checkoutReplaceTarget';
+
 const volatileBatchStorage = new Map();
 
 export const ACTIVE_BATCH_STATUSES = new Set(['Preparing', 'Ready', 'AwaitingTopUp', 'Finalizing']);
@@ -15,9 +21,11 @@ export const BATCH_REASON_MESSAGES = {
     INSUFFICIENT_BALANCE: 'موجودی کیف نور برای تکمیل خرید کافی نیست.',
     QUOTE_CHANGED: 'قیمت، تخفیف یا هزینه ارسال تغییر کرده است. مبلغ جدید را بررسی و دوباره تأیید کنید.',
     ROUTE_CHANGED: 'ترکیب مبدأهای ارسال سبد تغییر کرده است. لطفاً سبد را دوباره بررسی کنید.',
-    ACTIVE_CHECKOUT: 'یک درخواست خرید فعال دیگر برای شما ثبت است. ابتدا وضعیت آن را بررسی یا لغو کنید.',
+    ACTIVE_CHECKOUT: 'یک درخواست خرید فعال دیگر برای شما ثبت است. می‌توانید وضعیت آن را بررسی کنید یا با «بررسی و ادامه پرداخت» خرید جدید را آغاز کنید.',
+    BATCH_REPLACED: 'این درخواست خرید با درخواست جدیدتر جایگزین شده است.',
     BATCH_CONFLICT: 'تغییر وضعیت این خرید در حال حاضر ممکن نیست. لطفاً وضعیت فعلی را بررسی کنید.',
     BATCH_UNAVAILABLE: 'ارتباط با سامانه مالی موقتاً برقرار نشد. لطفاً لحظاتی بعد دوباره بررسی کنید.',
+    CART_UNAVAILABLE: 'ارتباط با سامانه مالی موقتاً برقرار نشد. لطفاً لحظاتی بعد دوباره تلاش کنید.',
     TOPUP_REJECTED: 'پرداخت بانکی تأیید نشد؛ هیچ سفارشی ثبت نشده است.',
     TOPUP_REVIEW: 'پرداخت بانکی در صف بررسی مالی است. پس از بررسی، وضعیت در کیف نور مشخص می‌شود.',
     TOPUP_EXCEPTIONAL: 'تأیید پرداخت به‌صورت استثنایی ثبت شده و مبلغ در کیف نور قرار گرفته است. برای خرید، سفارش تازه ثبت کنید.',
@@ -138,6 +146,41 @@ export function clearStoredBatchId(userId, items, couponCode = null) {
     writeStored(batchStorageKey(userId, items, couponCode), null);
 }
 
+export function replaceStoredBatchId(userId, items, couponCode = null) {
+    const id = generateBatchId();
+    writeStored(batchStorageKey(userId, items, couponCode), id);
+    return id;
+}
+
+export { buildReplaceTarget, isTargetReplaceable };
+
+export function matchesActiveBatchSelection(batch, items, couponCode = null, hasPhysicalProducts = false, userAddress = null) {
+    if (!batch || typeof batch !== 'object' || !Array.isArray(batch.quote?.groups)) return false;
+    const quoteItems = batch.quote.groups.flatMap((g) => (Array.isArray(g?.items) ? g.items : []));
+    const batchNorm = normalizeSelectionItems(quoteItems);
+    const localNorm = normalizeSelectionItems(items);
+    if (batchNorm.length !== localNorm.length) return false;
+    for (let i = 0; i < batchNorm.length; i += 1) {
+        if (
+            batchNorm[i].type !== localNorm[i].type ||
+            batchNorm[i].externalId !== localNorm[i].externalId ||
+            batchNorm[i].quantity !== localNorm[i].quantity
+        ) {
+            return false;
+        }
+    }
+    if (normalizeCoupon(batch.quote?.couponCode) !== normalizeCoupon(couponCode)) return false;
+    if (!hasPhysicalProducts) return true;
+    const batchAddrVersion = typeof batch.quote?.addressVersion === 'string' && batch.quote.addressVersion.trim()
+        ? batch.quote.addressVersion.trim()
+        : null;
+    const userAddrVersion = typeof userAddress?.addressVersion === 'string' && userAddress.addressVersion.trim()
+        ? userAddress.addressVersion.trim()
+        : null;
+    if (!batchAddrVersion || !userAddrVersion) return false;
+    return batchAddrVersion === userAddrVersion;
+}
+
 export function sameBatchQuote(left, right) {
     if (!left || !right) return false;
     const normTotals = (t) => [
@@ -178,8 +221,10 @@ export function sameBatchQuote(left, right) {
 }
 
 function buildBatchError(payload, fallbackMessage, status) {
-    const code = payload?.code || null;
-    const rawError = payload?.error || payload?.message || getBatchReasonMessage(code) || fallbackMessage;
+    const code = payload?.code || (status === 503 ? 'BATCH_UNAVAILABLE' : null);
+    const rawError = status === 503
+        ? (getBatchReasonMessage(code) || 'ارتباط با سامانه مالی موقتاً برقرار نشد. لطفاً لحظاتی بعد دوباره تلاش کنید.')
+        : (payload?.error || payload?.message || getBatchReasonMessage(code) || fallbackMessage);
     const error = new Error(rawError);
     error.status = status;
     if (code) error.code = code;
@@ -207,7 +252,15 @@ export async function previewCheckoutBatch({ items, couponCode = null }, signal)
     return payload;
 }
 
-export async function createCheckoutBatch({ batchId, items, couponCode = null }, signal) {
+export async function createCheckoutBatch({ batchId, items, couponCode = null, replaceTarget = null }, signal) {
+    let normalizedReplaceTarget = null;
+    if (replaceTarget != null) {
+        const parsed = parseReplaceTarget(replaceTarget);
+        if (parsed.error) {
+            throw buildBatchError({ code: 'BATCH_INVALID', error: parsed.error }, parsed.error, 400);
+        }
+        normalizedReplaceTarget = parsed.value;
+    }
     const response = await fetch('/api/checkout-batches/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -215,6 +268,7 @@ export async function createCheckoutBatch({ batchId, items, couponCode = null },
             batchId,
             items: normalizeSelectionItems(items),
             couponCode: normalizeCoupon(couponCode),
+            ...(normalizedReplaceTarget ? { replaceTarget: normalizedReplaceTarget } : {}),
         }),
         cache: 'no-store',
         signal,

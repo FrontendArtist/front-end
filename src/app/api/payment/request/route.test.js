@@ -18,7 +18,8 @@ import {
   createGatewayTopUp,
   createAttempt,
   findAttempt,
-  updateAttempt,
+  claimTokenIssue,
+  completeTokenIssue,
   recordGatewayOutcome,
   deliverGatewayOutcome,
 } from '@/lib/gatewayTopUp';
@@ -51,7 +52,8 @@ jest.mock('@/lib/gatewayTopUp', () => ({
   createGatewayTopUp: jest.fn(),
   createAttempt: jest.fn(),
   findAttempt: jest.fn(),
-  updateAttempt: jest.fn(),
+  claimTokenIssue: jest.fn(),
+  completeTokenIssue: jest.fn(),
   recordGatewayOutcome: jest.fn(),
   deliverGatewayOutcome: jest.fn(),
 }));
@@ -91,6 +93,19 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     getServerSession.mockResolvedValue(mockUserSession);
     createGatewayTopUp.mockResolvedValue(mockTopUp);
     createAttempt.mockResolvedValue(mockCreatedAttempt);
+    findAttempt.mockResolvedValue(null);
+    claimTokenIssue.mockResolvedValue({
+      claimed: true,
+      leaseUntil: '2099-01-01T00:00:00.000Z',
+      status: 'created',
+      hadIssuedToken: false,
+      attempt: mockCreatedAttempt,
+    });
+    completeTokenIssue.mockResolvedValue({
+      updated: true,
+      status: 'token_issued',
+      attempt: { ...mockCreatedAttempt, status: 'token_issued' },
+    });
     deliverGatewayOutcome.mockResolvedValue({ ok: true });
     recordGatewayOutcome.mockResolvedValue({ eventId: 'event-123' });
   });
@@ -105,7 +120,6 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
   test('خرید آنلاین قیمت و کسری سرور را همراه دوره به درخواست شارژ وصل می‌کند', async () => {
     getCourseCheckout.mockResolvedValue({ externalCourseId: 'course-1', purchaseStatus: 'NotPurchased', priceInNoor: 150, shortfallInNoor: 30 });
     requestSepToken.mockResolvedValue({ success: true, token: 'bank-token' });
-    updateAttempt.mockResolvedValue({ ...mockCreatedAttempt, status: 'token_issued' });
     const response = await POST(createJsonRequest({ paymentType: 'course_purchase', externalCourseId: 'course-1', amountNoor: 1, price: 1, pendingItems: [] }));
     expect(response.status).toBe(200);
     expect(createGatewayTopUp).toHaveBeenCalledWith(30, mockUserSession.user.jwt, [{ itemType: 1, externalId: 'course-1', priceNoorSnapshot: 150 }]);
@@ -137,8 +151,8 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
       gatewayUrl: 'https://sep.shaparak.ir/OnlinePG/OnlinePG',
     });
 
-    // 2. Strapi updateAttempt fails (e.g. database error / 500 in Strapi)
-    updateAttempt.mockRejectedValue(new Error('Strapi database connection lost'));
+    // 2. Strapi completeTokenIssue fails (e.g. database error / 500 in Strapi)
+    completeTokenIssue.mockRejectedValue(new Error('Strapi database connection lost'));
 
     const req = createJsonRequest({
       paymentType: 'light_topup',
@@ -148,15 +162,13 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     const response = await POST(req);
     const data = await response.json();
 
-    // Verify updateAttempt was invoked for token_issued with no browser timing fields
-    expect(updateAttempt).toHaveBeenCalledTimes(1);
-    expect(updateAttempt).toHaveBeenCalledWith(
-      mockCreatedAttempt,
-      { status: 'token_issued' }
+    // Verify completeTokenIssue was invoked for token_issued with no browser timing fields
+    expect(completeTokenIssue).toHaveBeenCalledTimes(1);
+    expect(completeTokenIssue).toHaveBeenCalledWith(
+      mockCreatedAttempt.resNum,
+      '2099-01-01T00:00:00.000Z',
+      'token_issued'
     );
-    const updatePayload = updateAttempt.mock.calls[0][1];
-    expect(updatePayload.tokenIssuedAtUtc).toBeUndefined();
-    expect(updatePayload.tokenExpiresAtUtc).toBeUndefined();
 
     // Assert that the client NEVER receives a success response or usable token
     expect(response.status).toBe(500);
@@ -166,7 +178,7 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     expect(data.message).toBe('ثبت وضعیت توکن پرداخت در سامانه با خطا مواجه شد.');
   });
 
-  test('boundary: when updateAttempt returns null/invalid status, NO success response or usable token is returned', async () => {
+  test('boundary: when completeTokenIssue returns null/invalid status, NO success response or usable token is returned', async () => {
     requestSepToken.mockResolvedValue({
       success: true,
       token: 'sensitive-sep-token-abcdef',
@@ -174,7 +186,7 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     });
 
     // Strapi returns null data or non-updated status
-    updateAttempt.mockResolvedValue(null);
+    completeTokenIssue.mockResolvedValue(null);
 
     const req = createJsonRequest({
       paymentType: 'light_topup',
@@ -201,7 +213,7 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
       ...mockCreatedAttempt,
       status: 'token_issued',
     };
-    updateAttempt.mockResolvedValue(mockUpdatedAttempt);
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt: mockUpdatedAttempt });
 
     const req = createJsonRequest({
       paymentType: 'light_topup',
@@ -222,15 +234,13 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     expect(sepParams.resNum).toBe(mockTopUp.clientReferenceId);
     expect(sepParams.TokenExpiryInMin).toBeUndefined();
 
-    // Verify updateAttempt updates status to 'token_issued' without front-end timing fields
-    expect(updateAttempt).toHaveBeenCalledTimes(1);
-    expect(updateAttempt).toHaveBeenCalledWith(
-      mockCreatedAttempt,
-      { status: 'token_issued' }
+    // Verify completeTokenIssue updates status to 'token_issued' without front-end timing fields
+    expect(completeTokenIssue).toHaveBeenCalledTimes(1);
+    expect(completeTokenIssue).toHaveBeenCalledWith(
+      mockCreatedAttempt.resNum,
+      '2099-01-01T00:00:00.000Z',
+      'token_issued'
     );
-    const updateData = updateAttempt.mock.calls[0][1];
-    expect(updateData.tokenIssuedAtUtc).toBeUndefined();
-    expect(updateData.tokenExpiresAtUtc).toBeUndefined();
 
     // Verify client receives success response with token
     expect(response.status).toBe(200);
@@ -247,7 +257,7 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
       token: 'valid-sep-token-12345',
       gatewayUrl: 'https://sep.shaparak.ir/OnlinePG/OnlinePG',
     });
-    updateAttempt.mockResolvedValue({ ...mockCreatedAttempt, status: 'token_issued' });
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt: { ...mockCreatedAttempt, status: 'token_issued' } });
 
     // Client attempts to inject forged timestamps
     const req = createJsonRequest({
@@ -262,14 +272,16 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
     // Check createAttempt call
     expect(createGatewayTopUp).toHaveBeenCalledWith(50, mockUserSession.user.jwt);
 
-    // Check updateAttempt call
-    const updateCallPayload = updateAttempt.mock.calls[0][1];
-    expect(updateCallPayload).toEqual({ status: 'token_issued' });
-    expect(updateCallPayload.tokenIssuedAtUtc).toBeUndefined();
-    expect(updateCallPayload.tokenExpiresAtUtc).toBeUndefined();
+    // Check completeTokenIssue call has no forged timestamps
+    expect(completeTokenIssue).toHaveBeenCalledWith(
+      mockCreatedAttempt.resNum,
+      '2099-01-01T00:00:00.000Z',
+      'token_issued'
+    );
   });
 
   test('failure in SEP token request records outcome and marks attempt failed or pending_sync', async () => {
+    findAttempt.mockResolvedValue(mockCreatedAttempt);
     requestSepToken.mockResolvedValue({
       success: false,
       errorCode: '-1',
@@ -293,12 +305,11 @@ describe('POST /api/payment/request - Noor Top-up & SEP Token Flow', () => {
       })
     );
     expect(deliverGatewayOutcome).toHaveBeenCalled();
-    expect(updateAttempt).toHaveBeenCalledWith(
-      mockCreatedAttempt,
-      expect.objectContaining({
-        status: 'failed',
-        lastError: '-1',
-      })
+    expect(completeTokenIssue).toHaveBeenCalledWith(
+      mockCreatedAttempt.resNum,
+      '2099-01-01T00:00:00.000Z',
+      'failed',
+      { lastError: '-1' }
     );
 
     expect(response.status).toBe(502);
@@ -358,7 +369,15 @@ describe('پرداخت سبد چند دوره', () => {
     getCourseCart.mockResolvedValue({ status: 'Ready', shortfallInNoor: 189 });
     topUpCourseCart.mockResolvedValue({ topUpRequestId: 'topup-cart', clientReferenceId: 'ref-cart', amountRial: 18900 });
     createAttempt.mockResolvedValue({ status: 'created', resNum: 'ref-cart' });
-    updateAttempt.mockResolvedValue({ status: 'token_issued', resNum: 'ref-cart' });
+    findAttempt.mockResolvedValue(null);
+    claimTokenIssue.mockResolvedValue({
+      claimed: true,
+      leaseUntil: '2099-01-01T00:00:00.000Z',
+      status: 'created',
+      hadIssuedToken: false,
+      attempt: { status: 'created', resNum: 'ref-cart' },
+    });
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt: { status: 'token_issued', resNum: 'ref-cart' } });
     requestSepToken.mockResolvedValue({ success: true, token: 'token' });
     const result = await POST(request());
     expect(result.status).toBe(200);
@@ -384,7 +403,14 @@ test('سبد در انتظار شارژ توکن تازه برای پرداخت 
     getCourseCart.mockResolvedValue({ cartId: '8e169023-0b44-43fa-80cf-118bfe78fb01', status: 'AwaitingTopUp', shortfallInNoor: 100 });
     topUpCourseCart.mockResolvedValue({ topUpRequestId: 'topup-cart', clientReferenceId: 'ref-cart', amountRial: 100000 });
     findAttempt.mockResolvedValue({ status: 'created', resNum: 'ref-cart' });
-    updateAttempt.mockResolvedValue({ status: 'token_issued', resNum: 'ref-cart' });
+    claimTokenIssue.mockResolvedValue({
+      claimed: true,
+      leaseUntil: '2099-01-01T00:00:00.000Z',
+      status: 'created',
+      hadIssuedToken: false,
+      attempt: { status: 'created', resNum: 'ref-cart' },
+    });
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt: { status: 'token_issued', resNum: 'ref-cart' } });
     requestSepToken.mockResolvedValue({ success: true, token: 'new-token' });
     const result = await POST({ headers: { get: () => 'localhost' }, json: async () => ({ paymentType: 'course_cart', cartId: '8e169023-0b44-43fa-80cf-118bfe78fb01' }) });
     expect(result.status).toBe(200);
@@ -403,7 +429,15 @@ describe('آدرس بازگشت درگاه', () => {
     getServerSession.mockResolvedValue({ user: { id: 'u', jwt: 'j' } });
     createGatewayTopUp.mockResolvedValue({ clientReferenceId: 'R1', amountRial: 1000 });
     createAttempt.mockResolvedValue({ resNum: 'R1', status: 'created' });
-    updateAttempt.mockResolvedValue({ resNum: 'R1', status: 'token_issued' });
+    findAttempt.mockResolvedValue(null);
+    claimTokenIssue.mockResolvedValue({
+      claimed: true,
+      leaseUntil: '2099-01-01T00:00:00.000Z',
+      status: 'created',
+      hadIssuedToken: false,
+      attempt: { resNum: 'R1', status: 'created' },
+    });
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt: { resNum: 'R1', status: 'token_issued' } });
     requestSepToken.mockResolvedValue({ success: true, token: 't' });
   });
   afterEach(() => { process.env = env; });
@@ -431,7 +465,14 @@ describe('آدرس بازگشت درگاه', () => {
   });
 
   test('LOG-002: در شکست دریافت توکن، اگر ResNum از قبل توکن صادرشده دارد Unpaid ارسال نمی‌شود', async () => {
-    findAttempt.mockResolvedValueOnce({ resNum: 'R1', status: 'token_issued', topUpRequestId: 't1', amountRial: 1000 });
+    claimTokenIssue.mockResolvedValueOnce({
+      claimed: true,
+      leaseUntil: '2099-01-01T00:00:00.000Z',
+      status: 'token_issued',
+      hadIssuedToken: true,
+      attempt: { resNum: 'R1', status: 'token_issued', topUpRequestId: 't1', amountRial: 1000 },
+    });
+    completeTokenIssue.mockResolvedValueOnce({ updated: true, released: true });
     requestSepToken.mockResolvedValueOnce({ success: false, errorCode: 'SEP_TIMEOUT', errorDesc: 'خطای درگاه' });
 
     const response = await POST(req);
@@ -439,7 +480,81 @@ describe('آدرس بازگشت درگاه', () => {
     expect(response.status).toBe(502);
     expect(recordGatewayOutcome).not.toHaveBeenCalled();
     expect(deliverGatewayOutcome).not.toHaveBeenCalled();
-    expect(updateAttempt).not.toHaveBeenCalled();
+    expect(completeTokenIssue).toHaveBeenCalledWith('R1', '2099-01-01T00:00:00.000Z', 'release');
+  });
+
+  test('HOTFIX-GATEWAY-FIX-2: در درخواست موازی، فقط برنده claim با SEP تماس می‌گیرد', async () => {
+    claimTokenIssue
+      .mockResolvedValueOnce({
+        claimed: true,
+        leaseUntil: '2099-01-01T00:00:00.000Z',
+        status: 'created',
+        hadIssuedToken: false,
+        attempt: { resNum: 'R1', status: 'created', topUpRequestId: 't1', amountRial: 1000 },
+      })
+      .mockResolvedValueOnce({
+        claimed: false,
+        reason: 'in_flight',
+        status: 'created',
+      });
+    requestSepToken.mockResolvedValueOnce({ success: true, token: 'winner-token' });
+
+    const [r1, r2] = await Promise.all([POST(req), POST(req)]);
+    const statuses = [r1.status, r2.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    expect(requestSepToken).toHaveBeenCalledTimes(1);
+    const loserData = await (r1.status === 409 ? r1 : r2).json();
+    expect(loserData.code).toBe('PAYMENT_ALREADY_IN_PROGRESS');
+    expect(loserData.token).toBeUndefined();
+  });
+
+  test('HOTFIX-GATEWAY-FIX-2: اگر بازخوانی پس از شکست SEP خطا بدهد، به داده قبلی تکیه نمی‌شود و Unpaid ثبت نمی‌شود', async () => {
+    findAttempt
+      .mockResolvedValueOnce({ resNum: 'R1', status: 'created', topUpRequestId: 't1', amountRial: 1000 })
+      .mockRejectedValueOnce(new Error('Strapi unreachable'));
+    requestSepToken.mockResolvedValueOnce({ success: false, errorCode: 'SEP_ERR', errorDesc: 'خطای درگاه' });
+    completeTokenIssue.mockResolvedValueOnce({ updated: true, released: true });
+
+    const response = await POST(req);
+    expect(response.status).toBe(502);
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
+    expect(deliverGatewayOutcome).not.toHaveBeenCalled();
+    expect(completeTokenIssue).toHaveBeenCalledWith('R1', '2099-01-01T00:00:00.000Z', 'release');
+  });
+
+  test('HOTFIX-GATEWAY-C: اگر تلاش قبلاً در وضعیت verifying یا confirmed باشد، توکن جدید صادر نمی‌شود', async () => {
+    claimTokenIssue.mockResolvedValueOnce({
+      claimed: false,
+      reason: 'already_in_progress',
+      status: 'verifying',
+      attempt: { resNum: 'R1', status: 'verifying', topUpRequestId: 't1', amountRial: 1000 },
+    });
+
+    const response = await POST(req);
+    const data = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(data.code).toBe('PAYMENT_ALREADY_IN_PROGRESS');
+    expect(requestSepToken).not.toHaveBeenCalled();
+    expect(completeTokenIssue).not.toHaveBeenCalled();
+  });
+
+  test('HOTFIX-GATEWAY-C: اگر callback هم‌زمان با صدور توکن وضعیت را به confirmed تغییر دهد، وضعیت بازنویسی نمی‌شود', async () => {
+    requestSepToken.mockResolvedValueOnce({ success: true, token: 'late-token' });
+    completeTokenIssue.mockResolvedValueOnce({
+      updated: false,
+      conflict: true,
+      reason: 'stale_lease_or_status',
+      status: 'confirmed',
+    });
+
+    const response = await POST(req);
+    const data = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(data.code).toBe('PAYMENT_ALREADY_IN_PROGRESS');
+    expect(data.token).toBeUndefined();
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
   });
 });
 
@@ -505,7 +620,14 @@ describe('پرداخت خرید چندمبدأیی (I17 multi_origin_checkout)',
     });
     findAttempt.mockResolvedValue(null);
     createAttempt.mockResolvedValue({ resNum: 'TR-BATCH-1', status: 'created', topUpRequestId: 'tu-1', amountRial: 750000 });
-    updateAttempt.mockResolvedValue({ resNum: 'TR-BATCH-1', status: 'token_issued' });
+    claimTokenIssue.mockResolvedValue({
+      claimed: true,
+      leaseUntil: '2099-01-01T00:00:00.000Z',
+      status: 'created',
+      hadIssuedToken: false,
+      attempt: { resNum: 'TR-BATCH-1', status: 'created', topUpRequestId: 'tu-1', amountRial: 750000 },
+    });
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt: { resNum: 'TR-BATCH-1', status: 'token_issued' } });
     requestSepToken.mockResolvedValue({ success: true, token: 'sep-batch-tok' });
 
     const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion, amountNoor: 1 }));

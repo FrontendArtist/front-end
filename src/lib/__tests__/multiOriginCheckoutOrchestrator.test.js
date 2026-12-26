@@ -1,7 +1,9 @@
 jest.mock('@/lib/checkoutBatchApi', () => ({
     clearStoredBatchId: jest.fn(),
     createCheckoutBatch: jest.fn(),
+    getCheckoutBatch: jest.fn(),
     getOrCreateBatchId: jest.fn(),
+    replaceStoredBatchId: jest.fn(),
     sameBatchQuote: jest.fn(),
     TERMINAL_BATCH_STATUSES: new Set(['Paid', 'Cancelled', 'Failed', 'Expired', 'Review']),
 }));
@@ -25,7 +27,9 @@ jest.mock('@/store/useOrdersStore', () => ({
 import {
     clearStoredBatchId,
     createCheckoutBatch,
+    getCheckoutBatch,
     getOrCreateBatchId,
+    replaceStoredBatchId,
     sameBatchQuote,
 } from '@/lib/checkoutBatchApi';
 import { ensurePaymentConnection } from '@/lib/client/paymentConnection';
@@ -62,6 +66,7 @@ describe('multiOriginCheckoutOrchestrator (I17)', () => {
         jest.clearAllMocks();
         global.fetch = jest.fn();
         getOrCreateBatchId.mockReturnValue(BATCH_ID);
+        replaceStoredBatchId.mockReturnValue('99999999-9999-4999-8999-999999999999');
         sameBatchQuote.mockReturnValue(true);
         useCartStore.setState({
             items: [
@@ -233,5 +238,97 @@ describe('multiOriginCheckoutOrchestrator (I17)', () => {
         expect(submitSpy).toHaveBeenCalledTimes(1);
         expect(result.awaitingPayment).toBe(true);
         submitSpy.mockRestore();
+    });
+
+    it('preserves batchId on 503 BATCH_UNAVAILABLE and reuses it with batchIdOverride on retry', async () => {
+        const freshBatchId = '99999999-9999-4999-8999-999999999999';
+        replaceStoredBatchId.mockReturnValue(freshBatchId);
+        const replaceTarget = {
+            type: 'cart',
+            id: '33333333-3333-4333-8333-333333333333',
+            expectedReservationId: '44444444-4444-4444-8444-444444444444',
+            expectedStatus: 'Ready',
+            expectedTopUpRequestId: null,
+        };
+        const err503 = Object.assign(new Error('موقتاً در دسترس نیست'), { status: 503, code: 'BATCH_UNAVAILABLE' });
+        createCheckoutBatch.mockRejectedValueOnce(err503);
+        getCheckoutBatch.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404, code: 'BATCH_NOT_FOUND' }));
+
+        await expect(startMultiOriginCheckout({
+            userId: 7,
+            items: [{ type: 'product', externalId: 'p1', quantity: 1 }],
+            couponCode: 'SAVE10',
+            replaceTarget,
+            forceFreshBatchId: true,
+        })).rejects.toMatchObject({ status: 503, code: 'BATCH_UNAVAILABLE', batchId: freshBatchId, ambiguous: true });
+        expect(getCheckoutBatch).toHaveBeenCalledWith(freshBatchId);
+        expect(clearStoredBatchId).not.toHaveBeenCalled();
+
+        replaceStoredBatchId.mockClear();
+        createCheckoutBatch.mockResolvedValueOnce({
+            status: 200,
+            batch: { batchId: freshBatchId, status: 'Ready', quoteVersion: QUOTE_VERSION, quote: sampleQuote },
+        });
+        sameBatchQuote.mockReturnValueOnce(false);
+        const retryResult = await startMultiOriginCheckout({
+            userId: 7,
+            items: [{ type: 'product', externalId: 'p1', quantity: 1 }],
+            couponCode: 'SAVE10',
+            replaceTarget,
+            batchIdOverride: freshBatchId,
+            forceFreshBatchId: false,
+        });
+        expect(replaceStoredBatchId).not.toHaveBeenCalled();
+        expect(createCheckoutBatch).toHaveBeenLastCalledWith({
+            batchId: freshBatchId,
+            items: [{ type: 'product', externalId: 'p1', quantity: 1 }],
+            couponCode: 'SAVE10',
+            replaceTarget,
+        });
+        expect(retryResult.quoteChanged).toBe(true);
+    });
+
+    it('recovers persisted batch via GET after network timeout without issuing a second batchId and requires quote re-confirmation', async () => {
+        const freshBatchId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+        replaceStoredBatchId.mockReturnValue(freshBatchId);
+        createCheckoutBatch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        getCheckoutBatch.mockResolvedValueOnce({
+            batchId: freshBatchId,
+            status: 'Ready',
+            quoteVersion: QUOTE_VERSION,
+            quote: { ...sampleQuote, totals: { ...sampleQuote.totals, priceInNoor: 400 } },
+        });
+        sameBatchQuote.mockReturnValueOnce(false);
+
+        const result = await startMultiOriginCheckout({
+            userId: 7,
+            items: [{ type: 'product', externalId: 'p1', quantity: 1 }],
+            previewQuote: sampleQuote,
+            forceFreshBatchId: true,
+        });
+
+        expect(replaceStoredBatchId).toHaveBeenCalledTimes(1);
+        expect(getCheckoutBatch).toHaveBeenCalledWith(freshBatchId);
+        expect(result.quoteChanged).toBe(true);
+        expect(result.batch.batchId).toBe(freshBatchId);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('keeps batchId and marks ambiguous when response is lost before persistence (GET 404)', async () => {
+        const freshBatchId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+        replaceStoredBatchId.mockReturnValue(freshBatchId);
+        const abortErr = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
+        createCheckoutBatch.mockRejectedValueOnce(abortErr);
+        getCheckoutBatch.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404, code: 'BATCH_NOT_FOUND' }));
+
+        await expect(startMultiOriginCheckout({
+            userId: 7,
+            items: [{ type: 'product', externalId: 'p1', quantity: 1 }],
+            previewQuote: sampleQuote,
+            forceFreshBatchId: true,
+        })).rejects.toMatchObject({ name: 'AbortError', batchId: freshBatchId, ambiguous: true });
+
+        expect(getCheckoutBatch).toHaveBeenCalledWith(freshBatchId);
+        expect(clearStoredBatchId).not.toHaveBeenCalled();
     });
 });

@@ -2,7 +2,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { StrictMode } from 'react';
 import CartPage from './page';
 import { useCartStore } from '@/store/useCartStore';
-import { prepareCourseCart, getCourseCart, getExistingCourseCartId, getActiveCourseCart, adoptActiveCourseCart, getCourseCartId } from '@/lib/courseCartApi';
+import { prepareCourseCart, getCourseCart, getExistingCourseCartId, getActiveCourseCart, adoptActiveCourseCart, getCourseCartId, getStoredCourseCartReservationId } from '@/lib/courseCartApi';
 import { previewCourseCart } from '@/lib/courseCartPreviewApi';
 import { getWalletBalanceWithByeMoney } from '@/lib/byeMoneyApi';
 import { executeNoorCartPurchase } from '@/lib/checkoutService';
@@ -11,7 +11,7 @@ import { buildReviewNoticeText } from '@/lib/reviewNotice';
 const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 7, jwt: 'jwt' } }, status: 'authenticated' }) }));
-jest.mock('@/lib/courseCartApi', () => ({ prepareCourseCart: jest.fn(), getCourseCartId: jest.fn(() => 'cart-1'), getExistingCourseCartId: jest.fn(), getCourseCart: jest.fn(), getActiveCourseCart: jest.fn(), adoptActiveCourseCart: jest.fn() }));
+jest.mock('@/lib/courseCartApi', () => ({ prepareCourseCart: jest.fn(), getCourseCartId: jest.fn(() => 'cart-1'), getExistingCourseCartId: jest.fn(), getCourseCart: jest.fn(), getActiveCourseCart: jest.fn(), adoptActiveCourseCart: jest.fn(), getStoredCourseCartReservationId: jest.fn(() => null) }));
 jest.mock('@/lib/courseCartPreviewApi', () => ({ ...jest.requireActual('@/lib/courseCartPreviewApi'), previewCourseCart: jest.fn() }));
 jest.mock('@/lib/byeMoneyApi', () => ({ getWalletBalanceWithByeMoney: jest.fn() }));
 jest.mock('@/lib/checkoutService', () => ({ executeNoorCartPurchase: jest.fn() }));
@@ -1283,4 +1283,45 @@ test('سایدبار تسویه سفارش: عنوان تسویه سفارش، �
 
     if (originalFetch) global.fetch = originalFetch;
     else delete global.fetch;
+});
+
+test('خطای 409 CART_CONFLICT سبد را با GET /api/carts/{cartId} بازخوانی می‌کند حتی وقتی active تهی است', async () => {
+    const conflictErr = Object.assign(new Error('تعارض نسخه رزرو'), { status: 409, code: 'CART_CONFLICT' });
+    prepareCourseCart.mockRejectedValueOnce(conflictErr);
+    getActiveCourseCart.mockResolvedValue(null);
+    getCourseCart.mockResolvedValueOnce({
+        ...ready(150, 0),
+        cartId: 'cart-1',
+        status: 'Failed',
+        reservationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    });
+
+    render(<CartPage />);
+    const btn = await purchaseButton();
+    fireEvent.click(btn);
+
+    await waitFor(() => expect(getCourseCart).toHaveBeenCalledWith('cart-1', 'jwt'));
+    expect(prepareCourseCart).toHaveBeenCalledTimes(1);
+    expect(executeNoorCartPurchase).not.toHaveBeenCalled();
+});
+
+test('خطای 409 ACTIVE_CHECKOUT فقط وضعیت فعال را بازخوانی می‌کند و بدون کلیک کاربر جایگزین نمی‌کند', async () => {
+    const activeErr = Object.assign(new Error('خرید فعال دیگری ثبت است'), { status: 409, code: 'ACTIVE_CHECKOUT' });
+    prepareCourseCart.mockRejectedValueOnce(activeErr);
+    getActiveCourseCart
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+            cartId: '22222222-2222-4222-8222-222222222222',
+            reservationId: '33333333-3333-4333-8333-333333333333',
+            status: 'Ready',
+            topUpRequestId: null,
+        });
+
+    render(<CartPage />);
+    const btn = await purchaseButton();
+    fireEvent.click(btn);
+
+    await waitFor(() => expect(getActiveCourseCart).toHaveBeenCalledTimes(2));
+    expect(prepareCourseCart).toHaveBeenCalledTimes(1);
+    expect(executeNoorCartPurchase).not.toHaveBeenCalled();
 });

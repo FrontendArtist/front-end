@@ -64,6 +64,48 @@ export async function claimAttempt(resNum) {
   return (await response.json()).claimed === true;
 }
 
+export async function claimTokenIssue(resNum) {
+  const response = await fetch(`${attemptsUrl}/token-claim`, {
+    method: 'POST', headers: strapiHeaders(), cache: 'no-store',
+    body: JSON.stringify({ resNum }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error('دریافت قفل صدور توکن پرداخت انجام نشد.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function completeTokenIssue(resNum, leaseUntil, result, { lastError = null } = {}) {
+  const response = await fetch(`${attemptsUrl}/token-result`, {
+    method: 'POST', headers: strapiHeaders(), cache: 'no-store',
+    body: JSON.stringify({
+      resNum,
+      leaseUntil,
+      result,
+      ...(typeof lastError === 'string' && lastError ? { lastError } : {}),
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 409) {
+    return {
+      updated: false,
+      conflict: true,
+      reason: data?.reason || 'stale_lease_or_status',
+      status: data?.status || null,
+      attempt: data?.attempt || null,
+    };
+  }
+  if (!response.ok) {
+    const error = new Error('ثبت وضعیت توکن پرداخت در سامانه انجام نشد.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
 export async function updateAttempt(attempt, data) {
   const recordId = attempt.documentId || attempt.id;
   if (!recordId) throw new Error('شناسه تلاش پرداخت نامعتبر است.');

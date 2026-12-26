@@ -15,7 +15,10 @@ export function previewCourseCart(body, jwt, signal) {
             const data = await response.json();
             if (!response.ok) {
                 const error = new Error(data.error || 'بررسی قیمت سبد ممکن نیست.');
+                error.status = response.status;
+                if (data.code) error.code = data.code;
                 if (data.reason) error.reason = data.reason;
+                if (data.lineError && typeof data.lineError === 'object') error.lineError = data.lineError;
                 throw error;
             }
             return data;

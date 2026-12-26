@@ -73,7 +73,7 @@ export const useCartStore = create(
                 const remaining = get().items.filter(item => !isSameCartKey(item, itemId, type));
                 set({ items: remaining, removalError: null });
                 if (!userId) return;
-                void cancelActiveByeMoneyCartBestEffort(userId);
+                // ویرایش سبد نباید رزرو فعال بای‌مانی را خودکار لغو کند؛ جایگزینی فقط با اقدام صریح در پرداخت انجام می‌شود.
                 try {
                     await cancelOrdersAfterRemoval(removed, remaining);
                 } catch (error) {
@@ -262,8 +262,7 @@ export const useCartStore = create(
                     };
 
                     set({ items: updatedItems });
-                    const userId = get().userId;
-                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
+                    // افزودن/تغییر قلم سبد فقط خواندنی نسبت به رزرو سرور است.
                 } else {
                     const maxStock = typeof item.stock === 'number' ? item.stock : null;
                     if (maxStock !== null && maxStock <= 0) {
@@ -305,8 +304,7 @@ export const useCartStore = create(
                             },
                         ],
                     });
-                    const userId = get().userId;
-                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
+                    // افزودن قلم سبد نباید رزرو فعال سرور را خودکار لغو کند.
                 }
             },
 
@@ -412,10 +410,7 @@ export const useCartStore = create(
                 };
 
                 set({ items: updatedItems });
-                if (targetQuantity !== item.quantity) {
-                    const userId = get().userId;
-                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
-                }
+                // تغییر تعداد نباید رزرو فعال بای‌مانی را خودکار لغو کند.
             },
 
             /**
@@ -551,9 +546,7 @@ export const useCartStore = create(
              * پاکسازی دستی سبد خرید توسط کاربر همراه با لغو غیرمسدودکننده سبد فعال بای‌مانی
              */
             clearCartManually: () => {
-                const userId = get().userId;
                 set({ items: [], appliedCoupon: null, pendingCartSync: true });
-                if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
             },
             });
         },
