@@ -1,4 +1,18 @@
-import { getCourseCartId, prepareCourseCart, getCourseCart, getExistingCourseCartId, getActiveCourseCart, cancelActiveCourseCart, hasActiveCourseCart, adoptActiveCourseCart } from '../courseCartApi';
+import {
+    getCourseCartId,
+    prepareCourseCart,
+    getCourseCart,
+    getExistingCourseCartId,
+    getActiveCourseCart,
+    cancelActiveCourseCart,
+    hasActiveCourseCart,
+    adoptActiveCourseCart,
+    getStoredCourseCartReservationId,
+} from '../courseCartApi';
+
+const RES_1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const RES_2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const EMPTY_UUID = '00000000-0000-0000-0000-000000000000';
 
 beforeEach(() => sessionStorage.clear());
 
@@ -40,45 +54,48 @@ test('لغو مصرف‌کننده درخواست مشترک را قطع نمی�
     await expect(second).resolves.toMatchObject({ status: 'Ready' });
 });
 
-test('حذف و افزودن همان دوره رزرو قبلی را پیش از دریافت قیمت روز آزاد می‌کند', async () => {
+test('جایگزینی سبد قبلی بدون فراخوانی cancel دستی و فقط با replaceTarget روی checkout انجام می‌شود', async () => {
     const first = getCourseCartId(7, ['repriced'], 'LAST', 1);
     global.fetch = jest.fn().mockResolvedValueOnce(response(ready(first)));
     await prepareCourseCart({ cartId: first, externalCourseIds: ['repriced'], couponCode: 'LAST' }, 'jwt');
     const next = getCourseCartId(7, ['repriced'], 'LAST', 3);
     expect(next).not.toBe(first);
-    fetch.mockResolvedValueOnce(response({ cartId: first, status: 'Failed' }))
-        .mockResolvedValueOnce(response({ ...ready(next), priceInNoor: 250 }));
-    await expect(prepareCourseCart({ cartId: next, externalCourseIds: ['repriced'], couponCode: 'LAST' }, 'jwt'))
+    const replaceTarget = { type: 'cart', id: first, expectedReservationId: RES_1, expectedStatus: 'Ready', expectedTopUpRequestId: null };
+    fetch.mockResolvedValueOnce(response({ ...ready(next), priceInNoor: 250 }));
+    await expect(prepareCourseCart({ cartId: next, externalCourseIds: ['repriced'], couponCode: 'LAST', replaceTarget }, 'jwt'))
         .resolves.toMatchObject({ priceInNoor: 250 });
-    expect(fetch.mock.calls[1][0]).toContain(`/${first}/cancel`);
-    expect(fetch.mock.calls[2][0]).toContain('/checkout');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1][0]).toContain('/checkout');
+    expect(JSON.parse(fetch.mock.calls[1][1].body).replaceTarget).toEqual(replaceTarget);
 });
 
-test('خطای آزادسازی مانع رزرو تازه می‌شود و تلاش مجدد همان لغو را تکرار می‌کند', async () => {
+test('خطای موقت آزادسازی روی checkout با همان replaceTarget قابل تکرار است و cancel صدا نمی‌زند', async () => {
     const first = getCourseCartId(7, ['before'], 'LAST');
     global.fetch = jest.fn().mockResolvedValueOnce(response(ready(first)));
     await prepareCourseCart({ cartId: first, externalCourseIds: ['before'], couponCode: 'LAST' }, 'jwt');
     const next = getCourseCartId(7, ['after'], 'LAST');
-    const body = { cartId: next, externalCourseIds: ['after'], couponCode: 'LAST' };
-    fetch.mockResolvedValueOnce({ ok: false, json: async () => ({ code: 'CART_UNAVAILABLE' }) });
-    await expect(prepareCourseCart(body, 'jwt')).rejects.toMatchObject({ code: 'CART_UNAVAILABLE' });
+    const replaceTarget = { type: 'cart', id: first, expectedReservationId: RES_1, expectedStatus: 'Ready', expectedTopUpRequestId: null };
+    const body = { cartId: next, externalCourseIds: ['after'], couponCode: 'LAST', replaceTarget };
+    fetch.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ code: 'CART_UNAVAILABLE' }) });
+    await expect(prepareCourseCart(body, 'jwt')).rejects.toMatchObject({ code: 'CART_UNAVAILABLE', status: 503 });
     expect(fetch).toHaveBeenCalledTimes(2);
-    fetch.mockResolvedValueOnce(response({ cartId: first, status: 'Failed' })).mockResolvedValueOnce(response(ready(next)));
+    expect(fetch.mock.calls[1][0]).toContain('/checkout');
+    fetch.mockResolvedValueOnce(response(ready(next)));
     await prepareCourseCart(body, 'jwt');
-    expect(fetch.mock.calls[2][0]).toContain(`/${first}/cancel`);
+    expect(fetch.mock.calls[2][0]).toContain('/checkout');
+    expect(JSON.parse(fetch.mock.calls[2][1].body).replaceTarget).toEqual(replaceTarget);
 });
 
-test.each(['AwaitingTopUp', 'Paid'])('سبد %s هنگام تغییر انتخاب و بازگشت، دوباره قیمت‌گذاری نمی‌شود', async status => {
+test.each(['AwaitingTopUp', 'Paid'])('درخواست سبد تازه در حضور وضعیت %s قبلی بدون cancel مستقیم روی checkout ارسال می‌شود', async status => {
     const first = getCourseCartId(7, ['bank'], null, 1);
     global.fetch = jest.fn().mockResolvedValueOnce(response(ready(first)));
     await prepareCourseCart({ cartId: first, externalCourseIds: ['bank'], couponCode: null }, 'jwt');
-    // شارژ در route سرور ساخته شده و مرورگر هنوز وضعیت تازه را دریافت نکرده است.
     const next = getCourseCartId(7, ['bank'], null, 3);
-    fetch.mockResolvedValueOnce(response({ cartId: first, status, priceInNoor: 105 }));
+    fetch.mockResolvedValueOnce(response({ cartId: next, status, priceInNoor: 105 }));
     await expect(prepareCourseCart({ cartId: next, externalCourseIds: ['bank'], couponCode: null }, 'jwt'))
-        .resolves.toMatchObject({ cartId: first, status, priceInNoor: 105 });
+        .resolves.toMatchObject({ cartId: next, status, priceInNoor: 105 });
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(getCourseCartId(7, ['bank'], null, 4)).toBe(first);
+    expect(fetch.mock.calls[1][0]).toContain('/checkout');
 });
 
 test('شناسه تکرار برای همان کاربر، اقلام و کوپن ثابت می‌ماند', () => {
@@ -177,7 +194,6 @@ test('خرید دوبارهٔ کالا پس از سبد Paid قبلی، سبد P
 
     const secondId = getCourseCartId(11, [], null, 0, product);
     expect(secondId).not.toBe(firstId);
-    fetch.mockResolvedValueOnce(response({ cartId: firstId, status: 'Paid' }));
     fetch.mockResolvedValueOnce(response({ cartId: secondId, status: 'AwaitingTopUp' }));
     const data = await prepareCourseCart({ cartId: secondId, items: product, externalCourseIds: [], couponCode: null }, 'jwt');
     expect(data.cartId).toBe(secondId);
@@ -256,4 +272,76 @@ test('adoptActiveCourseCart کلید را با addressVersion هم‌خوان ب
     adoptActiveCourseCart(7, { cartId: 'adopted-course', status: 'Ready' }, courseItems, null, 0, 'ignored');
     expect(getCourseCartId(7, null, null, 0, courseItems, null)).toBe('adopted-course');
     expect(getExistingCourseCartId(7, null, null, 0, courseItems, 'anything')).toBe('adopted-course');
+});
+
+test('reservationId فقط از پاسخ معتبر سرور ذخیره می‌شود و هرگز از cartId fallback نمی‌گیرد', async () => {
+    const id = getCourseCartId(21, ['res-test'], null);
+    global.fetch = jest.fn()
+        .mockResolvedValueOnce(response({ cartId: id, status: 'Ready', reservationId: RES_1, expiresAtUtc: '2099-01-01T00:00:00Z' }))
+        .mockResolvedValueOnce(response({ cartId: id, status: 'Ready', reservationId: EMPTY_UUID }))
+        .mockResolvedValueOnce(response({ cartId: id, status: 'AwaitingTopUp' }));
+
+    await getCourseCart(id, 'jwt');
+    expect(getStoredCourseCartReservationId(id)).toBe(RES_1);
+
+    await getCourseCart(id, 'jwt');
+    expect(getStoredCourseCartReservationId(id)).toBeNull();
+
+    await getCourseCart(id, 'jwt');
+    expect(getStoredCourseCartReservationId(id)).toBeNull();
+});
+
+test('prepareCourseCart نسخه رزرو نامعتبر و replaceTarget نامعتبر را پیش از ارسال رد می‌کند', async () => {
+    const id = getCourseCartId(22, ['val-test'], null);
+    global.fetch = jest.fn();
+
+    await expect(prepareCourseCart({ cartId: id, externalCourseIds: ['val-test'], expectedReservationId: EMPTY_UUID }, 'jwt'))
+        .rejects.toMatchObject({ status: 400, code: 'CART_INVALID' });
+    await expect(prepareCourseCart({ cartId: id, externalCourseIds: ['val-test'], expectedReservationId: 'bad-uuid' }, 'jwt'))
+        .rejects.toMatchObject({ status: 400, code: 'CART_INVALID' });
+    await expect(prepareCourseCart({
+        cartId: id,
+        externalCourseIds: ['val-test'],
+        replaceTarget: { type: 'cart', id: RES_1, expectedStatus: 'Ready' },
+    }, 'jwt')).rejects.toMatchObject({ status: 400, code: 'CART_INVALID' });
+    await expect(prepareCourseCart({
+        cartId: id,
+        externalCourseIds: ['val-test'],
+        replaceTarget: { type: 'batch', id: RES_1, expectedReservationId: RES_2 },
+    }, 'jwt')).rejects.toMatchObject({ status: 400, code: 'CART_INVALID' });
+    expect(fetch).not.toHaveBeenCalled();
+});
+
+test('prepareCourseCart دو درخواست با cartId یکسان و expectedReservationId متفاوت را ادغام نمی‌کند', async () => {
+    const resolvers = [];
+    global.fetch = jest.fn(() => new Promise(resolve => { resolvers.push(resolve); }));
+    const id = getCourseCartId(23, ['dedup-ver'], null);
+
+    const p1 = prepareCourseCart({ cartId: id, externalCourseIds: ['dedup-ver'], expectedReservationId: RES_1 }, 'jwt');
+    const p2 = prepareCourseCart({ cartId: id, externalCourseIds: ['dedup-ver'], expectedReservationId: RES_2 }, 'jwt');
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).expectedReservationId).toBe(RES_1);
+
+    resolvers[0](response({ ...ready(id), reservationId: RES_2 }));
+    await p1;
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetch.mock.calls[1][1].body).expectedReservationId).toBe(RES_2);
+
+    resolvers[1](response({ ...ready(id), reservationId: RES_2 }));
+    await p2;
+});
+
+test('prepareCourseCart خطای 503 بدون بدنه را با کد CART_UNAVAILABLE و پیام فارسی برمی‌گرداند', async () => {
+    const id = getCourseCartId(24, ['unavail-503'], null);
+    global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        json: async () => ({}),
+    });
+    await expect(prepareCourseCart({ cartId: id, externalCourseIds: ['unavail-503'] }, 'jwt'))
+        .rejects.toMatchObject({ status: 503, code: 'CART_UNAVAILABLE' });
 });

@@ -10,6 +10,7 @@ import { useDisplayRate } from '@/context/DisplayRateContext';
 jest.mock('next-auth/react');
 jest.mock('@/lib/byeMoneyApi');
 jest.mock('@/lib/byeMoneySync');
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 jest.mock('@/context/DisplayRateContext', () => ({
     useDisplayRate: jest.fn(),
 }));
@@ -105,7 +106,7 @@ describe('WalletHistory', () => {
 
         render(<WalletHistory />);
 
-        expect(await screen.findByText('هنوز تراکنشی در کیف نور شما ثبت نشده است.')).toBeInTheDocument();
+        expect(await screen.findByText('هنوز تراکنشی در کیف نور شما ثبت نشده است')).toBeInTheDocument();
     });
 
     it('shows error state', async () => {

@@ -13,6 +13,8 @@ export default function AdminSelect({
     className = '',
     ariaLabel = 'انتخاب گزینه',
     disabled = false,
+    id = undefined,
+    dataTestId = undefined,
 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -93,7 +95,9 @@ export default function AdminSelect({
             onKeyDown={handleKeyDown}
         >
             <button
+                id={id}
                 type="button"
+                data-testid={dataTestId}
                 className={`${styles.trigger} ${isOpen ? styles['trigger--open'] : ''}`}
                 onClick={toggleOpen}
                 disabled={disabled}

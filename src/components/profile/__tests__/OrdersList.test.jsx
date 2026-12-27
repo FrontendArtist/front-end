@@ -6,6 +6,7 @@ import { useAccountOrders } from '@/hooks/useAccountOrders';
 import { useDisplayRate } from '@/context/DisplayRateContext';
 
 jest.mock('@/hooks/useAccountOrders');
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 jest.mock('@/context/DisplayRateContext', () => ({
   useDisplayRate: jest.fn(() => ({ tomanPerNoor: null })),
 }));
@@ -23,6 +24,25 @@ describe('OrdersList Component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useDisplayRate.mockReturnValue({ tomanPerNoor: null });
+  });
+
+  it('groups paid checkout siblings and keeps every order link, including recent purchases', () => {
+    const sharedCheckout = { id: 'batch-1', orderCount: 2, totalInNoor: 300 };
+    const first = { id: 'cart:1', orderNumber: '1', source: 'byemoney', financialStatus: 'Paid',
+      deliveryStatus: 'Pending', totalPrice: 100, shippingOriginLabel: 'تبریز', sharedCheckout };
+    const second = { ...first, id: 'cart:2', orderNumber: '2', totalPrice: 200,
+      deliveryStatus: 'Delivered', shippingOriginLabel: 'مشهد' };
+    useAccountOrders.mockReturnValue({
+      orders: [first, { id: 7, orderStatus: 'paid', totalPrice: 10 }, second],
+      isLoading: false, error: null, fetchOrders: fetchOrdersMock,
+    });
+
+    render(<OrdersList limit={1} />);
+    expect(screen.getByRole('region', { name: 'خرید چندمبدأیی' })).toHaveTextContent('۲ سفارش');
+    expect(screen.getByText('مبدأ: تبریز')).toBeInTheDocument();
+    expect(screen.getByText('مبدأ: مشهد')).toBeInTheDocument();
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href')))
+      .toEqual(['/profile/orders/cart:1', '/profile/orders/cart:2']);
   });
 
   it('renders loading skeleton when isLoading is true', () => {

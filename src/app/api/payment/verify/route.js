@@ -70,7 +70,7 @@ export async function POST(request) {
     } catch (error) {
         console.error('[SEP Callback POST Fatal Error]:', error);
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             message: 'خطای سیستمی در پردازش پاسخ درگاه بانکی',
         }, request);
     }
@@ -120,7 +120,7 @@ export async function GET(request) {
                 return redirectToResult({
                     orderType: 'light_topup',
                     topUpId: topUpAttempt.topUpRequestId,
-                    status: 'failed',
+                    status: topUpAttempt.status === 'financial_review' ? 'financial_review' : 'pending_sync',
                     message: 'وضعیت پرداخت در حال بررسی است.',
                 }, request);
             }
@@ -135,7 +135,7 @@ export async function GET(request) {
     } catch (error) {
         console.error('[SEP Callback GET Fatal Error]:', error);
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             message: 'خطای سیستمی در پردازش اطلاعات پرداخت',
         }, request);
     }
@@ -171,7 +171,7 @@ async function handlePaymentVerification(params, request) {
     // اگر شناسه سفارش وجود نداشته باشد امکان پیگیری نیست
     if (!resNum) {
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             message: 'شناسه سفارش (ResNum) در اطلاعات دریافتی از بانک یافت نشد.',
         }, request);
     }
@@ -182,50 +182,34 @@ async function handlePaymentVerification(params, request) {
     } catch (error) {
         if (resNum.startsWith('TR-')) {
             console.error('[SEP TopUp Attempt Lookup Error]:', error);
-            return redirectToResult({ status: 'failed', message: 'وضعیت شارژ در حال بررسی است.' }, request);
+            return redirectToResult({ status: 'pending_sync', message: 'وضعیت شارژ در حال بررسی است.' }, request);
         }
     }
     if (topUpAttempt) {
-        return processGatewayTopUpCallback({ attempt: topUpAttempt, state, status, refNum, traceNo, request,
-            terminalId, callbackParams: bankCallbackFields(params),
-            result: (query) => redirectToResult({ orderType: 'light_topup', topUpId: topUpAttempt.topUpRequestId, ...query }, request) });
+        try {
+            return await processGatewayTopUpCallback({ attempt: topUpAttempt, state, status, refNum, traceNo, request,
+                terminalId, callbackParams: bankCallbackFields(params),
+                result: (query) => redirectToResult({ orderType: 'light_topup', topUpId: topUpAttempt.topUpRequestId, ...query }, request) });
+        } catch (error) {
+            console.error('[SEP TopUp Callback Error]:', error);
+            return redirectToResult({ orderType: 'light_topup', topUpId: topUpAttempt.topUpRequestId, status: 'pending_sync' }, request);
+        }
+    }
+
+    // مرجع شارژ بای‌مانی هرگز شناسه سفارش قدیمی استرپی نیست.
+    if (resNum.startsWith('TR-')) {
+        return redirectToResult({ status: 'pending_sync', message: 'وضعیت شارژ در حال بررسی است.' }, request);
     }
 
     // 2. واکشی سفارش از استراپی با توکن سیستمی STRAPI_TOKEN
-    let order = null;
-    try {
-        let findUrl = `${STRAPI_BASE_URL}/api/orders?filters[documentId][$eq]=${encodeURIComponent(resNum)}&populate[0]=items&populate[user][fields][0]=id`;
-        let findRes = await fetch(findUrl, {
-            headers: { Authorization: `Bearer ${STRAPI_TOKEN}` },
-            cache: 'no-store',
-        });
-
-        if (findRes.ok) {
-            const data = await findRes.json();
-            order = data?.data?.[0];
-        }
-
-        // Fallback: اگر با documentId پیدا نشد، شاید شناسه عددی ارسال شده باشد
-        if (!order && !isNaN(Number(resNum))) {
-            let numRes = await fetch(`${STRAPI_BASE_URL}/api/orders/${resNum}?populate[0]=items&populate[user][fields][0]=id`, {
-                headers: { Authorization: `Bearer ${STRAPI_TOKEN}` },
-                cache: 'no-store',
-            });
-            if (numRes.ok) {
-                const numData = await numRes.json();
-                order = numData?.data;
-            }
-        }
-    } catch (dbReadErr) {
-        console.error('[SEP Callback DB Fetch Error]:', dbReadErr);
-    }
+    const order = await fetchOrderFromStrapi(resNum);
 
     if (!order) {
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             orderId: resNum,
             refNum: refNum || traceNo,
-            message: 'سفارش متناظر در پایگاه داده فروشگاه یافت نشد.',
+            message: 'در حال حاضر بازیابی اطلاعات سفارش ممکن نیست. وضعیت پرداخت را پیگیری کنید.',
         }, request);
     }
 
@@ -344,11 +328,20 @@ async function handlePaymentVerification(params, request) {
         ),
     };
 
-    const updateSuccess = await updateOrderInStrapi(orderDocId, orderUpdatePayload, order.id);
+    let updateResult = await updateOrderInStrapi(orderDocId, orderUpdatePayload, order.id);
+
+    // در پاسخ نامطمئن (timeout یا خطای شبکه/5xx غیرقطعی)، ابتدا وضعیت واقعی سفارش را بدون تکرار PUT بررسی کن.
+    if (!updateResult.ok && updateResult.outcome === 'uncertain') {
+        const refetchedOrder = await fetchOrderFromStrapi(orderDocId);
+        if (refetchedOrder && isOrderPaid(refetchedOrder)) {
+            console.log(`[SEP Callback] Order ${orderDocId} confirmed as paid via read-back after uncertain PUT response.`);
+            updateResult = { ok: true, data: refetchedOrder };
+        }
+    }
 
     // بک‌اند ممکن است نوشتن paid را برای سفارش لغوشده نپذیرد و آن را به بررسی دستی ببرد؛
     // در این حالت نتیجهٔ ذخیره‌شده ملاک است و دسترسی/کوپن/موفقیت نمایش داده نمی‌شود.
-    if (updateSuccess && typeof updateSuccess === 'object' && !isOrderPaid(updateSuccess)) {
+    if (updateResult.ok && typeof updateResult.data === 'object' && !isOrderPaid(updateResult.data)) {
         console.warn(`[SEP Callback] Order ${orderDocId} was not saved as paid by backend (late payment on canceled order).`);
         return redirectToResult({
             status: 'financial_review',
@@ -359,28 +352,47 @@ async function handlePaymentVerification(params, request) {
         }, request);
     }
 
-    if (!updateSuccess) {
-        console.error(`[SEP Callback] Critical: Failed to update order status for order ${orderDocId}`);
-    } else {
-        try {
-            revalidatePath('/admin/orders');
-            revalidatePath('/profile/orders');
-            revalidatePath(`/profile/orders/${orderDocId}`);
-            invalidateProductsCache();
-        } catch (revErr) {
-            console.warn('[SEP Callback revalidatePath warning]:', revErr?.message);
-        }
+    // اگر ثبت سفارش در استرپی پس از تأیید بانک با rollback قطعی (مثل COURSE_ACCESS_DELIVERY_FAILED)
+    // یا پاسخ نامطمئن (timeout/خطای شبکه) شکست خورد:
+    // هیچ موفقیتی نمایش نده، کوپن مصرف نکن و دسترسی یا سبد را تغییر نده.
+    if (!updateResult.ok) {
+        console.error('[SEP Callback] Critical: Order paid persistence failed after bank verification.', {
+            orderId: orderDocId,
+            outcome: updateResult.outcome,
+            status: updateResult.status,
+            code: updateResult.code,
+            refNum,
+            traceNo: finalTraceNo,
+        });
+
+        return redirectToResult({
+            status: 'order_verification_pending',
+            orderId: orderDocId,
+            refNum: refNum,
+            traceNo: finalTraceNo,
+            message: 'پرداخت شما تأیید شده است، اما تکمیل سفارش نیازمند بررسی است. لطفاً مجدداً پرداخت نکنید.',
+        }, request);
     }
 
-    // 9. فعال‌سازی خودکار دسترسی دوره‌ها و شارژ نور برای کاربر در استراپی
+    try {
+        revalidatePath('/admin/orders');
+        revalidatePath('/profile/orders');
+        revalidatePath(`/profile/orders/${orderDocId}`);
+        invalidateProductsCache();
+    } catch (revErr) {
+        console.warn('[SEP Callback revalidatePath warning]:', revErr?.message);
+    }
+
+    // 9. فقط پاکسازی سبد. بک‌اند دسترسی دوره و فصل را همراه ثبت سفارش paid
+    // در تراکنش و زیر قفل خریدار ثبت کرده است؛ فرانت نباید آن را بازنویسی کند.
     const orderUserId = order.user?.id || order.attributes?.user?.data?.id;
     if (orderUserId) {
-        await grantUserAccessAndCredits(orderUserId, order);
+        await cleanupPurchasedCartItems(orderUserId, order);
     }
 
     // 10. مصرف اتومیک کوپن تخفیف در استراپی پس از تأیید نهایی پرداخت
     const orderCouponCode = order.couponCode || order.attributes?.couponCode;
-    if (updateSuccess && orderCouponCode) {
+    if (orderCouponCode) {
         try {
             await fetch(`${STRAPI_BASE_URL}/api/coupons/consume`, {
                 method: 'POST',
@@ -406,21 +418,67 @@ async function handlePaymentVerification(params, request) {
 }
 
 /**
- * آپدیت سفارش در Strapi v5 با استفاده از documentId و شناسه عددی به عنوان fallback
+ * واکشی فقط‌خواندنی سفارش از Strapi با توکن سیستمی
+ */
+async function fetchOrderFromStrapi(orderIdentifier) {
+    if (!orderIdentifier) return null;
+    try {
+        const findUrl = `${STRAPI_BASE_URL}/api/orders?filters[documentId][$eq]=${encodeURIComponent(orderIdentifier)}&populate[0]=items&populate[user][fields][0]=id`;
+        const findRes = await fetch(findUrl, {
+            headers: { Authorization: `Bearer ${STRAPI_TOKEN}` },
+            cache: 'no-store',
+        });
+
+        if (findRes.ok) {
+            const data = await findRes.json();
+            const found = data?.data?.[0];
+            if (found) return found;
+        }
+
+        // Fallback: اگر با documentId پیدا نشد، شاید شناسه عددی ارسال شده باشد
+        if (!isNaN(Number(orderIdentifier))) {
+            const numRes = await fetch(`${STRAPI_BASE_URL}/api/orders/${orderIdentifier}?populate[0]=items&populate[user][fields][0]=id`, {
+                headers: { Authorization: `Bearer ${STRAPI_TOKEN}` },
+                cache: 'no-store',
+            });
+            if (numRes.ok) {
+                const numData = await numRes.json();
+                return numData?.data || null;
+            }
+        }
+    } catch (dbReadErr) {
+        console.error('[SEP Callback DB Fetch Error]:', dbReadErr);
+    }
+    return null;
+}
+
+const KNOWN_DELIVERY_ERROR_CODES = [
+    'COURSE_ACCESS_DELIVERY_FAILED',
+    'COURSE_NOT_FOUND',
+    'INVALID_COURSE_ITEM',
+    'ORDER_USER_NOT_FOUND',
+];
+
+/**
+ * آپدیت سفارش در Strapi v5 با تفکیک دقیق rollback قطعی، رد درخواست و پاسخ نامطمئن
+ * @returns {Promise<{ ok: true, data: any } | { ok: false, outcome: 'rolled_back' | 'uncertain' | 'rejected', status: number | null, code: string | null, error: string }>}
  */
 async function updateOrderInStrapi(documentId, data, numericId = null) {
     if (!documentId && !numericId) {
         console.error('[updateOrderInStrapi] No order identifier provided.');
-        return false;
+        return { ok: false, outcome: 'rejected', status: null, code: 'MISSING_ORDER_ID', error: 'No order identifier provided.' };
     }
     if (!STRAPI_TOKEN) {
         console.error('[updateOrderInStrapi] STRAPI_TOKEN is missing in environment variables.');
-        return false;
+        return { ok: false, outcome: 'rejected', status: null, code: 'MISSING_STRAPI_TOKEN', error: 'STRAPI_TOKEN is missing.' };
     }
 
     const identifiersToTry = [documentId, numericId ? String(numericId) : null].filter(Boolean);
+    let lastFailure = { ok: false, outcome: 'rejected', status: null, code: null, error: 'Order update failed.' };
 
-    for (const id of identifiersToTry) {
+    for (let i = 0; i < identifiersToTry.length; i++) {
+        const id = identifiersToTry[i];
+        const hasNextFallback = i < identifiersToTry.length - 1;
         try {
             const url = `${STRAPI_BASE_URL}/api/orders/${id}`;
             const res = await fetch(url, {
@@ -436,17 +494,84 @@ async function updateOrderInStrapi(documentId, data, numericId = null) {
             if (res.ok) {
                 console.log(`[updateOrderInStrapi] Successfully updated order ${id}.`);
                 const body = await res.json?.().catch(() => null);
-                return body?.data || true;
+                return { ok: true, data: body?.data || true };
             }
 
-            const errText = await res.text().catch(() => '');
+            const errText = await res.text?.().catch(() => '') || '';
+            let parsedErr = null;
+            if (errText) {
+                try {
+                    parsedErr = JSON.parse(errText);
+                } catch {
+                    parsedErr = null;
+                }
+            }
+            const errorCode =
+                parsedErr?.code ||
+                parsedErr?.error?.details?.code ||
+                KNOWN_DELIVERY_ERROR_CODES.find((code) => errText.includes(code)) ||
+                null;
+            const errorMessage =
+                parsedErr?.error?.message ||
+                (typeof parsedErr?.error === 'string' ? parsedErr.error : '') ||
+                errText ||
+                res.statusText ||
+                'Order update failed.';
+
             console.warn(`[updateOrderInStrapi] Attempt with id "${id}" failed (${res.status} ${res.statusText}):`, errText);
+
+            if (errorCode && KNOWN_DELIVERY_ERROR_CODES.includes(errorCode)) {
+                return {
+                    ok: false,
+                    outcome: 'rolled_back',
+                    status: res.status || 500,
+                    code: errorCode,
+                    error: errorMessage,
+                };
+            }
+
+            // فقط در صورت پیدا نشدن خود سفارش (404 واقعی سفارش بدون کد خطای تحویل) می‌توان با شناسه عددی به‌صورت ایمن تلاش کرد
+            const isOrderNotFound =
+                res.status === 404 &&
+                ((!errorCode && (parsedErr?.error?.name === 'NotFoundError' || !parsedErr?.error?.name)) ||
+                    errorCode === 'ORDER_NOT_FOUND');
+
+            if (isOrderNotFound && hasNextFallback) {
+                lastFailure = { ok: false, outcome: 'rejected', status: 404, code: errorCode, error: errorMessage };
+                continue;
+            }
+
+            if (res.status >= 500 || res.status === 408 || res.status === 429) {
+                return {
+                    ok: false,
+                    outcome: 'uncertain',
+                    status: res.status,
+                    code: errorCode,
+                    error: errorMessage,
+                };
+            }
+
+            return {
+                ok: false,
+                outcome: 'rejected',
+                status: res.status || null,
+                code: errorCode,
+                error: errorMessage,
+            };
         } catch (err) {
             console.error(`[updateOrderInStrapi Error for id "${id}"]:`, err);
+            // خطای شبکه یا timeout: نتیجه نامطمئن است؛ تکرار PUT روی شناسه عددی مجاز نیست.
+            return {
+                ok: false,
+                outcome: 'uncertain',
+                status: null,
+                code: err?.name === 'TimeoutError' || err?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR',
+                error: err?.message || String(err),
+            };
         }
     }
 
-    return false;
+    return lastFailure;
 }
 
 /**
@@ -458,9 +583,9 @@ function appendOrderNote(existingNotes, newNote) {
 }
 
 /**
- * اعطای دسترسی به دوره‌ها/فصل‌ها و شارژ نور کاربر در صورت وجود در اقلام سفارش
+ * حذف اقلام پرداخت‌شده از سبد؛ ثبت دسترسی فقط مسئولیت بک‌اند است.
  */
-async function grantUserAccessAndCredits(userId, order) {
+async function cleanupPurchasedCartItems(userId, order) {
     if (!userId || !STRAPI_TOKEN) return;
 
     try {
@@ -479,9 +604,6 @@ async function grantUserAccessAndCredits(userId, order) {
 
         const chapterOrderItems = items.filter((i) => (i.__component === 'order.course-order-item' && (i.chapterId || i.chapterIntegrationId)) || i.type === 'chapter');
         const chapterIds = chapterOrderItems.map((i) => Number(i.chapterId || (typeof i.id === 'string' ? i.id.replace('chapter-', '') : i.id))).filter(Boolean);
-        const chapterIntegrationIds = chapterOrderItems.map((i) => i.chapterIntegrationId).filter(Boolean).map(String)
-            .filter(Boolean);
-
         // واکشی پروفایل کاربر
         const userRes = await fetch(`${STRAPI_BASE_URL}/api/users/${userId}?populate[courses][fields][0]=id`, {
             headers: { Authorization: `Bearer ${STRAPI_TOKEN}` },
@@ -490,26 +612,10 @@ async function grantUserAccessAndCredits(userId, order) {
         if (!userRes.ok) return;
         const userData = await userRes.json();
 
-        const updatePayload = {};
-
-        if (courseIds.length > 0) {
-            const existingCourses = (userData.courses || []).map((c) => c.id);
-            updatePayload.courses = [...new Set([...existingCourses, ...courseIds])];
-        }
-
-        if (chapterIds.length > 0) {
-            const existingChapters = Array.isArray(userData.enrolledChapters)
-                ? userData.enrolledChapters.map(Number)
-                : [];
-            updatePayload.enrolledChapters = [...new Set([...existingChapters, ...chapterIds])];
-            const existingUuids = Array.isArray(userData.enrolledChapterIntegrationIds) ? userData.enrolledChapterIntegrationIds.map(String) : [];
-            updatePayload.enrolledChapterIntegrationIds = [...new Set([...existingUuids, ...chapterIntegrationIds])];
-        }
-
-        // بررسی آیتم شارژ نور
         // ── حذف خودکار دوره‌ها و فصل‌های پرداخت‌شده از cartData کاربر در استراپی ──
-        if (userData.cartData && userData.cartData.state && Array.isArray(userData.cartData.state.items)) {
-            const currentCartItems = userData.cartData.state.items;
+        const prepareCartCleanup = (cartData) => {
+            if (!cartData || !Array.isArray(cartData.state?.items)) return null;
+            const currentCartItems = cartData.state.items;
             const remainingCartItems = currentCartItems.filter((cartItem) => {
                 if (cartItem.type === 'course') {
                     const isPaidCourse = courseIds.includes(Number(cartItem.id)) ||
@@ -526,13 +632,12 @@ async function grantUserAccessAndCredits(userId, order) {
                 return true;
             });
 
-            if (remainingCartItems.length === 0) {
-                updatePayload.cartData = null;
-            } else if (remainingCartItems.length !== currentCartItems.length) {
-                updatePayload.cartData = {
-                    ...userData.cartData,
+            if (remainingCartItems.length !== currentCartItems.length) {
+                return {
+                    ...cartData,
+                    revision: cartData.revision ?? null,
                     state: {
-                        ...userData.cartData.state,
+                        ...cartData.state,
                         items: remainingCartItems,
                         itemsCount: remainingCartItems.length,
                         totalPrice: remainingCartItems.reduce((acc, it) => acc + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0),
@@ -540,23 +645,27 @@ async function grantUserAccessAndCredits(userId, order) {
                     updatedAt: new Date().toISOString(),
                 };
             }
-        } else if (userData.cartData) {
-            updatePayload.cartData = null;
-        }
+            return null;
+        };
+        let cleanedCart = prepareCartCleanup(userData.cartData);
 
-        if (Object.keys(updatePayload).length > 0) {
-            await fetch(`${STRAPI_BASE_URL}/api/users/${userId}`, {
+        for (let retry = 0; cleanedCart && retry < 3; retry++) {
+            // Re-read only the cart on a conflict, never retry the access/financial update.
+            const cleaned = await fetch(`${STRAPI_BASE_URL}/api/users/${userId}`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${STRAPI_TOKEN}`,
-                },
-                body: JSON.stringify(updatePayload),
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${STRAPI_TOKEN}` },
+                body: JSON.stringify({ cartData: cleanedCart }),
             });
-            console.log(`[SEP Callback] Successfully granted courses/credits and cleaned cartData for user ${userId}`);
+            if (cleaned.ok) break;
+            if (cleaned.status !== 409 || retry === 2) {
+                console.warn('[SEP Callback] Cart cleanup deferred:', cleaned.status);
+                break;
+            }
+            const conflict = await cleaned.json();
+            cleanedCart = prepareCartCleanup(conflict.cartData);
         }
-    } catch (grantErr) {
-        console.error('[grantUserAccessAndCredits Error]:', grantErr);
+    } catch (cleanupErr) {
+        console.error('[cleanupPurchasedCartItems Error]:', cleanupErr);
     }
 }
 

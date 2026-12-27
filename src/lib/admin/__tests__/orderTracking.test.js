@@ -6,7 +6,9 @@ import {
     financialStatusesForTab,
     getFinancialStatusConfig,
     mapByeMoneyOrderRow,
+    normalizePaymentBreakdown,
     sanitizeAttempt,
+    sanitizeTopUp,
     summarizeAttempts,
 } from '../orderTracking';
 
@@ -143,7 +145,9 @@ describe('sanitizeAttempt', () => {
             resNum: 'res',
         });
         expect(Object.keys(out)).not.toEqual(expect.arrayContaining(['refNum']));
-        expect(JSON.stringify(out)).not.toMatch(/REF|RRN|6037|abc|retryCount|"resNum"/);
+        expect(JSON.stringify(out)).not.toMatch(/REF|6037|abc|retryCount/);
+        expect(out.rrn).toBe('RRN');
+        expect(out.resNum).toBe('res');
         expect(out.status).toBe('cancelled');
     });
 });
@@ -205,5 +209,105 @@ describe('buildTimeline', () => {
         });
         expect(tl[1].result.label).toBe('شارژ: تأیید شده');
         expect(tl[2].result.label).toBe('پرداخت ناموفق');
+    });
+});
+
+describe('sanitizeTopUp', () => {
+    test('amountRial و rialPerNoorSnapshot حفظ می‌شوند', () => {
+        const out = sanitizeTopUp({
+            topUpRequestId: TOPUP,
+            status: 'Confirmed',
+            amountNoor: 200,
+            amountRial: 27400,
+            rialPerNoorSnapshot: 137,
+            clientReferenceCode: 'REF-1',
+            createdAtUtc: '2026-11-01T10:10:00Z',
+        });
+        expect(out.amountNoor).toBe(200);
+        expect(out.amountRial).toBe(27400);
+        expect(out.rialPerNoorSnapshot).toBe(137);
+    });
+
+    test('در نبود amountRial و rialPerNoorSnapshot مقدار null برمی‌گردد', () => {
+        const out = sanitizeTopUp({
+            topUpRequestId: TOPUP,
+            status: 'Pending',
+            amountNoor: 50,
+        });
+        expect(out.amountRial).toBeNull();
+        expect(out.rialPerNoorSnapshot).toBeNull();
+    });
+});
+
+describe('normalizePaymentBreakdown', () => {
+    test('سفارش تکی (شامل مازاد گردکردن) نرمال‌سازی می‌شود و فیلدهای batch همیشه null هستند', () => {
+        const out = normalizePaymentBreakdown({
+            giftAmountInNoor: 60,
+            regularAmountInNoor: 40,
+            isSharedGatewayTopUp: false,
+            gatewayTopUpAppliedInNoor: 40,
+            gatewayTopUpTotalInNoor: 41,
+            gatewayTopUpAmountRial: 5617,
+            previousWalletRegularInNoor: 0,
+            batchTotalInNoor: 999,
+        });
+        expect(out).toEqual({
+            giftAmountInNoor: 60,
+            regularAmountInNoor: 40,
+            isSharedGatewayTopUp: false,
+            gatewayTopUpAppliedInNoor: 40,
+            gatewayTopUpTotalInNoor: 41,
+            gatewayTopUpAmountRial: 5617,
+            previousWalletRegularInNoor: 0,
+            batchTotalInNoor: null,
+            batchGiftInNoor: null,
+            batchRegularInNoor: null,
+            batchGatewayTopUpAppliedInNoor: null,
+            batchGatewayTopUpTotalInNoor: null,
+            batchGatewayTopUpAmountRial: null,
+            batchPreviousWalletRegularInNoor: null,
+        });
+    });
+
+    test('سفارش چندمبدئی مشترک فیلدهای batch را نگه می‌دارد و فیلدهای درگاه تک‌سفارش را null می‌کند', () => {
+        const out = normalizePaymentBreakdown({
+            giftAmountInNoor: 20,
+            regularAmountInNoor: 80,
+            isSharedGatewayTopUp: true,
+            gatewayTopUpAppliedInNoor: 105,
+            gatewayTopUpTotalInNoor: 105,
+            gatewayTopUpAmountRial: 14385,
+            previousWalletRegularInNoor: 0,
+            batchTotalInNoor: 265,
+            batchGiftInNoor: 60,
+            batchRegularInNoor: 205,
+            batchGatewayTopUpAppliedInNoor: 105,
+            batchGatewayTopUpTotalInNoor: 105,
+            batchGatewayTopUpAmountRial: 14385,
+            batchPreviousWalletRegularInNoor: 100,
+        });
+        expect(out).toEqual({
+            giftAmountInNoor: 20,
+            regularAmountInNoor: 80,
+            isSharedGatewayTopUp: true,
+            gatewayTopUpAppliedInNoor: null,
+            gatewayTopUpTotalInNoor: null,
+            gatewayTopUpAmountRial: null,
+            previousWalletRegularInNoor: null,
+            batchTotalInNoor: 265,
+            batchGiftInNoor: 60,
+            batchRegularInNoor: 205,
+            batchGatewayTopUpAppliedInNoor: 105,
+            batchGatewayTopUpTotalInNoor: 105,
+            batchGatewayTopUpAmountRial: 14385,
+            batchPreviousWalletRegularInNoor: 100,
+        });
+    });
+
+    test('برای null، undefined یا دادهٔ ناقص مقدار null برمی‌گردد', () => {
+        expect(normalizePaymentBreakdown(null)).toBeNull();
+        expect(normalizePaymentBreakdown(undefined)).toBeNull();
+        expect(normalizePaymentBreakdown({})).toBeNull();
+        expect(normalizePaymentBreakdown({ giftAmountInNoor: 10 })).toBeNull();
     });
 });

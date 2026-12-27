@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 import { paymentAuthOptions } from '@/lib/auth';
 import { BYEMONEY_API_URL } from '@/lib/byeMoneySync';
 import { buyerFacingText } from '@/lib/buyerFacingText';
+import { isNonEmptyUuid, parseReplaceTarget } from '@/lib/checkoutReplaceTarget';
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
 const FORBIDDEN_SELECTION_KEYS = new Set([
@@ -35,8 +35,10 @@ const FORBIDDEN_SELECTION_KEYS = new Set([
 ]);
 
 export function isBatchUuid(value) {
-    return typeof value === 'string' && UUID_REGEX.test(value.trim());
+    return isNonEmptyUuid(value);
 }
+
+export { parseReplaceTarget };
 
 export function batchErrorResponse(code, error, status, extra = {}) {
     return NextResponse.json(
@@ -62,7 +64,7 @@ function normalizeBatchItemType(rawType) {
     return null;
 }
 
-export function parseBatchSelection(body, { requireBatchId = false } = {}) {
+export function parseBatchSelection(body, { requireBatchId = false, allowReplaceTarget = false } = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return { error: 'درخواست نامعتبر است.' };
     }
@@ -129,11 +131,24 @@ export function parseBatchSelection(body, { requireBatchId = false } = {}) {
         couponCode = trimmed || null;
     }
 
+    let replaceTarget = null;
+    if (body.replaceTarget !== undefined && body.replaceTarget !== null) {
+        if (!allowReplaceTarget) {
+            return { error: 'هدف جایگزینی در پیش‌نمایش مجاز نیست.' };
+        }
+        const parsedTarget = parseReplaceTarget(body.replaceTarget);
+        if (parsedTarget.error) {
+            return { error: parsedTarget.error };
+        }
+        replaceTarget = parsedTarget.value;
+    }
+
     return {
         value: {
             ...(requireBatchId ? { batchId } : {}),
             items,
             couponCode,
+            ...(replaceTarget ? { replaceTarget } : {}),
         },
     };
 }

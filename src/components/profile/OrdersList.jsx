@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import Link from 'next/link';
+import { Layers } from 'lucide-react';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
 import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import { useAccountOrders } from '@/hooks/useAccountOrders';
 import { formatPriceWithCurrency } from '@/lib/formatters';
+import { groupSharedCheckoutOrders } from '@/lib/sharedCheckoutOrders';
 import styles from './OrdersList.module.scss';
 
 export default function OrdersList({ limit }) {
@@ -207,7 +209,8 @@ export default function OrdersList({ limit }) {
         );
     }
 
-    const displayedOrders = limit ? orders.slice(0, limit) : orders;
+    const groups = groupSharedCheckoutOrders(orders);
+    const displayedOrders = limit ? groups.slice(0, limit) : groups;
 
     const HeadingTag = limit ? 'h2' : 'h1';
     const headingText = limit ? 'سفارش‌های اخیر' : 'تاریخچه سفارشات';
@@ -252,86 +255,110 @@ export default function OrdersList({ limit }) {
             )}
 
             <div className={styles.orders__list}>
-                {displayedOrders.map((orderData) => {
-                    const order = orderData.attributes || orderData;
-                    const isByeMoney = order.source === 'byemoney' || orderData.source === 'byemoney';
-                    const isNoorOrder = isByeMoney || String(order.currency || '').trim().toLowerCase() === 'noor';
-                    const legacyId = orderData.id != null
-                        ? (/^\d+$/.test(String(orderData.id))
-                            ? Number(orderData.id).toLocaleString('fa-IR', { useGrouping: false })
-                            : String(orderData.id))
-                        : '';
-                    const id = isByeMoney
-                        ? (order.orderNumber || (orderData.id ? String(orderData.id).slice(0, 8).toUpperCase() : ''))
-                        : legacyId;
-                    const items = Array.isArray(order.items) ? order.items : [];
-                    const itemCount = order.itemCount ?? items.length;
-                    const oStatus = order.orderStatus?.trim()?.toLowerCase();
-                    const pStatus = order.paymentStatus?.trim()?.toLowerCase();
-                    const isOrderFailedOrCanceled =
-                        oStatus === 'canceled' ||
-                        oStatus === 'cancelled' ||
-                        oStatus === 'rejected' ||
-                        pStatus === 'failed' ||
-                        pStatus === 'rejected';
-                    const canUploadReceipt =
-                        order.paymentMethod === 'card_to_card' &&
-                        pStatus === 'pending_payment' &&
-                        !isOrderFailedOrCanceled;
+                {displayedOrders.map(({ key, batch, orders: groupOrders }) => {
+                    const cards = groupOrders.map((orderData) => {
+                        const order = orderData.attributes || orderData;
+                        const isByeMoney = order.source === 'byemoney' || orderData.source === 'byemoney';
+                        const isNoorOrder = isByeMoney || String(order.currency || '').trim().toLowerCase() === 'noor';
+                        const legacyId = orderData.id != null
+                            ? (/^\d+$/.test(String(orderData.id))
+                                ? Number(orderData.id).toLocaleString('fa-IR', { useGrouping: false })
+                                : String(orderData.id))
+                            : '';
+                        const id = isByeMoney
+                            ? (order.orderNumber || (orderData.id ? String(orderData.id).slice(0, 8).toUpperCase() : ''))
+                            : legacyId;
+                        const items = Array.isArray(order.items) ? order.items : [];
+                        const itemCount = order.itemCount ?? items.length;
+                        const oStatus = order.orderStatus?.trim()?.toLowerCase();
+                        const pStatus = order.paymentStatus?.trim()?.toLowerCase();
+                        const isOrderFailedOrCanceled =
+                            oStatus === 'canceled' ||
+                            oStatus === 'cancelled' ||
+                            oStatus === 'rejected' ||
+                            pStatus === 'failed' ||
+                            pStatus === 'rejected';
+                        const canUploadReceipt =
+                            order.paymentMethod === 'card_to_card' &&
+                            pStatus === 'pending_payment' &&
+                            !isOrderFailedOrCanceled;
 
-                    return (
-                        <article key={orderData.documentId || orderData.id} className={styles.orders__card}>
-                            <div className={styles.orders__header}>
-                                <div className={styles.orders__headerInfo}>
-                                    <span className={styles.orders__id}>سفارش #{id}</span>
-                                    <span className={styles.orders__date}>{formatDate(order.createdAt)}</span>
-                                </div>
-                                <div className={styles.orders__badges}>
-                                    <CombinedStatusBadge order={order} />
-                                </div>
-                            </div>
-
-                            <div className={styles.orders__details}>
-                                <div className={styles.orders__detailItem}>
-                                    <span className={styles.orders__label}>مبلغ کل:</span>
-                                    <span className={styles.orders__value}>
-                                        {order.totalPrice != null ? (
-                                            isNoorOrder ? (
-                                                <PriceWithHint
-                                                    price={order.totalPrice}
-                                                    hideHint={true}
-                                                    size="sm"
-                                                />
-                                            ) : (
-                                                formatTomanPrice(order.totalPrice)
-                                            )
-                                        ) : (
-                                            '—'
+                        return (
+                            <article key={orderData.documentId || orderData.id} className={styles.orders__card}>
+                                <div className={styles.orders__header}>
+                                    <div className={styles.orders__headerInfo}>
+                                        <span className={styles.orders__id}>سفارش #{id}</span>
+                                        <span className={styles.orders__date}>{formatDate(order.createdAt)}</span>
+                                        {batch && order.shippingOriginLabel && (
+                                            <span className={styles.orders__origin}>مبدأ: {order.shippingOriginLabel}</span>
                                         )}
-                                    </span>
+                                    </div>
+                                    <div className={styles.orders__badges}>
+                                        <CombinedStatusBadge order={order} />
+                                    </div>
                                 </div>
-                                <div className={styles.orders__detailItem}>
-                                    <span className={styles.orders__label}>تعداد اقلام:</span>
-                                  <span className={styles.orders__value}>{Number(itemCount || 0).toLocaleString('fa-IR')} قلم</span>
-                                </div>
-                                {(order.traceNo || order.trackingNumber || order.refNum) && (
+
+                                <div className={styles.orders__details}>
                                     <div className={styles.orders__detailItem}>
-                                        <span className={styles.orders__label}>کد پیگیری:</span>
-                                        <span className={styles.orders__value} dir="ltr">
-                                            {order.traceNo || order.trackingNumber || order.refNum}
+                                        <span className={styles.orders__label}>مبلغ کل:</span>
+                                        <span className={styles.orders__value}>
+                                            {order.totalPrice != null ? (
+                                                isNoorOrder ? (
+                                                    <PriceWithHint
+                                                        price={order.totalPrice}
+                                                        hideHint={true}
+                                                        size="sm"
+                                                    />
+                                                ) : (
+                                                    formatTomanPrice(order.totalPrice)
+                                                )
+                                            ) : (
+                                                '—'
+                                            )}
                                         </span>
                                     </div>
-                                )}
+                                    <div className={styles.orders__detailItem}>
+                                        <span className={styles.orders__label}>تعداد اقلام:</span>
+                                      <span className={styles.orders__value}>{Number(itemCount || 0).toLocaleString('fa-IR')} قلم</span>
+                                    </div>
+                                    {(order.traceNo || order.trackingNumber || order.refNum) && (
+                                        <div className={styles.orders__detailItem}>
+                                            <span className={styles.orders__label}>کد پیگیری:</span>
+                                            <span className={styles.orders__value} dir="ltr">
+                                                {order.traceNo || order.trackingNumber || order.refNum}
+                                            </span>
+                                        </div>
+                                    )}
 
-                                <Link
-                                    href={`/profile/orders/${orderData.documentId || order.documentId || orderData.id}`}
-                                    className={styles.orders__viewBtn}
-                                    aria-label={`مشاهده جزئیات سفارش ${id}`}
-                                >
-                                    {canUploadReceipt ? 'آپلود فیش پرداخت' : 'مشاهده جزئیات'}
-                                </Link>
+                                    <Link
+                                        href={`/profile/orders/${orderData.documentId || order.documentId || orderData.id}`}
+                                        className={styles.orders__viewBtn}
+                                        aria-label={`مشاهده جزئیات سفارش ${id}`}
+                                    >
+                                        {canUploadReceipt ? 'آپلود فیش پرداخت' : 'مشاهده جزئیات'}
+                                    </Link>
+                                </div>
+                            </article>
+                        );
+                    });
+                    if (!batch) return <Fragment key={key}>{cards}</Fragment>;
+                    return (
+                        <section key={key} className={styles.orders__batch} aria-label="خرید چندمبدأیی">
+                            <div className={styles.orders__batchHeader}>
+                                <div className={styles.orders__batchIdentity}>
+                                    <span className={styles.orders__batchIcon}><Layers size={20} aria-hidden="true" /></span>
+                                    <div className={styles.orders__batchText}>
+                                        <strong>خرید چندمبدأیی</strong>
+                                        <span>پرداخت مشترک · {batch.orderCount.toLocaleString('fa-IR')} سفارش</span>
+                                    </div>
+                                </div>
+                                <div className={styles.orders__batchTotal} title="مبلغ کل خرید پیش از بازپرداخت‌های احتمالی">
+                                    <span>مبلغ کل خرید</span>
+                                    <PriceWithHint price={batch.totalInNoor} hideHint size="md" />
+                                </div>
                             </div>
-                        </article>
+                            {cards}
+                        </section>
                     );
                 })}
             </div>

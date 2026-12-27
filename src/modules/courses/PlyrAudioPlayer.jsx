@@ -52,6 +52,8 @@ export default function PlyrAudioPlayer({
       } catch (e) {}
 
       player = new Plyr(audioRef.current, {
+        // آیکون‌های Plyr 3.8.4 از خود سایت بارگذاری می‌شوند تا به CDN و کش آن وابسته نباشند.
+        iconUrl: '/vendor/plyr/3.8.4/plyr.svg',
         controls: [
           'rewind',
           'play',

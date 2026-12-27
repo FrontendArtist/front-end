@@ -1,11 +1,11 @@
 const previews = new Map();
 
 // درخواست هم‌زمان مشترک است؛ پیش‌نمایش هیچ رزرو یا رکورد پرداختی نمی‌سازد.
-export function previewCourseCart(body, jwt, signal) {
+export function previewCourseCart(body, jwt, signal, addressReadKey = null) {
     const itemsKey = Array.isArray(body.items)
         ? body.items.map(i => `${i.type || 'course'}:${i.externalId}:${i.quantity || 1}`).sort().join(',')
         : ([...(body.externalCourseIds || [])]).sort().join(',');
-    const key = JSON.stringify([jwt, itemsKey, body.couponCode || null]);
+    const key = JSON.stringify([jwt, itemsKey, body.couponCode || null, addressReadKey]);
     let pending = previews.get(key);
     if (!pending) {
         pending = fetch('/api/course-carts/preview', {
@@ -15,7 +15,10 @@ export function previewCourseCart(body, jwt, signal) {
             const data = await response.json();
             if (!response.ok) {
                 const error = new Error(data.error || 'بررسی قیمت سبد ممکن نیست.');
+                error.status = response.status;
+                if (data.code) error.code = data.code;
                 if (data.reason) error.reason = data.reason;
+                if (data.lineError && typeof data.lineError === 'object') error.lineError = data.lineError;
                 throw error;
             }
             return data;

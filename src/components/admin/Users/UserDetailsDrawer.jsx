@@ -38,6 +38,7 @@ import { fetchUserDetails } from '@/lib/client/admin/usersClient';
 import { getAdminUserLedgerTransactions } from '@/lib/admin/adminUsersApi';
 import { formatPersianDateSafe } from '@/lib/admin/formatPersianDate';
 import { getFinancialStatusConfig } from '@/lib/admin/orderTracking';
+import { dedupeCourses, isCourseDraft } from '@/lib/courseDeduplication';
 import { ROLE_MAP } from '@/utils/enumMappers';
 
 const formatNumber = (val) => new Intl.NumberFormat('fa-IR').format(Number(val) || 0);
@@ -436,7 +437,8 @@ export default function UserDetailsDrawer({ userId, onClose }) {
 
     const hasLegacySection = allLegacyOrders.length > 0 || Boolean(user?.legacyOrdersError);
     const groupedChapters = groupEnrolledChapters(user?.enrolledChapters);
-    const activeEnrollmentsCount = (user?.courses?.length || 0) + (user?.enrolledChapters?.length || 0);
+    const uniqueCourses = dedupeCourses(user?.courses || [], { excludeDrafts: false });
+    const activeEnrollmentsCount = uniqueCourses.length + (user?.enrolledChapters?.length || 0);
     const purchasesBadgeCount = user
         ? activeEnrollmentsCount + visibleByeMoneyOrders.length + visibleLegacyOrders.length
         : 0;
@@ -651,14 +653,20 @@ export default function UserDetailsDrawer({ userId, onClose }) {
                             >
                                 {activeEnrollmentsCount > 0 ? (
                                     <div className={styles.cardList}>
-                                        {user.courses?.map((c) => (
-                                            <div key={`course-${c.id}`} className={styles.subCard}>
-                                                <div className={styles.cardMeta}>
-                                                    <h4 className={styles.cardTitleReset}>{c.title}</h4>
-                                                    <AdminBadge text="دوره کامل" variant="success" />
+                                        {uniqueCourses.map((c) => {
+                                            const unpublished = c.isPublished === false || isCourseDraft(c);
+                                            return (
+                                                <div key={`course-${c.documentId || c.id}`} className={styles.subCard}>
+                                                    <div className={styles.cardMeta}>
+                                                        <h4 className={styles.cardTitleReset}>{c.title}</h4>
+                                                        <div className={styles.inlineGroup}>
+                                                            {unpublished && <AdminBadge text="منتشرنشده" variant="warning" />}
+                                                            <AdminBadge text="دوره کامل" variant={unpublished ? 'default' : 'success'} />
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                         {groupedChapters.map((group) => (
                                             <div key={`course-chapters-${group.courseTitle}`} className={styles.subCard}>
                                                 <div className={styles.cardMeta}>

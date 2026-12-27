@@ -10,6 +10,7 @@
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { getByeMoneyAdminOrders, getByeMoneyOrderCounts, readOrderFilters } from '@/lib/admin/byeMoneyAdminOrders';
+import { getAdminShippingOrigins } from '@/lib/admin/adminProductsApi';
 import ByeMoneyOrders from '@/components/admin/Orders/ByeMoney/ByeMoneyOrders';
 
 export const metadata = {
@@ -22,16 +23,21 @@ export default async function AdminOrdersPage({ searchParams }) {
     const jwt = session?.user?.jwt;
     const filters = readOrderFilters(await searchParams);
 
-    const list = await getByeMoneyAdminOrders(jwt, filters);
+    const [list, shippingOrigins] = await Promise.all([
+        getByeMoneyAdminOrders(jwt, filters),
+        getAdminShippingOrigins(jwt).catch(() => []),
+    ]);
     const counts = await getByeMoneyOrderCounts(jwt, {
         q: filters.q,
+        origin: filters.origin,
         actionCount: filters.tab === 'action' && !filters.view ? list.total : undefined,
     });
 
     return (
         <ByeMoneyOrders
             initialData={{ ...list, counts }}
-            initialKey={`${filters.tab}|${filters.q}|${filters.view || ''}`}
+            initialKey={`${filters.tab}|${filters.q}|${filters.origin || ''}|${filters.view || ''}`}
+            shippingOrigins={shippingOrigins}
         />
     );
 }

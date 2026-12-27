@@ -1484,6 +1484,7 @@ export async function getAdminCourseOrders({
   awaitingShipment,
   needsCarrierAction,
   inTransit,
+  shippingOriginId,
   signal,
 } = {}) {
   if (!jwt) {
@@ -1498,6 +1499,7 @@ export async function getAdminCourseOrders({
   if (buyerExternalUserId) params.set('buyerExternalUserId', String(buyerExternalUserId));
   if (orderSearch) params.set('orderSearch', String(orderSearch));
   if (search) params.set('search', String(search));
+  if (shippingOriginId) params.set('shippingOriginId', String(shippingOriginId));
   if (fromUtc) params.set('fromUtc', String(fromUtc));
   if (toUtc) params.set('toUtc', String(toUtc));
   if (awaitingShipment) params.set('awaitingShipment', 'true');
@@ -1520,6 +1522,7 @@ export async function getAdminCourseOrderCounts({
   buyerExternalUserId,
   orderSearch,
   search,
+  shippingOriginId,
   fromUtc,
   toUtc,
   signal,
@@ -1532,6 +1535,7 @@ export async function getAdminCourseOrderCounts({
   if (buyerExternalUserId) params.set('buyerExternalUserId', String(buyerExternalUserId));
   if (orderSearch) params.set('orderSearch', String(orderSearch));
   if (search) params.set('search', String(search));
+  if (shippingOriginId) params.set('shippingOriginId', String(shippingOriginId));
   if (fromUtc) params.set('fromUtc', String(fromUtc));
   if (toUtc) params.set('toUtc', String(toUtc));
   const qs = params.toString();

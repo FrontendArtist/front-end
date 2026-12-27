@@ -11,5 +11,6 @@ export async function GET(request) {
     if (auth.response) return auth.response;
 
     const userExternalId = new URL(request.url).searchParams.get('userExternalId') || '';
-    return respondByeMoneyResult(await listRefundableTopUpsWithByeMoney({ jwt: auth.jwt, userExternalId }));
+    const search = new URL(request.url).searchParams.get('search') || '';
+    return respondByeMoneyResult(await listRefundableTopUpsWithByeMoney({ jwt: auth.jwt, userExternalId, ...(search ? { search } : {}) }));
 }

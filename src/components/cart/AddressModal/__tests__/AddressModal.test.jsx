@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AddressModal from '../AddressModal';
 import { SHORT_FULL_ADDRESS_MESSAGE } from '@/lib/fullAddress';
+import { LOCALITY_UNRESOLVED_MESSAGE } from '@/components/address/ProvinceCitySelects';
 
 jest.mock('next-auth/react', () => ({
     useSession: () => ({ data: { user: { id: 7 } }, status: 'authenticated' }),
@@ -281,16 +282,14 @@ describe('AddressModal Component', () => {
         }));
     });
 
-    test('آدرس قدیمی وصل‌نشده خطای استرپی می‌دهد تا خریدار شهر را دوباره انتخاب کند', async () => {
+    test('آدرس قدیمی وصل‌نشده در نخستین ذخیره با شناسه رسمی شهر ارسال می‌شود', async () => {
         const mockSuccess = jest.fn();
-        let updateCount = 0;
-        global.fetch = jest.fn(async (url) => {
+        global.fetch = jest.fn(async (url, options) => {
             if (url === '/api/localities') {
                 return { ok: true, json: async () => LOCALITIES };
             }
             if (url === '/api/addresses/existing-doc-5') {
-                updateCount += 1;
-                if (updateCount === 1) {
+                if (JSON.parse(options.body).data.cityLink !== 'city-isfahan') {
                     return {
                         ok: false,
                         status: 400,
@@ -299,7 +298,7 @@ describe('AddressModal Component', () => {
                 }
                 return {
                     ok: true,
-                    json: async () => ({ data: { id: 5, documentId: 'existing-doc-5', cityLink: 'city-kashan' } }),
+                    json: async () => ({ data: { id: 5, documentId: 'existing-doc-5', cityLink: 'city-isfahan' } }),
                 };
             }
             return { ok: true, json: async () => ({}) };
@@ -330,33 +329,51 @@ describe('AddressModal Component', () => {
             expect(screen.getByLabelText(/استان/).value).toBe('اصفهان');
         });
 
-        // اقدام به ثبت بدون انتخاب مجدد شهر -> دریافت خطای استرپی
-        fireEvent.click(screen.getByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' }));
-
-        expect(await screen.findByText('شهر باید از فهرست شهرها انتخاب شود.')).toBeTruthy();
-        expect(mockSuccess).not.toHaveBeenCalled();
-
-        // اکنون خریدار شهر را دوباره از دراپ‌داون انتخاب می‌کند
-        fireEvent.change(screen.getByLabelText(/شهر/), { target: { value: 'کاشان' } });
-        expect(screen.getByLabelText(/شهر/).value).toBe('کاشان');
-        expect(screen.queryByText('city-kashan')).toBeNull();
-
-        // ثبت مجدد آدرس -> با موفقیت و همراه با شناسه شهر خودمان ذخیره می‌شود
         fireEvent.click(screen.getByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' }));
 
         await waitFor(() => {
             expect(mockSuccess).toHaveBeenCalledWith(expect.objectContaining({
-                city: 'کاشان',
-                cityLink: 'city-kashan',
+                city: 'اصفهان',
+                cityLink: 'city-isfahan',
             }));
         });
 
-        const lastCall = global.fetch.mock.calls.filter((c) => c[0] === '/api/addresses/existing-doc-5').pop();
-        expect(JSON.parse(lastCall[1].body).data).toMatchObject({
+        const calls = global.fetch.mock.calls.filter((c) => c[0] === '/api/addresses/existing-doc-5');
+        expect(calls).toHaveLength(1);
+        expect(JSON.parse(calls[0][1].body).data).toMatchObject({
             province: 'اصفهان',
-            city: 'کاشان',
-            cityLink: 'city-kashan',
+            city: 'اصفهان',
+            cityLink: 'city-isfahan',
         });
+    });
+
+    test('شماره تماس خالی مانع ارسال می‌شود و اطلاعات واردشده حفظ می‌شود', async () => {
+        render(<AddressModal isOpen onClose={jest.fn()} onSuccess={jest.fn()} initialAddress={{
+            documentId: 'addr-1', province: 'تهران', city: 'تهران',
+            recipientName: 'علی', fullAddress: 'خیابان آزادی، پلاک ۱۰', recipientPhone: ' ',
+        }} />);
+        await waitFor(() => expect(screen.getByLabelText(/شهر/).value).toBe('تهران'));
+        fireEvent.click(screen.getByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' }));
+        expect(await screen.findByText('لطفاً شماره تماس گیرنده را وارد کنید.')).toBeTruthy();
+        expect(screen.getByLabelText(/نشانی پستی کامل/).value).toBe('خیابان آزادی، پلاک ۱۰');
+        expect(global.fetch.mock.calls.some(([url]) => url.startsWith('/api/addresses'))).toBe(false);
+    });
+
+    test('شهر هم‌نام مبهم با شناسه قدیمی نامرتبط به سرور ارسال نمی‌شود', async () => {
+        global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ data: [
+            { name: 'تهران', cities: [
+                { documentId: 'one', name: 'ری' },
+                { documentId: 'two', name: 'ری' },
+            ] },
+        ] }) }));
+        render(<AddressModal isOpen onClose={jest.fn()} onSuccess={jest.fn()} initialAddress={{
+            documentId: 'addr-1', province: 'تهران', city: 'ری', cityLink: 'old-id',
+            recipientName: 'علی', fullAddress: 'خیابان آزادی، پلاک ۱۰', recipientPhone: '09120000000',
+        }} />);
+        await waitFor(() => expect(screen.getByLabelText(/شهر/).value).toBe('ری'));
+        fireEvent.click(screen.getByRole('button', { name: 'ثبت آدرس و ادامه پرداخت' }));
+        expect(await screen.findByText(LOCALITY_UNRESOLVED_MESSAGE)).toBeTruthy();
+        expect(global.fetch.mock.calls.some(([url]) => url.startsWith('/api/addresses'))).toBe(false);
     });
 
     test('استان ذخیره‌شدهٔ خارج از فهرست خالی می‌ماند و ذخیره مسدود است', async () => {

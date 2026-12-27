@@ -32,6 +32,7 @@ import PendingRestockNotice from '../PendingRestockNotice';
 import { canShowReceipt, getFinancialStatusConfig } from '@/lib/admin/orderTracking';
 import { shortOrderNumber, getItemsShippingState, getCarrierReturnBadge, getCarrierAlertBadge, carrierAlertStatusOf, CARRIER_ALERT_STATUS_LABELS, RESTOCK_BADGE_TOOLTIP } from '@/lib/admin/orderDisplay';
 import styles from './OrderDrawer.module.scss';
+import PaymentReference from '@/components/ui/PaymentReference/PaymentReference';
 
 const fa = (n) => (n === null || n === undefined ? '—' : Number(n).toLocaleString('fa-IR'));
 
@@ -62,6 +63,113 @@ function AmountRow({ label, value, tone }) {
         <div className={`${styles.amounts__row} ${tone ? styles[`amounts__row--${tone}`] : ''}`}>
             <span>{label}</span>
             <span className={styles.amounts__value}>{value}</span>
+        </div>
+    );
+}
+
+function PaymentBreakdownSection({ isPaid, paidAmount, breakdown }) {
+    if (!isPaid || !(Number(paidAmount) > 0)) return null;
+
+    if (!breakdown) {
+        return (
+            <p className={styles.breakdown__empty} data-testid="payment-breakdown-missing">
+                تفکیک ثبت نشده
+            </p>
+        );
+    }
+
+    const gift = Number(breakdown.giftAmountInNoor) || 0;
+    const regular = Number(breakdown.regularAmountInNoor) || 0;
+
+    if (breakdown.isSharedGatewayTopUp) {
+        const batchTotal = breakdown.batchTotalInNoor;
+        const batchGateway = breakdown.batchGatewayTopUpTotalInNoor ?? breakdown.batchGatewayTopUpAppliedInNoor;
+        const batchRial = breakdown.batchGatewayTopUpAmountRial;
+        const batchPrevious = Number(breakdown.batchPreviousWalletRegularInNoor) || 0;
+
+        return (
+            <div className={styles.breakdown} data-testid="payment-breakdown">
+                <div className={styles.breakdown__title}>منابع پرداخت</div>
+                {gift > 0 && (
+                    <div className={styles.breakdown__row}>
+                        <span>نور هدیه</span>
+                        <span className={styles.breakdown__value}>{fa(gift)} نور</span>
+                    </div>
+                )}
+                {regular > 0 && (
+                    <div className={styles.breakdown__row}>
+                        <span>نور عادی</span>
+                        <span className={styles.breakdown__value}>{fa(regular)} نور</span>
+                    </div>
+                )}
+                <div className={styles.breakdown__batch} data-testid="payment-breakdown-shared-note">
+                    <div className={styles.breakdown__batchTitle}>
+                        پرداخت هم‌زمان با شارژ درگاه مشترک
+                    </div>
+                    {batchTotal != null && (
+                        <div className={styles.breakdown__row}>
+                            <span>جمع کل خرید هم‌زمان</span>
+                            <span className={styles.breakdown__value}>{fa(batchTotal)} نور</span>
+                        </div>
+                    )}
+                    {batchGateway != null && (
+                        <div className={styles.breakdown__row}>
+                            <span>شارژ درگاه مشترک</span>
+                            <span className={styles.breakdown__value}>
+                                {fa(batchGateway)} نور
+                                {batchRial != null && batchRial > 0 && (
+                                    <span className={styles.breakdown__sub}> (معادل {fa(batchRial)} ریال)</span>
+                                )}
+                            </span>
+                        </div>
+                    )}
+                    {batchPrevious > 0 && (
+                        <div className={styles.breakdown__row}>
+                            <span>موجودی قبلی کیف پول</span>
+                            <span className={styles.breakdown__value}>{fa(batchPrevious)} نور</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    const previousWallet = Number(breakdown.previousWalletRegularInNoor) || 0;
+    const gatewayApplied = Number(breakdown.gatewayTopUpAppliedInNoor) || 0;
+    const gatewayTotal = breakdown.gatewayTopUpTotalInNoor;
+    const gatewayRial = breakdown.gatewayTopUpAmountRial;
+    const hasSurplus = gatewayTotal != null && gatewayTotal > gatewayApplied;
+    const gatewayValue = hasSurplus
+        ? `${fa(gatewayApplied)} نور از شارژ ${fa(gatewayTotal)} نوری درگاه`
+        : `${fa(gatewayApplied)} نور`;
+    const gatewayRialText = gatewayRial != null && gatewayRial > 0 ? ` (معادل ${fa(gatewayRial)} ریال)` : '';
+
+    return (
+        <div className={styles.breakdown} data-testid="payment-breakdown">
+            <div className={styles.breakdown__title}>منابع پرداخت</div>
+            {gift > 0 && (
+                <div className={styles.breakdown__row}>
+                    <span>نور هدیه</span>
+                    <span className={styles.breakdown__value}>{fa(gift)} نور</span>
+                </div>
+            )}
+            {previousWallet > 0 && (
+                <div className={styles.breakdown__row}>
+                    <span>موجودی قبلی کیف پول (عادی)</span>
+                    <span className={styles.breakdown__value}>{fa(previousWallet)} نور</span>
+                </div>
+            )}
+            {gatewayApplied > 0 && (
+                <div className={styles.breakdown__row}>
+                    <span>پرداخت آنلاین از درگاه</span>
+                    <span className={styles.breakdown__value}>
+                        {gatewayValue}
+                        {gatewayRialText && (
+                            <span className={styles.breakdown__sub}>{gatewayRialText}</span>
+                        )}
+                    </span>
+                </div>
+            )}
         </div>
     );
 }
@@ -110,6 +218,11 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                     {isPaid && receipt?.purchasedAtUtc && (
                         <AdminDrawerField label="زمان پرداخت">{formatTime(receipt.purchasedAtUtc)}</AdminDrawerField>
                     )}
+                    {data.paymentReference?.clientReferenceCode && (
+                        <AdminDrawerField label={data.paymentReference.isShared ? 'کد پرداخت مشترک' : 'کد پیگیری پرداخت'}>
+                            <PaymentReference value={data.paymentReference.clientReferenceCode} />
+                        </AdminDrawerField>
+                    )}
                     <AdminDrawerField label="نوع">{SOURCE_LABELS[detail.sourceType] || detail.sourceType || '—'}</AdminDrawerField>
                     <AdminDrawerField label="تعداد اقلام">{fa(detail.items?.length ?? detail.itemCount)}</AdminDrawerField>
                     {adminOrigin && (
@@ -129,6 +242,7 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                     {discount > 0 && <AmountRow label="تخفیف" value={`− ${fa(discount)} نور`} tone="muted" />}
                     {summary?.shippingAmountInNoor > 0 && <AmountRow label="هزینهٔ ارسال و بسته‌بندی" value={`${fa(summary.shippingAmountInNoor)} نور`} />}
                     <AmountRow label={isPaid ? 'مبلغ پرداختی' : 'مبلغ نهایی'} value={`${fa(paid)} نور`} tone="strong" />
+                    <PaymentBreakdownSection isPaid={isPaid} paidAmount={paid} breakdown={data.paymentBreakdown} />
                     {refunded > 0 && (
                         <>
                             {itemRefunded > 0 && (

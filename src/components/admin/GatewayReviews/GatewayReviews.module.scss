@@ -131,6 +131,12 @@ $transition: 0.2s ease;
     border-radius: var(--border-radius);
     border: 1px solid $line;
 
+    &__search {
+        margin-inline-start: auto;
+        min-width: 0;
+        flex-basis: 260px;
+    }
+
     &__heading {
         display: inline-flex;
         align-items: center;

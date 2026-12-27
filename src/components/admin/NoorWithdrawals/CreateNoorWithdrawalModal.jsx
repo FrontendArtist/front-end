@@ -26,6 +26,7 @@ import { numberToPersianWords } from '@/utils/numberToPersianWords';
 import { AdminToastViewport, useAdminToast } from '@/components/admin/Shared/AdminToast';
 import shell from '@/components/admin/Users/AdminNoorGiftModal/AdminNoorGiftModal.module.scss';
 import styles from './NoorWithdrawals.module.scss';
+import PaymentReference from '@/components/ui/PaymentReference/PaymentReference';
 
 const newOperationId = () =>
     typeof crypto !== 'undefined' && crypto.randomUUID
@@ -49,7 +50,8 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
     const [topUps, setTopUps] = useState(null);
     const [topUpsError, setTopUpsError] = useState(null);
     const [topUpQuery, setTopUpQuery] = useState('');
-    const [selectedTopUpId, setSelectedTopUpId] = useState('');
+    const [chosenTopUp, setChosenTopUp] = useState(null);
+    const selectedTopUpId = chosenTopUp?.id || '';
     const [result, setResult] = useState(null);
 
     const [comboOpen, setComboOpen] = useState(false);
@@ -97,30 +99,32 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
     const isRefund = kind === 'DuplicatePaymentRefund';
 
     useEffect(() => {
-        if (!isRefund || topUps !== null) return undefined;
+        if (!isRefund) return undefined;
         let cancelled = false;
-        listAdminRefundableTopUps({ userExternalId: user.documentId }).then((res) => {
-            if (cancelled) return;
-            if (res.success && Array.isArray(res.data)) setTopUps(res.data);
-            else setTopUpsError(res.error || `خطا در دریافت شارژهای کاربر (کد خطا: ${res.status || 'نامشخص'}).`);
-        });
-        return () => { cancelled = true; };
-    }, [isRefund, topUps, user.documentId]);
+        setTopUps(null);
+        setTopUpsError(null);
+        const search = toLatinDigits(topUpQuery).trim();
+        const timer = setTimeout(() => {
+            listAdminRefundableTopUps({ userExternalId: user.documentId, ...(search ? { search } : {}) }).then((res) => {
+                if (cancelled) return;
+                if (res.success && Array.isArray(res.data)) setTopUps(res.data);
+                else setTopUpsError(res.error || 'خطا در دریافت شارژهای کاربر.');
+            }).catch(() => { if (!cancelled) setTopUpsError('خطا در دریافت شارژهای کاربر.'); });
+        }, search ? 300 : 0);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [isRefund, topUpQuery, user.documentId]);
 
-    const selectedTopUp = isRefund ? topUps?.find((t) => t.id === selectedTopUpId) : null;
+    const selectedTopUp = isRefund ? chosenTopUp : null;
     const relatedTopUpId = selectedTopUp?.id || '';
     const effectiveRate = isRefund ? selectedTopUp?.rialPerNoor : rate;
     const estimatedNoor = estimateNoor(amountRial, effectiveRate);
     const overBalance = estimatedNoor !== null && balance !== null && estimatedNoor > balance;
 
-    const visibleTopUps = useMemo(() => {
-        const q = toLatinDigits(topUpQuery).trim().toLowerCase();
-        return (topUps || []).filter((t) => !q || String(t.clientReferenceCode ?? '').toLowerCase().includes(q));
-    }, [topUps, topUpQuery]);
+    const visibleTopUps = topUps || [];
 
     // مبلغ همیشه از شارژ انتخاب‌شده می‌آید (ادمین می‌تواند کمتر کند)؛ لیست پس از انتخاب بسته می‌شود.
     const selectTopUp = (topUp) => {
-        setSelectedTopUpId(topUp.id);
+        setChosenTopUp(topUp);
         setAmountRial(String(topUp.amountRial));
         setTopUpQuery('');
         setComboOpen(false);
@@ -271,10 +275,10 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
                             <legend>شارژ تأییدشدهٔ مرتبط <span className={styles.required}>*</span></legend>
                             {topUpsError && <div className={styles.fieldError} role="alert">{topUpsError}</div>}
                             {!topUpsError && topUps === null && <div className={styles.hint}>در حال دریافت شارژهای کاربر...</div>}
-                            {topUps && topUps.length === 0 && (
+                            {topUps && topUps.length === 0 && !topUpQuery && (
                                 <div className={styles.hint}>این کاربر شارژ تأییدشده‌ای برای استرداد ندارد.</div>
                             )}
-                            {topUps && topUps.length > 0 && (
+                            {(topUps?.length > 0 || topUpQuery || comboOpen || selectedTopUp) && (
                                 <div
                                     ref={comboRef}
                                     className={styles.combo}
@@ -293,8 +297,7 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
                                         {selectedTopUp ? (
                                             <span className={styles.comboValue}>
                                                 <span>
-                                                    <bdi dir="ltr">{selectedTopUp.clientReferenceCode}</bdi>
-                                                    {' · '}{formatNoor(selectedTopUp.amountNoor)} نور · {formatNumber(selectedTopUp.amountRial)} ریال
+                                                    {formatNoor(selectedTopUp.amountNoor)} نور · {formatNumber(selectedTopUp.amountRial)} ریال
                                                 </span>
                                                 <small>
                                                     سقف مبلغ استرداد: {formatNumber(selectedTopUp.amountRial)} ریال؛ نرخ ثبت‌شدهٔ شارژ: ۱ نور = {formatNumber(selectedTopUp.rialPerNoor)} ریال
@@ -308,16 +311,17 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
                                     {comboOpen && (
                                         <div className={styles.comboPanel}>
                                             <input
-                                                aria-label="جست‌وجو در شارژها با کد پیگیری"
+                                                aria-label="جست‌وجو در شارژها با شناسه پرداخت"
                                                 className={shell.field__input}
                                                 dir="ltr"
-                                                placeholder="جست‌وجو با کد پیگیری"
+                                                placeholder="کد پیگیری یا مرجع بانکی"
+                                                maxLength={50}
                                                 value={topUpQuery}
                                                 onChange={(e) => setTopUpQuery(e.target.value)}
                                                 autoFocus
                                             />
                                             <div className={styles.topUpList} role="listbox" aria-label="شارژهای تأییدشده">
-                                                {visibleTopUps.length === 0 && <div className={styles.hint}>شارژی با این کد پیگیری پیدا نشد.</div>}
+                                                {topUps && visibleTopUps.length === 0 && <div className={styles.hint}>شارژی با این کد پیگیری پیدا نشد.</div>}
                                                 {visibleTopUps.map((t) => (
                                                     <button
                                                         key={t.id}
@@ -328,7 +332,7 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
                                                         className={t.id === selectedTopUpId ? styles.topUpOptionActive : styles.topUpOption}
                                                         onClick={() => selectTopUp(t)}
                                                     >
-                                                        <bdi dir="ltr">{t.clientReferenceCode}</bdi>
+                                                        <bdi dir="ltr" title={t.clientReferenceCode}>{t.clientReferenceCode}</bdi>
                                                         <span>{formatNoor(t.amountNoor)} نور · {formatNumber(t.amountRial)} ریال</span>
                                                         <span>{formatDateTime(t.confirmedAtUtc)}</span>
                                                         {t.hasActiveRefund && <em>استرداد فعال دارد</em>}
@@ -338,6 +342,10 @@ export default function CreateNoorWithdrawalModal({ user, onClose, onSuccess }) 
                                         </div>
                                     )}
                                 </div>
+                            )}
+                            {selectedTopUp?.clientReferenceCode && <PaymentReference value={selectedTopUp.clientReferenceCode} label="کد پیگیری" />}
+                            {selectedTopUp?.bankReferenceNumber && (
+                                <PaymentReference value={selectedTopUp.bankReferenceNumber} label="مرجع بانکی" />
                             )}
                         </fieldset>
                     )}

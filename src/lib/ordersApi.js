@@ -5,6 +5,7 @@
 import { API_BASE_URL } from './api';
 import { PAYMENT_METHOD, isOrderPaid } from './constants/orderConstants';
 import { getPurchasedChapterId, getPurchasedChapterIds, isChapterOrderItem } from './courseAccessUtils';
+import { dedupeCourses } from './courseDeduplication';
 
 /**
  * تابع واحد و استاندارد برای بررسی دسترسی کاربر به دوره و فصل‌ها
@@ -49,10 +50,20 @@ export async function checkCourseAccess(userId, courseId, courseSlug, sessionUse
 
   // 1. بررسی از سشن کاربر (در صورت وجود sessionUser)
   if (sessionUser) {
-    if (Array.isArray(sessionUser.courses) && sessionUser.courses.some(matchesCourse)) {
+    if (Array.isArray(sessionUser.courses) && dedupeCourses(sessionUser.courses, { excludeDrafts: true }).some(matchesCourse)) {
       hasAccess = true;
     }
-    if (Array.isArray(sessionUser.enrolledCourses) && sessionUser.enrolledCourses.some(id => String(id) === targetCourseId)) {
+    if (
+      Array.isArray(sessionUser.enrolledCourses) &&
+      sessionUser.enrolledCourses.some(id => String(id) === targetCourseId || (targetCourseDocId && String(id) === targetCourseDocId))
+    ) {
+      hasAccess = true;
+    }
+    if (
+      Array.isArray(sessionUser.enrolledCourseDocumentIds) &&
+      targetCourseDocId &&
+      sessionUser.enrolledCourseDocumentIds.some(docId => String(docId).trim() === targetCourseDocId)
+    ) {
       hasAccess = true;
     }
     if (Array.isArray(sessionUser.enrolledSlugs) && targetCourseSlug && sessionUser.enrolledSlugs.some(s => String(s).toLowerCase() === targetCourseSlug)) {
@@ -80,8 +91,8 @@ export async function checkCourseAccess(userId, courseId, courseSlug, sessionUse
       : `${API_BASE_URL}/api/orders?filters[user][documentId][$eq]=${encodeURIComponent(userId)}&pagination[pageSize]=100&sort[0]=createdAt:desc&populate[items][populate]=*`;
 
     const userUrl = isNumericUserId
-      ? `${API_BASE_URL}/api/users/${encodeURIComponent(userId)}?populate[courses][fields][0]=id&populate[courses][fields][1]=documentId&populate[courses][fields][2]=slug`
-      : `${API_BASE_URL}/api/users?filters[documentId][$eq]=${encodeURIComponent(userId)}&populate[courses][fields][0]=id&populate[courses][fields][1]=documentId&populate[courses][fields][2]=slug`;
+      ? `${API_BASE_URL}/api/users/${encodeURIComponent(userId)}?populate[courses][fields][0]=id&populate[courses][fields][1]=documentId&populate[courses][fields][2]=slug&populate[courses][fields][3]=publishedAt`
+      : `${API_BASE_URL}/api/users?filters[documentId][$eq]=${encodeURIComponent(userId)}&populate[courses][fields][0]=id&populate[courses][fields][1]=documentId&populate[courses][fields][2]=slug&populate[courses][fields][3]=publishedAt`;
 
     const ordersRes = await fetch(ordersUrl, {
       headers: { 'Authorization': `Bearer ${STRAPI_TOKEN}` },
@@ -185,7 +196,7 @@ export async function checkCourseAccess(userId, courseId, courseSlug, sessionUse
           const userData = rawUser ? JSON.parse(rawUser) : null;
           const userObj = Array.isArray(userData) ? userData[0] : userData;
           if (userObj) {
-            if (Array.isArray(userObj.courses) && userObj.courses.some(matchesCourse)) {
+            if (Array.isArray(userObj.courses) && dedupeCourses(userObj.courses, { excludeDrafts: true }).some(matchesCourse)) {
               hasAccess = true;
             }
             if (Array.isArray(userObj.enrolledChapters)) {

@@ -5,11 +5,13 @@ import { useEffect, useState } from 'react';
 export const LOCALITIES_LOADING_MESSAGE = 'فهرست استان و شهر هنوز آماده نیست. لطفاً کمی بعد دوباره تلاش کنید.';
 export const LOCALITIES_LOAD_ERROR_MESSAGE = 'بارگذاری فهرست استان و شهر ناموفق بود.';
 export const LOCALITY_REQUIRED_MESSAGE = 'لطفاً استان و شهر را انتخاب کنید.';
+export const LOCALITY_UNRESOLVED_MESSAGE = 'شناسه رسمی شهر مشخص نیست؛ لطفاً انتخاب شهر را بررسی کنید یا با پشتیبانی تماس بگیرید.';
 
 export function localitySubmitError(selection) {
     if (!selection || selection.status === 'loading') return LOCALITIES_LOADING_MESSAGE;
     if (selection.status === 'error') return LOCALITIES_LOAD_ERROR_MESSAGE;
     if (!selection.province || !selection.city) return LOCALITY_REQUIRED_MESSAGE;
+    if (!selection.cityLink) return LOCALITY_UNRESOLVED_MESSAGE;
     return '';
 }
 
@@ -18,24 +20,34 @@ function cityItemName(city) {
 }
 
 function cityItemDocId(city) {
-    return typeof city === 'object' && city !== null ? (city.documentId || null) : null;
+    return typeof city?.documentId === 'string' ? city.documentId.trim() || null : null;
 }
 
-export function resolveOfficialPair(localities, province, city) {
+function provinceCities(localities, province) {
+    return (Array.isArray(localities) ? localities : [])
+        .filter((item) => item?.name === province)
+        .flatMap((item) => Array.isArray(item.cities) ? item.cities : []);
+}
+
+export function resolveOfficialPair(localities, province, city, cityLink = null) {
     const provinceName = typeof province === 'string' ? province.trim() : '';
     const cityName = typeof city === 'string' ? city.trim() : '';
     const row = Array.isArray(localities)
         ? localities.find((item) => item?.name === provinceName)
         : undefined;
 
-    if (!row || !Array.isArray(row.cities)) {
+    if (!row) {
         return { province: '', city: '', cityLink: null };
     }
-    const matched = row.cities.find((item) => cityItemName(item) === cityName);
-    if (!matched) {
+    const matches = provinceCities(localities, row.name).filter((item) => cityItemName(item) === cityName);
+    if (!matches.length) {
         return { province: row.name, city: '', cityLink: null };
     }
-    return { province: row.name, city: cityName, cityLink: cityItemDocId(matched) };
+    const ids = [...new Set(matches.map(cityItemDocId).filter(Boolean))];
+    const resolvedId = ids.includes(cityLink)
+        ? cityLink
+        : ids.length === 1 && matches.every((item) => cityItemDocId(item) === ids[0]) ? ids[0] : null;
+    return { province: row.name, city: cityName, cityLink: resolvedId };
 }
 
 /**
@@ -90,17 +102,17 @@ export default function ProvinceCitySelects({
 
     useEffect(() => {
         if (status !== 'ready') return;
-        const next = resolveOfficialPair(localities, province, city);
+        const next = resolveOfficialPair(localities, province, city, cityLink);
         const currentProvince = typeof province === 'string' ? province : '';
         const currentCity = typeof city === 'string' ? city : '';
-        if (next.province !== currentProvince || next.city !== currentCity) {
-            onChange({ province: next.province, city: next.city, cityLink: null });
+        if (next.province !== currentProvince || next.city !== currentCity || next.cityLink !== cityLink) {
+            onChange(next);
         }
-    }, [status, localities, province, city, onChange]);
+    }, [status, localities, province, city, cityLink, onChange]);
 
-    const resolved = resolveOfficialPair(localities, province, city);
+    const resolved = resolveOfficialPair(localities, province, city, cityLink);
     const provinceValue = resolved.province;
-    const cities = localities.find((item) => item?.name === provinceValue)?.cities ?? [];
+    const cities = provinceCities(localities, provinceValue);
     const cityValue = resolved.city;
     const fieldsDisabled = disabled || status !== 'ready';
 
@@ -109,7 +121,7 @@ export default function ProvinceCitySelects({
             status,
             province: provinceValue,
             city: cityValue,
-            cityLink: cityLink || null,
+            cityLink: resolved.cityLink,
         };
     }
 
@@ -119,9 +131,7 @@ export default function ProvinceCitySelects({
 
     const handleCityChange = (event) => {
         const nextCityName = event.target.value;
-        const matched = cities.find((item) => cityItemName(item) === nextCityName);
-        const nextCityLink = cityItemDocId(matched);
-        onChange({ province: provinceValue, city: nextCityName, cityLink: nextCityLink });
+        onChange(resolveOfficialPair(localities, provinceValue, nextCityName));
     };
 
     return (
@@ -142,9 +152,9 @@ export default function ProvinceCitySelects({
                     aria-busy={status === 'loading'}
                 >
                     <option value="">انتخاب استان</option>
-                    {localities.map((item) => (
-                        <option key={item.name} value={item.name}>
-                            {item.name}
+                    {[...new Set(localities.map((item) => item.name))].map((name) => (
+                        <option key={name} value={name}>
+                            {name}
                         </option>
                     ))}
                 </select>
@@ -174,8 +184,7 @@ export default function ProvinceCitySelects({
                     required
                 >
                     <option value="">{provinceValue ? 'انتخاب شهر' : 'ابتدا استان را انتخاب کنید'}</option>
-                    {cities.map((item) => {
-                        const cityName = cityItemName(item);
+                    {[...new Set(cities.map(cityItemName))].map((cityName) => {
                         return (
                             <option key={cityName} value={cityName}>
                                 {cityName}

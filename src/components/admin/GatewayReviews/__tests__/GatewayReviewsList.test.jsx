@@ -69,6 +69,16 @@ describe('GatewayReviewsList Component', () => {
         expect(screen.getByText(`۱۱:۳۰ — ${dateText}`)).toHaveAttribute('dir', 'ltr');
     });
 
+    it('submits a reference search and refetches when cleared', async () => {
+        render(<GatewayReviewsList initialData={initialData} />);
+        const input = screen.getByPlaceholderText('جستجو با شناسه پرداخت');
+        fireEvent.change(input, { target: { value: '001234567890' } });
+        fireEvent.submit(input.closest('form'));
+        await waitFor(() => expect(clientApi.fetchGatewayReviews).toHaveBeenCalledWith(expect.objectContaining({ search: '001234567890', page: 1 })));
+        fireEvent.click(screen.getByRole('button', { name: 'پاک‌کردن جستجو' }));
+        await waitFor(() => expect(clientApi.fetchGatewayReviews).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: 'all', reasonCode: 'all' }));
+    });
+
     it('triggers refetch when status filter is changed', async () => {
         render(<GatewayReviewsList initialData={initialData} />);
 

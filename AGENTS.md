@@ -8,6 +8,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+برای تسک و هات‌فیکس از [روند مشترک اجرا](../AGENTS.md#روند-اجرای-تسک) پیروی کن. پلن تأییدشده را دوباره تأیید نگیر. تست و خودبازبینی با مجری است و تغییر حساس به [بازبینی مستقل](../ByeMoney/docs/prompts/code-review-prompt.md) نیاز دارد.
+
 ## Deployment review scope
 
 - The user confirmed on 2026-10-13 that the production server does not currently use the Light (نور) feature. Exclude all Light-related behavior, routes, balances, top-ups, and callbacks from deployment bug reviews. Do not report them again as bugs unless the user explicitly brings Light back into scope.
@@ -19,4 +21,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## اسناد مشترک
 
-راهنمای ساخت صفحات ادمین، کیت مشترک و قوانین استایلینگ (توکن‌ها، تایپوگرافی، ریسپانسیو و `lint:admin-ui`) در `docs/ADMIN_UI_GUIDE.md` است — پیش از ساخت یا ویرایش هر صفحه یا کامپوننت پنل ادمین حتماً آن را بخوانید. راهنمای فنی فرانت‌اند، ساختار پوشه‌ها و فایل‌های استایل عمومی (`variables.css`، `light-theme.css`، `main.scss`) در `docs/Technical-Guide.md` و راهنمای مشترک در `../ByeMoney/docs/README.md` است. کارهای باز اتصال فقط در `../ByeMoney/TASKS.md` و باگ‌های سایت فعلی برای محمد فقط در `../ByeMoney/HOTFIXES.md` ثبت شوند. سند تسک مستقل برای شاخه نسازید. پس از اتمام، ردیف انجام‌شده حذف و فقط خلاصهٔ شاهد آزمون و پذیرشِ باقی‌مانده حفظ شود؛ پرامپت‌ها و شرح اجرای قدیمی بازتولید نشوند.
+راهنمای ساخت صفحات ادمین، کیت مشترک و قوانین استایلینگ (توکن‌ها، تایپوگرافی، ریسپانسیو و `lint:admin-ui`) در `docs/ADMIN_UI_GUIDE.md` است — پیش از ساخت یا ویرایش هر صفحه یا کامپوننت پنل ادمین حتماً آن را بخوانید. راهنمای فنی فرانت‌اند، ساختار پوشه‌ها و فایل‌های استایل عمومی (`variables.css`، `light-theme.css`، `main.scss`) در `docs/Technical-Guide.md` و راهنمای مشترک در `../ByeMoney/docs/README.md` است. کارهای باز اتصال فقط در `../ByeMoney/TASKS.md` و باگ‌های سایت فعلی فقط در `../ByeMoney/HOTFIXES.md` ثبت شوند. سند تسک مستقل برای شاخه نسازید. پس از اتمام، ردیف انجام‌شده حذف و فقط خلاصهٔ شاهد آزمون و پذیرشِ باقی‌مانده حفظ شود؛ پرامپت‌ها و شرح اجرای قدیمی بازتولید نشوند.

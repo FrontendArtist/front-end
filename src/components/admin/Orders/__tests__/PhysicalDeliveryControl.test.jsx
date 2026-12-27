@@ -118,7 +118,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد خرید
     const onShipmentCreated = jest.fn();
     render(<CartShipmentControl cartId={CART} onShipmentCreated={onShipmentCreated} />);
 
-    fireEvent.change(screen.getByTestId('box-type-select'), { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('box-type-select'));
+    fireEvent.click(screen.getByRole('option', { name: /جعبه استاندارد 5\b/ }));
 
     global.fetch.mockResolvedValueOnce({
       ok: true,

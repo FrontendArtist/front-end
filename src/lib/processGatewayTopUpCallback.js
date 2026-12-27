@@ -25,16 +25,16 @@ async function reverseVerified(attempt, refNum, terminalNumber, reason, result) 
   const saved = await getTopUpConfirmation(attempt.resNum).catch(() => null);
   if (!saved) {
     await updateAttempt(attempt, { status: 'financial_review', refNum, lastError: 'BYEMONEY_STATUS_UNKNOWN' });
-    return result({ status: 'failed', message: 'وضعیت شارژ برای بررسی مالی ثبت شد.' });
+    return result({ status: 'financial_review', message: 'وضعیت شارژ برای بررسی مالی ثبت شد.' });
   }
   if (isConfirmedTopUp(saved)) {
     await updateAttempt(attempt, { status: 'financial_review', refNum, lastError: 'TOPUP_ALREADY_CONFIRMED' });
-    return result({ status: 'failed', message: 'وضعیت پرداخت برای بررسی مالی ثبت شد.' });
+    return result({ status: 'financial_review', message: 'وضعیت پرداخت برای بررسی مالی ثبت شد.' });
   }
   const blockCode = reviewBlockCode(saved);
   if (blockCode) {
     await updateAttempt(attempt, { status: 'financial_review', refNum, lastError: blockCode });
-    return result({ status: 'failed', message: 'نتیجه تازه بانک نیازمند رسیدگی مالی است.' });
+    return result({ status: 'financial_review', message: 'نتیجه تازه بانک نیازمند رسیدگی مالی است.' });
   }
 
   const now = new Date().toISOString();
@@ -65,7 +65,7 @@ async function reverseVerified(attempt, refNum, terminalNumber, reason, result) 
     lastError: success ? null : `REVERSE_${bank.resultCode ?? 'UNKNOWN'}`,
   });
   return result({
-    status: 'failed',
+    status: finalStatus === 'reversed' ? 'failed' : finalStatus,
     message: success
       ? (outcome.delivery?.ok ? 'مبلغ پرداختی به حساب شما برگشت داده شد.' : 'درخواست برگشت وجه در انتظار همگام‌سازی است.')
       : 'درخواست برگشت وجه برای رسیدگی مالی ثبت شد.'
@@ -85,7 +85,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
   if (attempt.status === 'reversed')
     return result({ status: 'failed', message: 'مبلغ پرداختی به حساب شما برگشت داده شد.' });
   if (request.method !== 'POST')
-    return result({ status: 'failed', message: 'وضعیت پرداخت در حال بررسی است.' });
+    return result({ status: 'pending_sync', message: 'وضعیت پرداخت در حال بررسی است.' });
 
   const terminalNumber = String(terminalId || SEP_TERMINAL_ID);
   if (terminalNumber !== String(SEP_TERMINAL_ID)) {
@@ -99,7 +99,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
       lastError: 'TERMINAL_MISMATCH'
     });
     return result({
-      status: 'failed',
+      status: delivered ? 'financial_review' : 'pending_sync',
       message: 'اطلاعات ترمینال بانکی نامعتبر است.'
     });
   }
@@ -118,7 +118,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
       lastError: state || 'INVALID_CALLBACK'
     });
     return result({
-      status: 'failed',
+      status: delivered ? 'financial_review' : 'pending_sync',
       message: 'وضعیت پرداخت برای بررسی مالی ثبت شد.'
     });
   }
@@ -129,7 +129,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
         stage: 'callback', kind: 'Unknown', bankResultCode: status || state,
         rawPayload: callbackParams,
       });
-      return result({ status: 'failed', message: 'وضعیت پرداخت در حال بررسی است.' });
+      return result({ status: 'pending_sync', message: 'وضعیت پرداخت در حال بررسی است.' });
     }
     const saved = await getTopUpConfirmation(attempt.resNum).catch(() => null);
     if (isConfirmedTopUp(saved)) {
@@ -150,7 +150,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
       status: delivery.ok ? state === 'CanceledByUser' ? 'cancelled' : 'failed' : 'pending_sync',
       lastError: delivery.ok ? state : 'BYEMONEY_DELIVERY_PENDING',
     });
-    return result({ status: state === 'CanceledByUser' ? 'cancel' : 'failed',
+    return result({ status: !delivery.ok ? 'pending_sync' : state === 'CanceledByUser' ? 'cancel' : 'failed',
       message: delivery.ok ? getSepErrorMessage(state) : 'نتیجهٔ بانک در انتظار ثبت نهایی است.' });
   }
 
@@ -165,11 +165,13 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
       lastError: 'REFNUM_CONFLICT'
     });
     return result({
-      status: 'failed',
+      status: delivered ? 'financial_review' : 'pending_sync',
       message: 'شناسهٔ بانکی برای بررسی مالی ثبت شد.'
     });
   }
-  const claimed = attempt.status === 'token_issued' && await claimAttempt(attempt.resNum);
+  const claimed = validPaidCallback
+    ? await claimAttempt(attempt.resNum, refNum)
+    : attempt.status === 'token_issued' && await claimAttempt(attempt.resNum);
   await recordGatewayOutcome(attempt, {
     stage: 'callback', kind: 'Unknown', bankTransactionId: refNum,
     bankResultCode: status || state || null, rawPayload: callbackParams,
@@ -232,7 +234,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
       lastError: `VERIFY_${bank.resultCode ?? 'UNKNOWN'}`,
     });
     return result({
-      status: 'failed',
+      status: delivery.ok ? 'financial_review' : 'pending_sync',
       message: delivery.ok ? 'نتیجهٔ تأیید بانک برای بررسی مالی ثبت شد.' : 'نتیجهٔ تأیید بانک در انتظار همگام‌سازی است.'
     });
   }
@@ -256,7 +258,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
     const delivery = await deliverGatewayOutcome(recorded).catch(() => null);
     if (!delivery?.accepted) {
       await updateAttempt(verified, { status: 'pending_sync', lastError: 'BYEMONEY_DELIVERY_PENDING' });
-      return result({ status: 'failed', message: 'نتیجهٔ بانک در انتظار ثبت مالی است.' });
+      return result({ status: 'pending_sync', message: 'نتیجهٔ بانک در انتظار ثبت مالی است.' });
     }
     return reverseVerified(verified, refNum, terminalNumber, 'TOPUP_AMOUNT_MISMATCH', result);
   }
@@ -265,7 +267,7 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
   const blockCode = reviewBlockCode(confirmation);
   if (blockCode) {
     await updateAttempt(verified, { status: 'financial_review', lastError: blockCode });
-    return result({ status: 'failed', message: 'نتیجه تازه بانک نیازمند رسیدگی مالی است.' });
+    return result({ status: 'financial_review', message: 'نتیجه تازه بانک نیازمند رسیدگی مالی است.' });
   }
 
   const delivery = await deliverGatewayOutcome(recorded).catch(() => ({ ok: false }));
@@ -281,11 +283,11 @@ export async function processGatewayTopUpCallback({ attempt, state, status, refN
   }
   if (delivery.data?.code === 'REVIEW_MANUAL_REFUND_NOT_SUPPORTED') {
     await updateAttempt(verified, { status: 'financial_review', lastError: 'REVIEW_MANUAL_REFUND_NOT_SUPPORTED' });
-    return result({ status: 'failed', message: 'بازپرداخت دستی ثبت شده و نتیجه تازه بانک نیازمند رسیدگی است.' });
+    return result({ status: 'financial_review', message: 'بازپرداخت دستی ثبت شده و نتیجه تازه بانک نیازمند رسیدگی است.' });
   }
   if (delivery.data?.code === 'TOPUP_AMOUNT_MISMATCH' ||
       delivery.data?.code === 'TOPUP_REQUIRES_REVIEW')
     return reverseVerified(verified, refNum, terminalNumber, 'TOPUP_AMOUNT_MISMATCH', result);
   await updateAttempt(verified, { status: 'pending_sync', lastError: delivery.data?.code || 'BYEMONEY_DELIVERY_PENDING' });
-  return result({ status: 'failed', message: 'پرداخت بانکی ثبت شد و شارژ در انتظار همگام‌سازی است.' });
+  return result({ status: 'pending_sync', message: 'پرداخت بانکی ثبت شد و شارژ در انتظار همگام‌سازی است.' });
 }

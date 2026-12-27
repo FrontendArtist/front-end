@@ -129,12 +129,13 @@ export async function requestSepToken({ amount, resNum, redirectUrl, cellNumber 
             };
         }
 
-        const errorCode = String(data.errorCode || data.status || '');
-        const errorDesc = data.errorDesc || getSepErrorMessage(errorCode);
+        const errorCode = String(data?.errorCode || data?.status || '');
+        const errorDesc = data?.errorDesc || getSepErrorMessage(errorCode);
         console.warn('[SEP Token Request Rejected]:', { errorCode, errorDesc, data });
 
         return {
             success: false,
+            definitiveRejection: Number(data?.status) === -1 && !data?.token && Boolean(data?.errorCode),
             errorCode,
             errorDesc,
         };

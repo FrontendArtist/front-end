@@ -105,8 +105,7 @@ describe('ProfileForm locality selects', () => {
         expect(JSON.parse(addressCall[1].body).data.externalId).toBeUndefined();
     });
 
-    test('آدرس قدیمی وصل‌نشده خطای استرپی می‌دهد تا خریدار شهر را دوباره انتخاب کند', async () => {
-        let updateAttempts = 0;
+    test('آدرس قدیمی وصل‌نشده در نخستین ذخیره با شناسه رسمی شهر ارسال می‌شود', async () => {
         global.fetch = jest.fn(async (url, options = {}) => {
             if (url === '/api/localities') {
                 return { ok: true, json: async () => LOCALITIES };
@@ -127,15 +126,14 @@ describe('ProfileForm locality selects', () => {
                 };
             }
             if (url === '/api/addresses/addr-1') {
-                updateAttempts += 1;
-                if (updateAttempts === 1) {
+                if (JSON.parse(options.body).data.cityLink !== 'city-tehran') {
                     return {
                         ok: false,
                         status: 400,
                         json: async () => ({ message: 'شهر باید از فهرست شهرها انتخاب شود.' }),
                     };
                 }
-                return { ok: true, json: async () => ({ data: { documentId: 'addr-1', cityLink: 'city-rey' } }) };
+                return { ok: true, json: async () => ({ data: { documentId: 'addr-1', cityLink: 'city-tehran' } }) };
             }
             return { ok: true, json: async () => ({}) };
         });
@@ -148,17 +146,6 @@ describe('ProfileForm locality selects', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'ویرایش' }));
 
-        // تلاش برای ذخیره بدون انتخاب مجدد شهر -> دریافت خطای استرپی
-        fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }));
-
-        expect(await screen.findByText('شهر باید از فهرست شهرها انتخاب شود.')).toBeTruthy();
-
-        // اکنون خریدار شهر را دوباره انتخاب می‌کند
-        fireEvent.change(screen.getByLabelText(/شهر/), { target: { value: 'ری' } });
-        expect(screen.getByLabelText(/شهر/).value).toBe('ری');
-        expect(screen.queryByText('city-rey')).toBeNull();
-
-        // ذخیره موفق با ارسال شناسه شهر خودمان
         fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }));
 
         await waitFor(() => {
@@ -166,12 +153,22 @@ describe('ProfileForm locality selects', () => {
         });
 
         const addressCalls = global.fetch.mock.calls.filter((c) => c[0] === '/api/addresses/addr-1');
-        const lastAddressCall = addressCalls[addressCalls.length - 1];
-        expect(JSON.parse(lastAddressCall[1].body).data).toMatchObject({
+        expect(addressCalls).toHaveLength(1);
+        expect(JSON.parse(addressCalls[0][1].body).data).toMatchObject({
             province: 'تهران',
-            city: 'ری',
-            cityLink: 'city-rey',
+            city: 'تهران',
+            cityLink: 'city-tehran',
         });
+    });
+
+    test('شماره تماس خالی قبل از ارسال هر درخواست ذخیره رد می‌شود', async () => {
+        render(<ProfileForm />);
+        await waitFor(() => expect(screen.getByLabelText(/شهر/).value).toBe('تهران'));
+        fireEvent.click(screen.getByRole('button', { name: 'ویرایش' }));
+        fireEvent.change(screen.getByLabelText(/تلفن گیرنده/), { target: { value: ' ' } });
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره' }));
+        expect(await screen.findByText('لطفاً شماره تماس گیرنده را وارد کنید.')).toBeTruthy();
+        expect(global.fetch.mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(false);
     });
 
     test('شهر خارج از فهرست مانع ذخیره می‌شود', async () => {

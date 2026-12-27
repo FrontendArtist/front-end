@@ -1,4 +1,5 @@
 import { BYEMONEY_API_URL } from '@/lib/byeMoneySync';
+import { isNonEmptyUuid, normalizeNonEmptyUuid, parseReplaceTarget } from '@/lib/checkoutReplaceTarget';
 
 const volatileStorage = new Map();
 const cartKeys = new Map();
@@ -25,8 +26,14 @@ async function requestCart(path, jwt, { body, method = 'GET', signal } = {}) {
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const error = new Error(data.error || data.message || (typeof data.errors?.[0] === 'string' ? data.errors[0] : 'دریافت وضعیت سبد ممکن نیست. دوباره تلاش کنید.'));
-        error.code = data.code;
+        const code = data.code || (response.status === 503 ? 'CART_UNAVAILABLE' : undefined);
+        const fallbackMessage = response.status === 503
+            ? 'ارتباط با سامانه مالی موقتاً برقرار نشد. لطفاً لحظاتی بعد دوباره تلاش کنید.'
+            : (data.error || data.message || (typeof data.errors?.[0] === 'string' ? data.errors[0] : 'دریافت وضعیت سبد ممکن نیست. دوباره تلاش کنید.'));
+        const error = new Error(fallbackMessage);
+        error.status = response.status;
+        error.code = code;
+        if (data.batchId) error.batchId = data.batchId;
         if (data.reason) error.reason = data.reason;
         if (data.lineError) error.lineError = data.lineError;
         throw error;
@@ -113,10 +120,18 @@ export function getCourseCartId(userId, externalCourseIds, couponCode, revision 
 }
 
 function rememberCart(body, data) {
+    if (!body?.cartId || !data || typeof data !== 'object') return;
     const key = 'course-cart-expiry:' + body.cartId;
     if (data.status === 'Ready' && data.expiresAtUtc) writeStored(key, data.expiresAtUtc);
     else writeStored(key, null);
     writeStored('course-cart-status:' + body.cartId, data.status);
+    const reservationId = normalizeNonEmptyUuid(data.reservationId);
+    writeStored('course-cart-reservation:' + body.cartId, reservationId);
+}
+
+export function getStoredCourseCartReservationId(cartId) {
+    if (!cartId) return null;
+    return normalizeNonEmptyUuid(readStored('course-cart-reservation:' + cartId));
 }
 
 function activeKeyFor(userId) {
@@ -206,37 +221,55 @@ export async function cancelActiveCourseCart(userId, jwt) {
     }
 }
 
+function buildCartInvalidError(message) {
+    const error = new Error(message);
+    error.status = 400;
+    error.code = 'CART_INVALID';
+    return error;
+}
+
 // لغو مصرف‌کننده فقط پاسخ همان صفحه را کنار می‌گذارد؛ درخواست مشترک رزرو قطع نمی‌شود.
 export function prepareCourseCart(body, jwt, signal) {
     const canonicalItems = buildCartIdentityItems(body.items, body.externalCourseIds);
-    const requestKey = JSON.stringify([jwt, body.cartId, canonicalItems, body.couponCode]);
+    let replaceTarget = null;
+    if (body.replaceTarget != null) {
+        const parsedTarget = parseReplaceTarget(body.replaceTarget);
+        if (parsedTarget.error) {
+            return Promise.reject(buildCartInvalidError(parsedTarget.error));
+        }
+        replaceTarget = parsedTarget.value;
+    }
+    let expectedReservationId = null;
+    if (body.expectedReservationId != null) {
+        if (!isNonEmptyUuid(body.expectedReservationId)) {
+            return Promise.reject(buildCartInvalidError('نسخه رزرو معتبر نیست.'));
+        }
+        expectedReservationId = body.expectedReservationId.trim();
+    }
+    const requestKey = JSON.stringify([
+        jwt,
+        body.cartId,
+        canonicalItems,
+        body.couponCode,
+        expectedReservationId,
+        replaceTarget,
+    ]);
     let pending = preparations.get(requestKey);
     if (!pending) {
         const userId = cartOwners.get(body.cartId);
         const queueKey = userId === undefined ? jwt : userId;
         pending = (preparationQueues.get(queueKey) || Promise.resolve()).catch(() => {}).then(async () => {
+            // جایگزینی خرید فعال قبلی بدون لغو دستی و فقط از طریق replaceTarget روی /checkout انجام می‌شود.
             const activeKey = userId === undefined ? null : `course-cart-active:${userId}`;
-            let previous;
-            try { previous = JSON.parse(activeKey && readStored(activeKey)); } catch { /* داده قدیمی معتبر نیست. */ }
-            if (previous && previous.cartId !== body.cartId) {
-                try {
-                    const closed = await requestCart(`/${encodeURIComponent(previous.cartId)}/cancel`, jwt, { method: 'POST' });
-                    if (previous.key) cartKeys.set(previous.cartId, previous.key);
-                    rememberCart({ cartId: previous.cartId }, closed);
-                    // سبد Paid دارای کالا قابل استفادهٔ دوباره نیست؛ خرید تازه باید سبد جدید بسازد.
-                    const keepClosedCart = closed.status === 'AwaitingTopUp'
-                        || (closed.status === 'Paid' && !canonicalItems.some(item => item.type === 'product'));
-                    if (keepClosedCart && previous.key) {
-                        writeStored(previous.key, previous.cartId);
-                        if (previous.key === cartKeys.get(body.cartId)) return closed;
-                    }
-                } catch (error) {
-                    if (error.code !== 'CART_NOT_FOUND') throw error;
-                }
-            }
             if (activeKey) writeStored(activeKey, JSON.stringify({ cartId: body.cartId, key: cartKeys.get(body.cartId) }));
             // بای‌مانی فقط اقلام تایپ‌دار می‌پذیرد (BND-09)؛ externalCourseIds فقط برای شناسهٔ محلی سبد است.
-            const checkoutBody = { cartId: body.cartId, items: canonicalItems, couponCode: body.couponCode };
+            const checkoutBody = {
+                cartId: body.cartId,
+                items: canonicalItems,
+                couponCode: body.couponCode,
+                ...(expectedReservationId ? { expectedReservationId } : {}),
+                ...(replaceTarget ? { replaceTarget } : {}),
+            };
             const data = await requestCart('/checkout', jwt, { method: 'POST', body: checkoutBody });
             rememberActiveCourseCart(userId, data, cartKeys.get(body.cartId));
             return data;
