@@ -123,6 +123,7 @@ function isAddressError(message) {
     if (typeof message !== 'string' || !message.trim()) return false;
     return (
         message.includes('شهر آدرس') ||
+        message.includes('آدرس ارسال کامل نیست') ||
         message.includes('فهرست شهرها') ||
         message.includes('آدرس پروفایل') ||
         message.includes('نشانی باید حداقل')
@@ -330,9 +331,13 @@ export default function CartPage() {
     const [activeCart, setActiveCart] = useState(null);
     const [isCancellingBatch, setIsCancellingBatch] = useState(false);
     const [pendingReadyBatch, setPendingReadyBatch] = useState(null);
-    const [serverBatchRoute, setServerBatchRoute] = useState(false);
+    const routeSelectionKey = JSON.stringify([addressOwnerKey, items.filter(item => item.type === 'product')
+        .map(item => String(getCartItemExternalId(item) || item.id || '')).sort()]);
+    const [serverRoute, setServerRoute] = useState(null);
+    const confirmedRoute = serverRoute?.key === routeSelectionKey ? serverRoute.batch : null;
+    const setServerBatchRoute = batch => setServerRoute({ key: routeSelectionKey, batch });
     const { groups: cartGroups, isMultiGroup: localIsMultiGroup } = groupCartItems(items);
-    const isMultiGroup = localIsMultiGroup || serverBatchRoute;
+    const isMultiGroup = confirmedRoute ?? localIsMultiGroup;
     const openAddressModal = (mode = 'edit') => {
         if (addressReadPending || addressReadError) return;
         setAddressForEdit({ ownerKey: addressOwnerKey, address: userAddress });
@@ -666,7 +671,7 @@ export default function CartPage() {
                     const possibleSelfReservation = isTargetReplaceable(activeTarget) && isPossibleSelfReservationError(error);
                     const message = possibleSelfReservation
                         ? SELF_RESERVATION_NOTICE
-                        : buyerFacingText(error.message, error.reason);
+                        : (error.lines?.length ? formatBatchErrorWithLines(error, items) : buyerFacingText(error.message, error.reason || error.code));
                     if (couponCode && !possibleSelfReservation) {
                         useCartStore.setState({ appliedCoupon: null, couponError: message });
                     }
@@ -746,7 +751,7 @@ export default function CartPage() {
                     const payload = result.payload;
                     if (payload?.route === 'Cart') {
                         setServerBatchRoute(false);
-                        return runSingleCartPreview();
+                        return;
                     }
                     const data = normalizeBatchPreviewData(payload);
                     if (!data) {
@@ -1056,7 +1061,7 @@ export default function CartPage() {
                     discountAmount: data.couponDiscountInNoor, awaitingQuote: false });
                 if (!preview.data || !sameCourseCartPrice(preview.data, data)) {
                     setErrorMessage(preview.data
-                        ? 'قیمت یا تخفیف سبد تغییر کرده است. مبلغ به‌روز را بررسی کنید و برای تأیید دوباره دکمه پرداخت را بزنید.'
+                        ? 'قیمت، تخفیف یا هزینه ارسال تغییر کرده است. مبلغ به‌روز را بررسی کنید و برای تأیید دوباره دکمه پرداخت را بزنید.'
                         : 'مبلغ معتبر سبد دریافت شد. آن را بررسی کنید و برای تأیید دکمه پرداخت را بزنید.');
                     return;
                 }
@@ -1070,6 +1075,10 @@ export default function CartPage() {
                 }
                 await executeNoorCartPurchase({
                     cartId: data.cartId,
+                    confirmedQuote: data.reservationId ? {
+                        expectedReservationId: data.reservationId,
+                        expectedTotalInNoor: data.priceInNoor,
+                    } : null,
                     jwt: session?.user?.jwt,
                     router,
                     payOnline,
@@ -1120,8 +1129,18 @@ export default function CartPage() {
                     }).catch(() => {});
                 }
             }
-            if (err?.code === 'ROUTE_CHANGED') {
+            if (err?.code === 'CART_STALE_QUOTE') {
+                setPreviewRevision(rev => rev + 1);
+            }
+            if (err?.reason === 'MULTIPLE_ORIGINS') {
                 setServerBatchRoute(true);
+                setPreviewRevision(rev => rev + 1);
+                setErrorMessage('مبدأهای ارسال سبد تغییر کرده‌اند. مبلغ جدید را بررسی و دوباره تأیید کنید.');
+                return;
+            }
+            if (err?.code === 'ROUTE_CHANGED') {
+                setServerRoute(null);
+                setPreviewRevision(rev => rev + 1);
             }
             const isTransientUnavailable = err?.status === 503 || err?.code === 'CART_UNAVAILABLE' || err?.code === 'BATCH_UNAVAILABLE';
             setErrorMessage(
@@ -1265,7 +1284,22 @@ export default function CartPage() {
         (item) => item.type === 'course' || item.type === 'chapter'
     );
 
-    const renderProductRow = (item) => (
+    const renderProductRow = (item) => {
+        const quotedRows = isMultiGroup
+            ? preview?.data?.groups?.filter(g => !g.isDigital).flatMap(g => g.quotedItems || [])
+            : preview?.data?.items;
+        const id = String(getCartItemExternalId(item) || '').trim();
+        const canonicalId = value => normalizeNonEmptyUuid(value)?.toLowerCase() || value;
+        const quoted = quotedRows?.find(row => canonicalId(String(cartRowExternalId(row) || '').trim()) === canonicalId(id));
+        const useServerPrice = status === 'authenticated' && isCartEligible;
+        const price = useServerPrice ? (quoted?.basePriceInNoor ?? quoted?.priceInNoor) : item.price;
+        const lineTotal = useServerPrice
+            ? (quoted?.lineTotalInNoor ?? (price != null && quoted?.quantity != null ? price * quoted.quantity : null))
+            : (Number(item.price) || 0) * (Number(item.quantity) || 1);
+        const showPrice = value => value != null
+            ? <PriceWithHint price={value} size="sm" hideHint={true} />
+            : (isPreviewLoading ? 'در انتظار بررسی قیمت' : 'نامشخص');
+        return (
         <div key={cartItemKey(item)} className={styles.cartItem}>
             <Link href={constructProductUrl(item)} className={styles.itemImage}>
                 <Image
@@ -1280,7 +1314,7 @@ export default function CartPage() {
             <Link href={constructProductUrl(item)} className={styles.itemInfo}>
                 <h3 className={styles.itemTitle}>{item.title}</h3>
                 <div className={styles.itemPrice}>
-                    <PriceWithHint price={item.price} size="sm" hideHint={true} />
+                    {showPrice(price)}
                 </div>
             </Link>
 
@@ -1305,7 +1339,7 @@ export default function CartPage() {
             </div>
 
             <div className={styles.itemTotal}>
-                <PriceWithHint price={(Number(item.price) || 0) * (Number(item.quantity) || 1)} size="sm" hideHint={true} />
+                {showPrice(lineTotal)}
             </div>
 
             <button
@@ -1319,7 +1353,8 @@ export default function CartPage() {
                 </svg>
             </button>
         </div>
-    );
+        );
+    };
 
     const renderDigitalRow = (item) => {
         const itemExternalId = item.type === 'chapter'
@@ -1500,12 +1535,13 @@ export default function CartPage() {
                     )}
 
                     {isMultiGroup ? (
-                        (serverBatchRoute && Array.isArray(preview?.data?.groups) && preview.data.groups.length > 0
+                        (Array.isArray(preview?.data?.groups) && preview.data.groups.length > 0
                             ? preview.data.groups.map((g) => {
                                 const groupItems = (g.quotedItems || [])
                                     .map((q) => {
                                         const qId = String(cartRowExternalId(q) || '').toLowerCase();
-                                        return items.find((it) => String(getCartItemExternalId(it) || '').toLowerCase() === qId);
+                                        return items.find((it) => String(getCartItemExternalId(it) || '').toLowerCase() === qId
+                                            && (g.isDigital ? it.type !== 'product' : it.type === 'product'));
                                     })
                                     .filter(Boolean);
                                 return {

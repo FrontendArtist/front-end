@@ -138,16 +138,23 @@ export async function POST(request) {
                 if (typeof body.cartId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.cartId)) {
                     return NextResponse.json({ success: false, message: 'شناسه سبد معتبر نیست.' }, { status: 400 });
                 }
+                const confirmedQuote = body.expectedReservationId !== undefined || body.expectedTotalInNoor !== undefined
+                    ? { expectedReservationId: body.expectedReservationId, expectedTotalInNoor: body.expectedTotalInNoor }
+                    : null;
                 const checkout = await getCourseCart(body.cartId, session.user.jwt);
                 if (checkout.status === 'Paid') return NextResponse.json({ success: true, paidWithWallet: true, data: checkout });
                 const isCartPayable = checkout.status === 'Ready' || checkout.status === 'AwaitingTopUp' || Boolean(checkout.isUnderReview) || checkout.topUpStatus === 'UnderReview' || checkout.topUpStatus === 'Pending';
                 if (!isCartPayable) return NextResponse.json({ success: false, message: 'سبد برای پرداخت آماده نیست؛ نتیجه قبلی را در حساب کاربری پیگیری کنید.' }, { status: 409 });
                 if (checkout.status === 'Ready' && checkout.shortfallInNoor === 0) {
-                    const data = await purchaseCourseCart(body.cartId, session.user.jwt);
+                    const data = confirmedQuote
+                        ? await purchaseCourseCart(body.cartId, session.user.jwt, undefined, confirmedQuote)
+                        : await purchaseCourseCart(body.cartId, session.user.jwt);
                     invalidateProductsCache();
                     return NextResponse.json({ success: true, paidWithWallet: true, data });
                 }
-                cartTopUp = await topUpCourseCart(body.cartId, session.user.jwt);
+                cartTopUp = confirmedQuote
+                    ? await topUpCourseCart(body.cartId, session.user.jwt, confirmedQuote)
+                    : await topUpCourseCart(body.cartId, session.user.jwt);
                 amountNoor = checkout.shortfallInNoor || (cartTopUp?.amountRial ? Math.ceil(cartTopUp.amountRial / 1000) : 1);
             }
             if (isCoursePurchase) {
@@ -338,8 +345,8 @@ export async function POST(request) {
     } catch (error) {
         console.error('[POST /api/payment/request Error]:', error);
         return NextResponse.json(
-            { success: false, message: buyerFacingText(error.message, error.reason) || 'خطای غیرمنتظره در ثبت درخواست پرداخت' },
-            { status: 500 }
+            { success: false, ...(error.code ? { code: error.code } : {}), message: buyerFacingText(error.message, error.reason || error.code) || 'خطای غیرمنتظره در ثبت درخواست پرداخت' },
+            { status: error.code === 'CART_STALE_QUOTE' ? 409 : 500 }
         );
     }
 }

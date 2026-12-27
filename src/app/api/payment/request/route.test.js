@@ -431,6 +431,16 @@ describe('پرداخت سبد چند دوره', () => {
     expect(purchaseCourseCart).toHaveBeenCalledWith(cartId, 'jwt');
     expect(requestSepToken).not.toHaveBeenCalled();
   });
+  test('نسخه و مبلغ قبلاً تأییدشده به جای مبلغ GET تازه به شارژ منتقل می‌شود', async () => {
+    const quote = { expectedReservationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', expectedTotalInNoor: 100 };
+    getCourseCart.mockResolvedValue({ status: 'Ready', shortfallInNoor: 50, priceInNoor: 200, reservationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
+    topUpCourseCart.mockRejectedValue(Object.assign(new Error('stale'), { code: 'CART_STALE_QUOTE', status: 409 }));
+    const result = await POST({ ...request(), json: async () => ({ paymentType: 'course_cart', cartId, ...quote }) });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({ code: 'CART_STALE_QUOTE' });
+    expect(topUpCourseCart).toHaveBeenCalledWith(cartId, 'jwt', quote);
+    expect(requestSepToken).not.toHaveBeenCalled();
+  });
 });
 
 test('سبد در انتظار شارژ توکن تازه برای پرداخت مجدد صادر می‌کند', async () => {

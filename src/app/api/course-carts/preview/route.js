@@ -3,6 +3,7 @@ import { paymentAuthOptions } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { STRAPI_API_URL } from '@/lib/api';
 import { buyerFacingText } from '@/lib/buyerFacingText';
+import { callByeMoneyCheckoutBatch } from '@/lib/checkoutBatchRoute';
 
 function forBuyer(data) {
     if (!data || typeof data !== 'object') return data;
@@ -51,6 +52,37 @@ export async function POST(request) {
     }
 
     try {
+        if (forwardedBody.items?.some(item => item.type === 'product')) {
+            const result = await callByeMoneyCheckoutBatch({
+                jwt: session.user.jwt, method: 'POST', path: '/preview',
+                body: forwardedBody, signal: request.signal,
+            });
+            const headers = { 'Cache-Control': 'no-store' };
+            if (!result.ok) return NextResponse.json(result.data, { status: result.status, headers });
+            const { route, quote } = result.data || {};
+            if (route === 'Batch') {
+                return NextResponse.json({ reason: 'MULTIPLE_ORIGINS', error: 'سبد شامل چند مبدأ ارسال است.' }, { status: 409, headers });
+            }
+            const totals = quote?.totals;
+            const groups = quote?.groups;
+            const physical = Array.isArray(groups) ? groups.filter(group => group.shippingOriginId) : [];
+            if (route !== 'Cart' || physical.length !== 1 ||
+                !groups.every(group => Array.isArray(group.items)) ||
+                !['originalTotalInNoor', 'itemDiscountInNoor', 'couponDiscountInNoor', 'shippingAmountInNoor', 'priceInNoor']
+                    .every(key => Number.isSafeInteger(totals?.[key]) && totals[key] >= 0)) {
+                return NextResponse.json({ code: 'CART_UNAVAILABLE', error: 'پاسخ سامانه مالی معتبر نیست.' }, { status: 503, headers });
+            }
+            const origin = physical[0];
+            return NextResponse.json({
+                ...totals,
+                couponCode: quote.couponCode,
+                addressVersion: quote.addressVersion,
+                shippingOriginId: origin.shippingOriginId,
+                shippingOriginLabel: origin.shippingOriginLabel,
+                shippingRuleLabel: origin.shippingRuleLabel,
+                items: groups.flatMap(group => group.items),
+            }, { headers });
+        }
         // هویت فقط از توکن نشست است؛ قیمت و شناسهٔ خریدار مرورگر ارسال نمی‌شوند.
         const response = await fetch(`${STRAPI_API_URL}/api/course-carts/preview`, {
             method: 'POST', headers: { Authorization: `Bearer ${session.user.jwt}`, 'Content-Type': 'application/json' },

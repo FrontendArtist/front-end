@@ -104,7 +104,7 @@ test('تغییر قیمت هنگام پرداخت قبل از برداشت نم�
     prepareCourseCart.mockResolvedValue(ready(200));
     render(<CartPage />);
     fireEvent.click(await purchaseButton());
-    await screen.findByText(/قیمت یا تخفیف سبد تغییر کرده است/);
+    await screen.findByText(/قیمت، تخفیف یا هزینه ارسال تغییر کرده است/);
     expect(screen.getAllByText('200 نور').length).toBeGreaterThan(0);
     expect(executeNoorCartPurchase).not.toHaveBeenCalled();
     fireEvent.click(await purchaseButton());
@@ -121,6 +121,29 @@ test('دو کلیک هم‌زمان فقط یک آماده‌سازی و خری�
     expect(prepareCourseCart).toHaveBeenCalledTimes(1);
     await act(async () => finish(ready()));
     await waitFor(() => expect(executeNoorCartPurchase).toHaveBeenCalledTimes(1));
+});
+
+test('تغییر هزینه ارسال پیش از پرداخت نیازمند تأیید مشتری است و همان نسخه منتقل می‌شود', async () => {
+    const reservationId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    useCartStore.setState({ items: [{ id: 42, documentId: 'p1', type: 'product', title: 'کالا', price: 999, quantity: 1 }] });
+    const physical = {
+        couponCode: null, addressVersion: 'ver-default', originalTotalInNoor: 100, itemDiscountInNoor: 0,
+        couponDiscountInNoor: 0, shippingAmountInNoor: 20, priceInNoor: 120,
+        items: [{ externalId: 'p1', type: 'product', basePriceInNoor: 100, quantity: 1, priceInNoor: 100 }],
+    };
+    previewCourseCart.mockResolvedValue(physical);
+    prepareCourseCart.mockResolvedValue({ ...physical, cartId: 'cart-1', reservationId, status: 'Ready',
+        shippingAmountInNoor: 40, priceInNoor: 140, balanceInNoor: 1000, shortfallInNoor: 0 });
+    render(<CartPage />);
+    fireEvent.click(await purchaseButton());
+    expect(screen.queryByText('999 نور')).toBeNull();
+    await screen.findByText(/هزینه ارسال تغییر کرده است/);
+    expect(executeNoorCartPurchase).not.toHaveBeenCalled();
+    expect(screen.getAllByText('140 نور').length).toBeGreaterThan(0);
+    fireEvent.click(await purchaseButton());
+    await waitFor(() => expect(executeNoorCartPurchase).toHaveBeenCalledWith(expect.objectContaining({
+        confirmedQuote: { expectedReservationId: reservationId, expectedTotalInNoor: 140 },
+    })));
 });
 
 test('تغییر انتخاب هنگام آماده‌سازی، پرداخت انتخاب قبلی را متوقف می‌کند', async () => {
@@ -388,7 +411,7 @@ test('پیش‌نمایش استراپی و بازیابی سبد با قالب 
 
     fireEvent.click(await purchaseButton());
     await waitFor(() => expect(executeNoorCartPurchase).toHaveBeenCalledWith(expect.objectContaining({ cartId: 'cart-recovered' })));
-    expect(screen.queryByText(/قیمت یا تخفیف سبد تغییر کرده است/)).toBeNull();
+    expect(screen.queryByText(/قیمت، تخفیف یا هزینه ارسال تغییر کرده است/)).toBeNull();
 });
 
 test('خطای قیمت فقط پیش‌نمایش را تکرار می‌کند و checkout نمی‌زند', async () => {
@@ -1026,14 +1049,14 @@ test('خطای پیش‌نمایش و پرداخت با reason ساختاریا�
 
     const view2 = render(<CartPage />);
     fireEvent.click(await purchaseButton());
-    expect(await screen.findByText('این کالاها را نمی‌توان در یک سفارش با هم فرستاد. یکی را حذف کنید و جداگانه بخرید.')).toBeTruthy();
+    expect(await screen.findByText('مبدأهای ارسال سبد تغییر کرده‌اند. مبلغ جدید را بررسی و دوباره تأیید کنید.')).toBeTruthy();
     view2.unmount();
 
     // رفتار بازگشت (fallback) برای خطای بدون reason
     prepareCourseCart.mockRejectedValueOnce(new Error('آدرس ارسال معتبر نیست.'));
     render(<CartPage />);
     fireEvent.click(await purchaseButton());
-    expect(await screen.findByText('آدرس ارسال کامل نیست. لطفاً آدرس را بررسی کنید.')).toBeTruthy();
+    expect(await screen.findByText('آدرس تحویل نیاز به تکمیل یا ویرایش دارد')).toBeTruthy();
 
     if (originalFetch) global.fetch = originalFetch;
     else delete global.fetch;
@@ -1318,6 +1341,33 @@ test('سبد چندمبدأیی نسخه آدرس متفاوت در پیشنها
     expect(global.fetch.mock.calls.filter(([url]) => url === '/api/checkout-batches/preview')).toHaveLength(2);
     expect(global.fetch.mock.calls.some(([url]) => url === '/api/checkout-batches/checkout')).toBe(false);
     expect(prepareCourseCart).not.toHaveBeenCalled();
+});
+
+test('گروه‌بندی و هزینه ارسال از سرور حتی با مبدأهای متفاوت کش مرورگر نمایش داده می‌شوند', async () => {
+    const items = [
+        { id: 10, documentId: 'prod-1', type: 'product', title: 'کتاب', price: 999, quantity: 1, shippingOrigin: { originId: 'old-a', label: 'قدیمی الف' } },
+        { id: 11, documentId: 'prod-2', type: 'product', title: 'کالا', price: 999, quantity: 1, shippingOrigin: { originId: 'old-b', label: 'قدیمی ب' } },
+    ];
+    useCartStore.setState({ items });
+    global.fetch = jest.fn(async url => {
+        if (String(url).includes('/api/profile')) return { ok: true, json: async () => ({ address: validAddress() }) };
+        if (url === '/api/checkout-batches/preview') return { ok: true, json: async () => ({ route: 'Batch', quote: {
+            addressVersion: 'ver-default', couponCode: null,
+            groups: items.map((item, i) => ({
+                groupKey: 'new-' + i, shippingOriginId: 'new-' + i, shippingOriginLabel: i === 0 ? 'تبریز' : 'شیراز',
+                items: [{ type: 'product', externalId: item.documentId, quantity: 1, basePriceInNoor: 100, priceInNoor: 100 }],
+                totals: { shippingAmountInNoor: 10 + i },
+            })),
+            totals: { originalTotalInNoor: 200, itemDiscountInNoor: 0, couponDiscountInNoor: 0, shippingAmountInNoor: 21, priceInNoor: 221 },
+        } }) };
+        return { ok: false, json: async () => ({}) };
+    });
+    render(<CartPage />);
+    expect(await screen.findByTestId('shipment-group-new-0')).toBeTruthy();
+    expect(screen.getByTestId('shipment-group-new-1')).toBeTruthy();
+    expect(screen.queryByTestId('shipment-group-old-a')).toBeNull();
+    expect(screen.queryByText('999 نور')).toBeNull();
+    expect(screen.getAllByText('221 نور').length).toBeGreaterThan(0);
 });
 
 test('تغییر آدرس بین پیش‌نمایش و prepare حتی با مبلغ یکسان اجرای پرداخت را متوقف می‌کند', async () => {

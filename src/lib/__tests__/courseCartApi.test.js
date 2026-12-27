@@ -8,6 +8,8 @@ import {
     hasActiveCourseCart,
     adoptActiveCourseCart,
     getStoredCourseCartReservationId,
+    purchaseCourseCart,
+    topUpCourseCart,
 } from '../courseCartApi';
 
 const RES_1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -15,6 +17,17 @@ const RES_2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const EMPTY_UUID = '00000000-0000-0000-0000-000000000000';
 
 beforeEach(() => sessionStorage.clear());
+
+test('پرداخت و شارژ به همان رزرو و مبلغ تأییدشده، حتی صفر، مقید می‌شوند', async () => {
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ cartId: 'cart-1', status: 'Paid' }) }));
+    const quote = { expectedReservationId: RES_1, expectedTotalInNoor: 0 };
+    await purchaseCourseCart('cart-1', 'jwt', undefined, quote);
+    await topUpCourseCart('cart-1', 'jwt', { ...quote, expectedTotalInNoor: 120 });
+    expect(fetch.mock.calls[0][0]).toContain('/purchase?expectedReservationId=' + RES_1 + '&expectedTotalInNoor=0');
+    expect(fetch.mock.calls[1][0]).toContain('/topup?expectedReservationId=' + RES_1 + '&expectedTotalInNoor=120');
+    await expect(purchaseCourseCart('cart-1', 'jwt', undefined, { expectedReservationId: RES_1 })).rejects.toMatchObject({ code: 'CART_STALE_QUOTE' });
+    expect(fetch).toHaveBeenCalledTimes(2);
+});
 
 const ready = cartId => ({ cartId, status: 'Ready', expiresAtUtc: '2099-01-01T00:00:00Z' });
 const response = data => ({ ok: true, json: async () => data });

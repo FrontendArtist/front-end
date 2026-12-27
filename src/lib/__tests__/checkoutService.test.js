@@ -227,6 +227,24 @@ test('پاسخ درحال پردازش به نتیجه خواندنی می‌ر�
     expect(purchaseCourseCart).not.toHaveBeenCalled();
 });
 
+test('اگر موجودی بین تأیید و پرداخت کم شود، نسخه و مبلغ تأییدشده در درگاه حفظ می‌شوند', async () => {
+    jest.clearAllMocks();
+    invalidatePaymentConnection();
+    const confirmedQuote = { expectedReservationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', expectedTotalInNoor: 120 };
+    purchaseCourseCart.mockRejectedValue(Object.assign(new Error('کسری موجودی'), { code: 'CART_INSUFFICIENT_BALANCE' }));
+    global.fetch = jest.fn(async url => url.startsWith('/api/check-vpn')
+        ? { ok: true, json: async () => ({ success: true, isVpn: false }) }
+        : { ok: false, status: 409, json: async () => ({ code: 'CART_STALE_QUOTE', message: 'مبلغ تغییر کرد' }) });
+    const submit = jest.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    try {
+        await expect(executeNoorCartPurchase({ cartId: 'cart-1', jwt: 'jwt', confirmedQuote })).rejects.toMatchObject({ code: 'CART_STALE_QUOTE' });
+        expect(purchaseCourseCart).toHaveBeenCalledWith('cart-1', 'jwt', undefined, confirmedQuote);
+        const request = fetch.mock.calls.find(([url]) => url === '/api/payment/request');
+        expect(JSON.parse(request[1].body)).toEqual({ paymentType: 'course_cart', cartId: 'cart-1', ...confirmedQuote });
+        expect(submit).not.toHaveBeenCalled();
+    } finally { submit.mockRestore(); }
+});
+
 describe('گیت مسدودسازی خرید مجدد در سرویس تسویه', () => {
   const ownedCourse = { id: 101, documentId: 'doc-101', slug: 'owned-course', title: 'دوره خریداری‌شده', type: 'course' };
   const mockSession = { user: { id: 1, courses: [{ documentId: 'doc-101' }] } };

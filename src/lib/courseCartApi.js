@@ -292,13 +292,24 @@ export async function getCourseCart(cartId, jwt, signal) {
     rememberCart({ cartId }, data);
     return data;
 }
-export async function purchaseCourseCart(cartId, jwt, signal) {
-    const data = await requestCart(`/${encodeURIComponent(cartId)}/purchase`, jwt, { method: 'POST', signal });
+function cartPaymentQuoteQuery(quote) {
+    if (quote == null) return '';
+    const { expectedReservationId, expectedTotalInNoor } = quote;
+    if (!isNonEmptyUuid(expectedReservationId) || !Number.isSafeInteger(expectedTotalInNoor) || expectedTotalInNoor < 0) {
+        const error = new Error('مبلغ یا نسخه رزرو معتبر نیست. مبلغ سبد را دوباره بررسی کنید.');
+        error.code = 'CART_STALE_QUOTE';
+        error.status = 409;
+        throw error;
+    }
+    return '?' + new URLSearchParams({ expectedReservationId, expectedTotalInNoor }).toString();
+}
+export async function purchaseCourseCart(cartId, jwt, signal, quote) {
+    const data = await requestCart(`/${encodeURIComponent(cartId)}/purchase${cartPaymentQuoteQuery(quote)}`, jwt, { method: 'POST', signal });
     rememberCart({ cartId }, data);
     return data;
 }
-export async function topUpCourseCart(cartId, jwt) {
-    const data = await requestCart(`/${encodeURIComponent(cartId)}/topup`, jwt, { method: 'POST' });
+export async function topUpCourseCart(cartId, jwt, quote) {
+    const data = await requestCart(`/${encodeURIComponent(cartId)}/topup${cartPaymentQuoteQuery(quote)}`, jwt, { method: 'POST' });
     writeStored('course-cart-status:' + cartId, 'AwaitingTopUp');
     return data;
 }

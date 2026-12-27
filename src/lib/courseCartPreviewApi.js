@@ -18,6 +18,7 @@ export function previewCourseCart(body, jwt, signal, addressReadKey = null) {
                 error.status = response.status;
                 if (data.code) error.code = data.code;
                 if (data.reason) error.reason = data.reason;
+                if (Array.isArray(data.lines)) error.lines = data.lines;
                 if (data.lineError && typeof data.lineError === 'object') error.lineError = data.lineError;
                 throw error;
             }
@@ -41,6 +42,10 @@ export function cartRowExternalId(row) {
 // مقایسهٔ مبلغ کل، هزینه ارسال و ردیف‌ها بین پیش‌نمایش استراپی و سبد بایمانی، بدون هشدار کاذب ناشی از فیلدهای اختیاری
 export function sameCourseCartPrice(left, right) {
     if (!left || !right) return false;
+    const originId = data => data.shippingOriginId || data.shippingOrigin?.originId || data.shippingOrigin?.id;
+    const leftOrigin = originId(left);
+    const rightOrigin = originId(right);
+    if (leftOrigin && rightOrigin && leftOrigin !== rightOrigin) return false;
     const signature = data => {
         const rawRows = (Array.isArray(data.items) && data.items.length > 0)
             ? data.items

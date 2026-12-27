@@ -150,7 +150,7 @@ function submitGatewayPayment(payment) {
 }
 
 /** خرید سبد با قیمت تثبیت‌شده؛ ادامه پس از شارژ بر عهده سرور است. */
-export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline = false, items = null, session = null, orders = null, onPaymentStageChange = null }) {
+export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline = false, items = null, session = null, orders = null, onPaymentStageChange = null, confirmedQuote = null }) {
     if (!cartId || !jwt) throw new Error('نشست یا شناسه سبد معتبر نیست.');
 
     // گیت کنترلی پیش از پرداخت سبد در صورت ارائه اقلام و سشن
@@ -170,11 +170,13 @@ export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline =
         await ensurePaymentConnection();
         const response = await fetch('/api/payment/request', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ paymentType: 'course_cart', cartId }),
+            body: JSON.stringify({ paymentType: 'course_cart', cartId, ...(confirmedQuote || {}) }),
         });
         const payment = await response.json().catch(() => ({}));
         if (!response.ok || !payment.success) {
             const error = new Error(payment.message || payment.error || 'شروع پرداخت ممکن نیست.');
+            error.code = payment.code;
+            error.status = response.status;
             if (payment.reason) error.reason = payment.reason;
             throw error;
         }
@@ -186,10 +188,12 @@ export async function executeNoorCartPurchase({ cartId, jwt, router, payOnline =
         data = payment.data;
     } else {
         try {
-            data = await purchaseCourseCart(cartId, jwt);
+            data = confirmedQuote
+                ? await purchaseCourseCart(cartId, jwt, undefined, confirmedQuote)
+                : await purchaseCourseCart(cartId, jwt);
         } catch (error) {
             if (error.code === 'CART_INSUFFICIENT_BALANCE') {
-                return executeNoorCartPurchase({ cartId, jwt, router, payOnline: true, items, session, orders, onPaymentStageChange });
+                return executeNoorCartPurchase({ cartId, jwt, router, payOnline: true, items, session, orders, onPaymentStageChange, confirmedQuote });
             }
             throw error;
         }

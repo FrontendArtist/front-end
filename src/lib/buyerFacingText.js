@@ -15,6 +15,13 @@ const REASON_MESSAGES = {
     MULTIPLE_ORIGINS: 'این کالاها را نمی‌توان در یک سفارش با هم فرستاد. یکی را حذف کنید و جداگانه بخرید.',
     SHIPPING_CONFIG_ERROR: SHIPPING_UNAVAILABLE,
     CARRIER_UNAVAILABLE: SHIPPING_UNAVAILABLE,
+    SHIPPING_DESTINATION_REQUIRED: 'آدرس ارسال کامل نیست. لطفاً آدرس را بررسی کنید.',
+    SHIPPING_FALLBACK_UNAVAILABLE: SHIPPING_UNAVAILABLE,
+    SHIPPING_ORIGIN_SETTING_INVALID: SHIPPING_UNAVAILABLE,
+    SHIPPING_ORIGIN_SETTING_MISSING: SHIPPING_UNAVAILABLE,
+    POSTEX_QUOTE_INVALID_INPUT: SHIPPING_UNAVAILABLE,
+    POSTEX_QUOTE_BUSINESS_REJECTED: 'ارسال این سبد به آدرس انتخابی ممکن نیست. لطفاً آدرس و اقلام را بررسی کنید.',
+    CART_STALE_QUOTE: 'قیمت، تخفیف یا هزینه ارسال تغییر کرده است. مبلغ جدید را بررسی و دوباره تأیید کنید.',
 };
 
 const BUYER_ACTIONS = [
