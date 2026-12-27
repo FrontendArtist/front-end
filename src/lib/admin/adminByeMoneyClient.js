@@ -182,3 +182,13 @@ export function upsertAdminShippingOriginSettings({ originId, payload }) {
         body: JSON.stringify(payload),
     });
 }
+
+// ── مرجع جغرافیایی استان و شهر از بای‌مانی (I20 / SHIP-ADMIN-CITY) ───────────
+
+export function listAdminGeographyProvinces({ signal } = {}) {
+    return callAdminRoute('/api/admin/geography/provinces', { signal });
+}
+
+export function listAdminGeographyProvinceCities({ provinceId, signal }) {
+    return callAdminRoute(`/api/admin/geography/provinces/${encodeURIComponent(provinceId)}/cities`, { signal });
+}

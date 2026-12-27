@@ -12,7 +12,7 @@
 
 import ListGuard from '@/components/ui/ListGuard/ListGuard';
 import Breadcrumb from '@/components/ui/BreadCrumb/Breadcrumb';
-import { getProductsPaginated, getShippingOrigins } from '@/lib/productsApi';
+import { getProductsPaginated, getShippingRegions } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
 import ProductsPageClient from '@/modules/products/ProductsPageClient/ProductsPageClient';
@@ -56,14 +56,14 @@ export default async function ProductsPage({ searchParams: spPromise }) {
   const hasFilters = Object.keys(normalizedSearchParams).length > 0;
   const categorySlug = normalizedSearchParams.category || '';
   const subCategorySlug = normalizedSearchParams.sub || '';
-  const origin = normalizedSearchParams.origin || '';
+  const regionCode = normalizedSearchParams.regionCode || '';
   const sort = normalizeProductSort(normalizedSearchParams.sort);
   const page = Number(normalizedSearchParams.page || 1);
 
-  // Fetch categories and shipping origins once for both logic and client component
-  const [categories, origins] = await Promise.all([
+  // Fetch categories and shipping regions once for both logic and client component
+  const [categories, regions] = await Promise.all([
     getCategoryTree(),
-    getShippingOrigins(),
+    getShippingRegions(),
   ]);
 
   let currentCategory = null;
@@ -88,7 +88,7 @@ export default async function ProductsPage({ searchParams: spPromise }) {
     categorySlug: categorySlug || undefined,
     subCategorySlug: subCategorySlug || undefined,
     subSlugs,
-    originId: origin || undefined,
+    regionCode: regionCode || undefined,
   });
 
   if ((categories && categories.error === 'BACKEND_UNAVAILABLE') || productsResult.error === 'BACKEND_UNAVAILABLE') {
@@ -132,9 +132,9 @@ export default async function ProductsPage({ searchParams: spPromise }) {
           initialProducts={data}
           initialMeta={meta}
           categoriesSnapshot={JSON.stringify(categories)}
-          originsSnapshot={JSON.stringify(origins)}
+          regionsSnapshot={JSON.stringify(regions)}
           initialSort={sort}
-          initialOrigin={origin}
+          initialRegionCode={regionCode}
           initialCategory={categorySlug}
           initialSubCategory={subCategorySlug}
         />

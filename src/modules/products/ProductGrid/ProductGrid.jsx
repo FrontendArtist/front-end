@@ -20,9 +20,9 @@ const ProductGrid = ({
   initialMeta = {},
   activeCategory = '',
   activeSubCategory = '',
-  origins = [],
-  activeOrigin = '',
-  onOriginChange,
+  regions = [],
+  activeRegionCode = '',
+  onRegionChange,
   sort = DEFAULT_PRODUCT_SORT,
   onSortChange
 }) => {
@@ -78,9 +78,9 @@ const ProductGrid = ({
     const params = new URLSearchParams();
     if (activeCategory) params.set('category', activeCategory);
     if (activeSubCategory) params.set('sub', activeSubCategory);
-    if (activeOrigin) params.set('origin', activeOrigin);
+    if (activeRegionCode) params.set('regionCode', activeRegionCode);
     return params;
-  }, [activeCategory, activeSubCategory, activeOrigin]);
+  }, [activeCategory, activeSubCategory, activeRegionCode]);
 
   // همگام‌سازی با داده‌های ورودی سرور هنگام تغییر فیلترهای URL
   useEffect(() => {
@@ -92,7 +92,7 @@ const ProductGrid = ({
     setIsLoading(false);
   }, [initialProducts, initialMeta]);
 
-  // Refetch on sort/category/sub/origin change → reset to page 1 and replace products
+  // Refetch on sort/category/sub/region change → reset to page 1 and replace products
   useEffect(() => {
     // جلوگیری از اجرای تکراری در بارگذاری اولیه (mount)
     if (isInitialMount.current) {
@@ -136,7 +136,7 @@ const ProductGrid = ({
     refetch();
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort, activeCategory, activeSubCategory, activeOrigin]);
+  }, [sort, activeCategory, activeSubCategory, activeRegionCode]);
 
   useEffect(() => {
     prevInitialProductsRef.current = initialProducts;
@@ -167,15 +167,15 @@ const ProductGrid = ({
   };
 
   const showSortControls = typeof onSortChange === 'function';
-  const showOriginFilter = Array.isArray(origins) && origins.length > 0 && typeof onOriginChange === 'function';
-  const activeOriginLabel = origins.find((origin) => origin.id === activeOrigin)?.label || 'همه شهرها';
+  const showRegionFilter = Array.isArray(regions) && regions.length > 0 && typeof onRegionChange === 'function';
+  const activeRegionLabel = regions.find((region) => region.code === activeRegionCode)?.label || 'همه مناطق';
   const activeSortLabel =
     PRODUCT_SORT_OPTIONS.find((opt) => opt.value === sort)?.label || PRODUCT_SORT_OPTIONS[0].label;
 
-  const handleSelectOriginOption = (originId) => {
+  const handleSelectRegionOption = (regionCode) => {
     setIsOriginMenuOpen(false);
-    if (originId !== activeOrigin) {
-      onOriginChange?.(originId);
+    if (regionCode !== activeRegionCode) {
+      onRegionChange?.(regionCode);
     }
   };
 
@@ -198,7 +198,7 @@ const ProductGrid = ({
 
   return (
     <div className={styles.productGridWrapper}>
-      {(isLoading || products.length > 0 || showOriginFilter || showSortControls) && (
+      {(isLoading || products.length > 0 || showRegionFilter || showSortControls) && (
         <div className={styles.toolbar}>
           <div className={styles.toolbarMain}>
             {showSortControls && (
@@ -273,10 +273,10 @@ const ProductGrid = ({
               </>
             )}
 
-            {showOriginFilter && (
+            {showRegionFilter && (
               <div className={`${styles.dropdown} ${styles.originDropdown}`} ref={originDropdownRef}>
                 <div
-                  className={`${styles.originGroup} ${activeOrigin ? styles.originGroupActive : ''} ${isOriginMenuOpen ? styles.originGroupOpen : ''}`}
+                  className={`${styles.originGroup} ${activeRegionCode ? styles.originGroupActive : ''} ${isOriginMenuOpen ? styles.originGroupOpen : ''}`}
                 >
                   <button
                     type="button"
@@ -284,12 +284,12 @@ const ProductGrid = ({
                     onClick={toggleOriginMenu}
                     aria-haspopup="listbox"
                     aria-expanded={isOriginMenuOpen}
-                    aria-label="فیلتر بر اساس شهر مبدأ ارسال"
+                    aria-label="فیلتر بر اساس منطقه ارسال"
                   >
                     <span className={styles.controlInner}>
                       <MapPin size={14} className={styles.controlIcon} aria-hidden="true" />
                       <span className={styles.originPrefix}>منطقه ارسال:</span>
-                      <span className={styles.controlValue}>{activeOriginLabel}</span>
+                      <span className={styles.controlValue}>{activeRegionLabel}</span>
                     </span>
                     <ChevronDown
                       size={14}
@@ -297,11 +297,11 @@ const ProductGrid = ({
                       aria-hidden="true"
                     />
                   </button>
-                  {activeOrigin && (
+                  {activeRegionCode && (
                     <button
                       type="button"
                       className={styles.originClearBtn}
-                      onClick={() => handleSelectOriginOption('')}
+                      onClick={() => handleSelectRegionOption('')}
                       aria-label="حذف فیلتر منطقه"
                       title="حذف فیلتر منطقه"
                     >
@@ -314,28 +314,28 @@ const ProductGrid = ({
                   <ul
                     className={`${styles.dropdownMenu} ${styles.dropdownMenuEnd}`}
                     role="listbox"
-                    aria-label="انتخاب  منطقه مبدأ ارسال"
+                    aria-label="انتخاب منطقه ارسال"
                   >
-                    <li role="option" aria-selected={!activeOrigin}>
+                    <li role="option" aria-selected={!activeRegionCode}>
                       <button
                         type="button"
-                        className={`${styles.dropdownOption} ${!activeOrigin ? styles.dropdownOptionActive : ''}`}
-                        onClick={() => handleSelectOriginOption('')}
+                        className={`${styles.dropdownOption} ${!activeRegionCode ? styles.dropdownOptionActive : ''}`}
+                        onClick={() => handleSelectRegionOption('')}
                       >
-                        <span>همه</span>
-                        {!activeOrigin && <Check size={14} className={styles.optionCheck} aria-hidden="true" />}
+                        <span>همه مناطق</span>
+                        {!activeRegionCode && <Check size={14} className={styles.optionCheck} aria-hidden="true" />}
                       </button>
                     </li>
-                    {origins.map((origin) => {
-                      const isSelected = activeOrigin === origin.id;
+                    {regions.map((region) => {
+                      const isSelected = activeRegionCode === region.code;
                       return (
-                        <li key={origin.id} role="option" aria-selected={isSelected}>
+                        <li key={region.code} role="option" aria-selected={isSelected}>
                           <button
                             type="button"
                             className={`${styles.dropdownOption} ${isSelected ? styles.dropdownOptionActive : ''}`}
-                            onClick={() => handleSelectOriginOption(origin.id)}
+                            onClick={() => handleSelectRegionOption(region.code)}
                           >
-                            <span>{origin.label}</span>
+                            <span>{region.label}</span>
                             {isSelected && <Check size={14} className={styles.optionCheck} aria-hidden="true" />}
                           </button>
                         </li>
@@ -360,19 +360,19 @@ const ProductGrid = ({
 
       {(!isLoading && products.length === 0) ? (
         <StatusMessage
-          variant={activeOrigin ? 'search' : 'empty'}
+          variant={activeRegionCode ? 'search' : 'empty'}
           icon="products"
           title="هیچ محصولی یافت نشد"
           description={
-            activeOrigin
-              ? 'برای شهر انتخاب‌شده محصولی موجود نیست. می‌توانید فیلتر شهر را حذف کنید.'
+            activeRegionCode
+              ? 'برای منطقه انتخاب‌شده محصولی موجود نیست. می‌توانید فیلتر منطقه را حذف کنید.'
               : 'در حال حاضر محصولی در این بخش ثبت نشده است.'
           }
           action={
-            activeOrigin && typeof onOriginChange === 'function'
+            activeRegionCode && typeof onRegionChange === 'function'
               ? {
-                label: 'حذف فیلتر شهر',
-                onClick: () => onOriginChange(''),
+                label: 'حذف فیلتر منطقه',
+                onClick: () => onRegionChange(''),
                 variant: 'secondary',
               }
               : undefined

@@ -198,6 +198,37 @@ export default function ProductForm({ product = null, categories = [], tags = []
     const [boxTypeId, setBoxTypeId] = useState(product?.boxTypeId || '');
     const [isFragile, setIsFragile] = useState(Boolean(product?.isFragile));
     const [shippingOrigin, setShippingOrigin] = useState(product?.shippingOrigin?.documentId || '');
+    const shippingRegions = (() => {
+        const byCode = new Map();
+        for (const origin of shippingOrigins) {
+            const code = typeof origin?.regionCode === 'string' ? origin.regionCode.trim() : '';
+            const label = typeof origin?.regionDisplayName === 'string' ? origin.regionDisplayName.trim() : code;
+            if (code && !byCode.has(code)) {
+                byCode.set(code, { code, label: label || code });
+            }
+        }
+        return Array.from(byCode.values()).sort((a, b) => a.label.localeCompare(b.label, 'fa'));
+    })();
+    const [selectedRegion, setSelectedRegion] = useState(() => {
+        const existingDocId = product?.shippingOrigin?.documentId || '';
+        if (!existingDocId) return '';
+        const matched = shippingOrigins.find((o) => o.documentId === existingDocId);
+        return matched?.regionCode || '';
+    });
+    const hasRegionOptions = shippingRegions.length > 0;
+    const filteredShippingOrigins = hasRegionOptions && selectedRegion
+        ? shippingOrigins.filter(
+            (origin) => origin.regionCode === selectedRegion || origin.documentId === shippingOrigin
+        )
+        : shippingOrigins;
+    const handleRegionChange = (nextRegion) => {
+        setSelectedRegion(nextRegion);
+        if (!nextRegion || !shippingOrigin) return;
+        const currentOrigin = shippingOrigins.find((o) => o.documentId === shippingOrigin);
+        if (currentOrigin && currentOrigin.regionCode !== nextRegion) {
+            setShippingOrigin('');
+        }
+    };
     const [hasVariants, setHasVariants] = useState(Boolean(product?.hasVariants));
     const [variantOptionLabel, setVariantOptionLabel] = useState(product?.variantOptionLabel || '');
     const [variants, setVariants] = useState(() => {
@@ -1093,6 +1124,32 @@ export default function ProductForm({ product = null, categories = [], tags = []
                         </div>
 
                         <div className={styles.formGrid}>
+                            {/* ── منطقه ارسال (در صورت در دسترس بودن مرجع بای‌مانی) ── */}
+                            {hasRegionOptions && (
+                                <div className={styles.field}>
+                                    <label htmlFor="pf-shipping-region">
+                                        منطقه ارسال
+                                    </label>
+                                    <select
+                                        id="pf-shipping-region"
+                                        className={styles.select}
+                                        value={selectedRegion}
+                                        onChange={(e) => handleRegionChange(e.target.value)}
+                                        disabled={saving}
+                                    >
+                                        <option value="">همه مناطق...</option>
+                                        {shippingRegions.map((region) => (
+                                            <option key={region.code} value={region.code}>
+                                                {region.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <span className={styles.hint}>
+                                        انتخاب منطقه فقط فهرست مبدأهای ارسال زیر را فیلتر می‌کند.
+                                    </span>
+                                </div>
+                            )}
+
                             {/* ── مبدأ ارسال ───────────────────────────────── */}
                             <div className={styles.field}>
                                 <label htmlFor="pf-shipping-origin">
@@ -1103,14 +1160,14 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     className={styles.select}
                                     value={shippingOrigin}
                                     onChange={(e) => setShippingOrigin(e.target.value)}
-                                    disabled={saving || shippingOrigins.length === 0}
+                                    disabled={saving || filteredShippingOrigins.length === 0}
                                 >
-                                    {shippingOrigins.length === 0 ? (
+                                    {filteredShippingOrigins.length === 0 ? (
                                         <option value="">مبدأ ارسال یافت نشد</option>
                                     ) : (
                                         <>
                                             <option value="">انتخاب مبدأ ارسال...</option>
-                                            {shippingOrigins.map((origin) => (
+                                            {filteredShippingOrigins.map((origin) => (
                                                 <option key={origin.documentId} value={origin.documentId}>
                                                     {origin.displayName}
                                                     {origin.cityName && origin.cityName !== origin.displayName ? ` (${origin.cityName})` : ''}

@@ -1,12 +1,17 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import AdminButton from '@/components/admin/Shared/AdminButton';
 import AdminConfirmDialog from '@/components/admin/Shared/AdminConfirmDialog';
 import { AdminDrawerAlert, AdminDrawerCard, AdminDrawerError, AdminDrawerSkeleton } from '@/components/admin/Shared/AdminDrawer';
 import { AdminField, AdminInput, AdminTextarea } from '@/components/admin/Shared/AdminField';
-import { updateAdminShippingOriginSenderProfile } from '@/lib/admin/adminByeMoneyClient';
+import AdminSelect from '@/components/admin/Shared/AdminSelect';
+import {
+    listAdminGeographyProvinceCities,
+    listAdminGeographyProvinces,
+    updateAdminShippingOriginSenderProfile,
+} from '@/lib/admin/adminByeMoneyClient';
 import {
     SENDER_FIELD_LIMITS,
     isSampleSenderProfileData,
@@ -24,13 +29,17 @@ function toFormValues(profile) {
             companyName: '',
             nationalCode: '',
             address: '',
-            cityId: '',
-            cityName: '',
+            provinceId: '',
+            internalCityId: '',
             postCode: '',
             lat: '',
             lon: '',
         };
     }
+
+    const isMatched = profile.cityMatchStatus === 'Matched'
+        && typeof profile.provinceId === 'string' && profile.provinceId.trim() !== ''
+        && typeof profile.internalCityId === 'string' && profile.internalCityId.trim() !== '';
 
     return {
         firstName: profile.firstName ?? '',
@@ -40,8 +49,8 @@ function toFormValues(profile) {
         companyName: profile.companyName ?? '',
         nationalCode: profile.nationalCode ?? '',
         address: profile.address ?? '',
-        cityId: profile.cityId === null || profile.cityId === undefined ? '' : String(profile.cityId),
-        cityName: profile.cityName ?? '',
+        provinceId: isMatched ? profile.provinceId : '',
+        internalCityId: isMatched ? profile.internalCityId : '',
         postCode: profile.postCode ?? '',
         // حفظ دقیق 0 در برابر null
         lat: profile.lat === null || profile.lat === undefined ? '' : String(profile.lat),
@@ -78,8 +87,6 @@ export default function SenderProfileForm({
     const telephoneNoId = useId();
     const companyNameId = useId();
     const nationalCodeId = useId();
-    const cityIdId = useId();
-    const cityNameId = useId();
     const postCodeId = useId();
     const addressId = useId();
     const latId = useId();
@@ -88,6 +95,10 @@ export default function SenderProfileForm({
     const submittingRef = useRef(false);
     const mountedRef = useRef(true);
     const saveSeqRef = useRef(0);
+    const provincesAbortRef = useRef(null);
+    const citiesAbortRef = useRef(null);
+    const provincesReqRef = useRef(0);
+    const citiesReqRef = useRef(0);
     const initialProfileRef = useRef(initialProfile);
     initialProfileRef.current = initialProfile;
     const onSubmittingChangeRef = useRef(onSubmittingChange);
@@ -96,20 +107,101 @@ export default function SenderProfileForm({
     const [form, setForm] = useState(() => toFormValues(initialProfile));
     const [baseline, setBaseline] = useState(() => serializeForm(toFormValues(initialProfile)));
     const [hasSavedProfile, setHasSavedProfile] = useState(Boolean(initialProfile));
+    const [savedCityInfo, setSavedCityInfo] = useState(() => (initialProfile ? {
+        cityId: initialProfile.cityId ?? null,
+        cityName: initialProfile.cityName ?? '',
+        provinceId: initialProfile.provinceId ?? null,
+        internalCityId: initialProfile.internalCityId ?? null,
+        cityMatchStatus: initialProfile.cityMatchStatus ?? 'Unmapped',
+    } : null));
+    const [provinces, setProvinces] = useState([]);
+    const [provincesLoading, setProvincesLoading] = useState(false);
+    const [provincesError, setProvincesError] = useState('');
+    const [cities, setCities] = useState([]);
+    const [citiesLoading, setCitiesLoading] = useState(false);
+    const [citiesError, setCitiesError] = useState('');
     const [fieldErrors, setFieldErrors] = useState({});
     const [submitError, setSubmitError] = useState('');
     const [submitStatus, setSubmitStatus] = useState(0);
     const [submitting, setSubmitting] = useState(false);
     const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
+    const loadProvinces = useCallback(async () => {
+        if (provincesAbortRef.current) provincesAbortRef.current.abort();
+        const controller = new AbortController();
+        provincesAbortRef.current = controller;
+        const reqId = ++provincesReqRef.current;
+
+        setProvincesLoading(true);
+        setProvincesError('');
+        try {
+            const res = await listAdminGeographyProvinces({ signal: controller.signal });
+            if (!mountedRef.current || reqId !== provincesReqRef.current) return;
+            if (!res.success) {
+                setProvincesError(res.error || 'دریافت فهرست استان‌ها ناموفق بود.');
+                return;
+            }
+            setProvinces(Array.isArray(res.data) ? res.data : []);
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+            if (mountedRef.current && reqId === provincesReqRef.current) {
+                setProvincesError('خطا در دریافت فهرست استان‌ها.');
+            }
+        } finally {
+            if (mountedRef.current && reqId === provincesReqRef.current) {
+                setProvincesLoading(false);
+            }
+        }
+    }, []);
+
+    const loadCities = useCallback(async (provinceId) => {
+        if (citiesAbortRef.current) citiesAbortRef.current.abort();
+        if (!provinceId) {
+            citiesReqRef.current += 1;
+            setCities([]);
+            setCitiesError('');
+            setCitiesLoading(false);
+            return;
+        }
+        const controller = new AbortController();
+        citiesAbortRef.current = controller;
+        const reqId = ++citiesReqRef.current;
+
+        setCitiesLoading(true);
+        setCitiesError('');
+        try {
+            const res = await listAdminGeographyProvinceCities({ provinceId, signal: controller.signal });
+            if (!mountedRef.current || reqId !== citiesReqRef.current) return;
+            if (!res.success) {
+                setCities([]);
+                setCitiesError(res.error || 'دریافت فهرست شهرهای استان ناموفق بود.');
+                return;
+            }
+            setCities(Array.isArray(res.data) ? res.data : []);
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+            if (mountedRef.current && reqId === citiesReqRef.current) {
+                setCities([]);
+                setCitiesError('خطا در دریافت فهرست شهرهای استان.');
+            }
+        } finally {
+            if (mountedRef.current && reqId === citiesReqRef.current) {
+                setCitiesLoading(false);
+            }
+        }
+    }, []);
+
     useEffect(() => {
         mountedRef.current = true;
+        loadProvinces();
         return () => {
             mountedRef.current = false;
             submittingRef.current = false;
+            if (provincesAbortRef.current) provincesAbortRef.current.abort();
+            if (citiesAbortRef.current) citiesAbortRef.current.abort();
             onSubmittingChangeRef.current?.(false);
         };
-    }, []);
+    }, [loadProvinces]);
 
     useEffect(() => {
         const latestProfile = initialProfileRef.current;
@@ -118,6 +210,13 @@ export default function SenderProfileForm({
         setForm(nextValues);
         setBaseline(serializeForm(nextValues));
         setHasSavedProfile(Boolean(latestProfile));
+        setSavedCityInfo(latestProfile ? {
+            cityId: latestProfile.cityId ?? null,
+            cityName: latestProfile.cityName ?? '',
+            provinceId: latestProfile.provinceId ?? null,
+            internalCityId: latestProfile.internalCityId ?? null,
+            cityMatchStatus: latestProfile.cityMatchStatus ?? 'Unmapped',
+        } : null);
         setFieldErrors({});
         setSubmitError('');
         setSubmitStatus(0);
@@ -127,19 +226,65 @@ export default function SenderProfileForm({
         onSubmittingChangeRef.current?.(false);
     }, [originId, loadVersion]);
 
+    useEffect(() => {
+        loadCities(form.provinceId);
+    }, [form.provinceId, loadCities]);
+
     const isDirty = useMemo(() => serializeForm(form) !== baseline, [form, baseline]);
 
     useEffect(() => {
         onDirtyChange?.(isDirty);
     }, [isDirty, onDirtyChange]);
 
-    const sampleDetected = isSampleFromServer || isSampleSenderProfileData(form);
+    const sampleDetected = isSampleFromServer || isSampleSenderProfileData({
+        ...form,
+        cityName: savedCityInfo?.cityName ?? '',
+    });
+
+    const hasCityDiscrepancy = Boolean(
+        hasSavedProfile
+        && savedCityInfo
+        && savedCityInfo.cityMatchStatus !== 'Matched',
+    );
+
+    const provinceOptions = useMemo(
+        () => provinces.map((p) => ({ value: p.id, label: p.name })),
+        [provinces],
+    );
+
+    const cityOptions = useMemo(
+        () => cities.map((c) => ({ value: c.id, label: c.name })),
+        [cities],
+    );
 
     const handleChange = (field) => (event) => {
         const value = event.target.value;
         setForm((prev) => ({ ...prev, [field]: value }));
         if (fieldErrors[field]) {
             setFieldErrors((prev) => ({ ...prev, [field]: '' }));
+        }
+        if (submitError) {
+            setSubmitError('');
+            setSubmitStatus(0);
+        }
+    };
+
+    const handleProvinceChange = (nextProvinceId) => {
+        setForm((prev) => {
+            if (prev.provinceId === nextProvinceId) return prev;
+            return { ...prev, provinceId: nextProvinceId, internalCityId: '' };
+        });
+        setFieldErrors((prev) => ({ ...prev, provinceId: '', internalCityId: '' }));
+        if (submitError) {
+            setSubmitError('');
+            setSubmitStatus(0);
+        }
+    };
+
+    const handleCityChange = (nextCityId) => {
+        setForm((prev) => ({ ...prev, internalCityId: nextCityId }));
+        if (fieldErrors.internalCityId) {
+            setFieldErrors((prev) => ({ ...prev, internalCityId: '' }));
         }
         if (submitError) {
             setSubmitError('');
@@ -185,10 +330,18 @@ export default function SenderProfileForm({
                 return;
             }
 
-            const savedValues = toFormValues(res.data?.senderProfile ?? check.payload);
+            const savedProfile = res.data?.senderProfile ?? null;
+            const savedValues = toFormValues(savedProfile);
             setForm(savedValues);
             setBaseline(serializeForm(savedValues));
-            setHasSavedProfile(Boolean(res.data?.senderProfile));
+            setHasSavedProfile(Boolean(savedProfile));
+            setSavedCityInfo(savedProfile ? {
+                cityId: savedProfile.cityId ?? null,
+                cityName: savedProfile.cityName ?? '',
+                provinceId: savedProfile.provinceId ?? null,
+                internalCityId: savedProfile.internalCityId ?? null,
+                cityMatchStatus: savedProfile.cityMatchStatus ?? 'Unmapped',
+            } : null);
             onToast?.('اطلاعات فرستنده با موفقیت ذخیره شد.', 'success');
             onSaved?.(res.data, requestedOriginId);
         } finally {
@@ -236,6 +389,7 @@ export default function SenderProfileForm({
             setForm(clearedValues);
             setBaseline(serializeForm(clearedValues));
             setHasSavedProfile(false);
+            setSavedCityInfo(null);
             setConfirmClearOpen(false);
             setFieldErrors({});
             onToast?.('اطلاعات فرستنده حذف شد.', 'success');
@@ -370,28 +524,72 @@ export default function SenderProfileForm({
             </AdminDrawerCard>
 
             <AdminDrawerCard title="نشانی و مختصات جمع‌آوری">
+                {hasCityDiscrepancy && (
+                    <AdminDrawerAlert variant="warning">
+                        شهر ذخیره‌شدهٔ قبلی ({savedCityInfo.cityName || 'نامشخص'} / کد {savedCityInfo.cityId ?? '—'}) با مرجع جغرافیایی بای‌مانی تطابق قطعی ندارد. بدون بازنویسی خودکار، لطفاً استان و شهر را مجدداً انتخاب کنید.
+                    </AdminDrawerAlert>
+                )}
+
+                {provincesError && (
+                    <AdminDrawerAlert variant="error">
+                        <div className={styles.alertStack}>
+                            <span>{provincesError}</span>
+                            <AdminButton
+                                variant="secondary"
+                                size="sm"
+                                type="button"
+                                onClick={loadProvinces}
+                                disabled={provincesLoading}
+                            >
+                                تلاش مجدد دریافت استان‌ها
+                            </AdminButton>
+                        </div>
+                    </AdminDrawerAlert>
+                )}
+
+                {citiesError && form.provinceId && (
+                    <AdminDrawerAlert variant="error">
+                        <div className={styles.alertStack}>
+                            <span>{citiesError}</span>
+                            <AdminButton
+                                variant="secondary"
+                                size="sm"
+                                type="button"
+                                onClick={() => loadCities(form.provinceId)}
+                                disabled={citiesLoading}
+                            >
+                                تلاش مجدد دریافت شهرها
+                            </AdminButton>
+                        </div>
+                    </AdminDrawerAlert>
+                )}
+
                 <div className={styles.formGrid}>
-                    <AdminField label="شناسهٔ شهر پستکس (cityId)" htmlFor={cityIdId} required error={fieldErrors.cityId}>
-                        <AdminInput
-                            id={cityIdId}
-                            type="text"
-                            inputMode="numeric"
-                            dir="ltr"
-                            value={form.cityId}
-                            onChange={handleChange('cityId')}
-                            hasError={Boolean(fieldErrors.cityId)}
-                            disabled={disabled}
+                    <AdminField label="استان" required error={fieldErrors.provinceId}>
+                        <AdminSelect
+                            value={form.provinceId}
+                            onChange={handleProvinceChange}
+                            options={provinceOptions}
+                            placeholder={provincesLoading ? 'در حال دریافت استان‌ها...' : 'انتخاب استان...'}
+                            ariaLabel="انتخاب استان فرستنده"
+                            disabled={disabled || provincesLoading || provinceOptions.length === 0}
                         />
                     </AdminField>
 
-                    <AdminField label="نام شهر" htmlFor={cityNameId} required error={fieldErrors.cityName}>
-                        <AdminInput
-                            id={cityNameId}
-                            value={form.cityName}
-                            onChange={handleChange('cityName')}
-                            maxLength={SENDER_FIELD_LIMITS.cityName}
-                            hasError={Boolean(fieldErrors.cityName)}
-                            disabled={disabled}
+                    <AdminField label="شهر" required error={fieldErrors.internalCityId}>
+                        <AdminSelect
+                            value={form.internalCityId}
+                            onChange={handleCityChange}
+                            options={cityOptions}
+                            placeholder={
+                                !form.provinceId
+                                    ? 'ابتدا استان را انتخاب کنید'
+                                    : citiesLoading
+                                        ? 'در حال دریافت شهرها...'
+                                        : 'انتخاب شهر...'
+                            }
+                            ariaLabel="انتخاب شهر فرستنده"
+                            disabled={disabled || !form.provinceId || citiesLoading || cityOptions.length === 0}
                         />
                     </AdminField>
 

@@ -10,9 +10,9 @@ export default function ProductsPageClient({
   initialProducts = [],
   initialMeta = {},
   categoriesSnapshot = '[]',
-  originsSnapshot = '[]',
+  regionsSnapshot = '[]',
   initialSort = DEFAULT_PRODUCT_SORT,
-  initialOrigin = '',
+  initialRegionCode = '',
   initialCategory = '',
   initialSubCategory = ''
 }) {
@@ -20,9 +20,9 @@ export default function ProductsPageClient({
     try { return JSON.parse(categoriesSnapshot) || []; } catch { return []; }
   }, [categoriesSnapshot]);
 
-  const origins = useMemo(() => {
-    try { return JSON.parse(originsSnapshot) || []; } catch { return []; }
-  }, [originsSnapshot]);
+  const regions = useMemo(() => {
+    try { return JSON.parse(regionsSnapshot) || []; } catch { return []; }
+  }, [regionsSnapshot]);
 
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -31,7 +31,7 @@ export default function ProductsPageClient({
   const category = initialCategory || '';
   const sub = initialSubCategory || '';
   const sort = normalizeProductSort(searchParams.get('sort') || initialSort);
-  const origin = searchParams.get('origin') ?? initialOrigin ?? '';
+  const regionCode = searchParams.get('regionCode') ?? initialRegionCode ?? '';
 
   const buildBasePath = (catSlug = category, subSlug = sub) =>
     catSlug ? `/products/${catSlug}${subSlug ? `/${subSlug}` : ''}` : '/products';
@@ -40,7 +40,7 @@ export default function ProductsPageClient({
     const params = new URLSearchParams();
     const currentSort = searchParams.get('sort');
     if (currentSort) params.set('sort', currentSort);
-    if (origin) params.set('origin', origin);
+    if (regionCode) params.set('regionCode', regionCode);
     const basePath = buildBasePath(catSlug, subSlug);
     const query = params.toString();
     return query ? `${basePath}?${query}` : basePath;
@@ -50,7 +50,7 @@ export default function ProductsPageClient({
     const params = new URLSearchParams();
     const currentSort = searchParams.get('sort');
     if (currentSort) params.set('sort', currentSort);
-    if (origin) params.set('origin', origin);
+    if (regionCode) params.set('regionCode', regionCode);
 
     const basePath = buildBasePath(catSlug, '');
     const query = params.toString();
@@ -61,7 +61,7 @@ export default function ProductsPageClient({
     const params = new URLSearchParams();
     const currentSort = searchParams.get('sort');
     if (currentSort) params.set('sort', currentSort);
-    if (origin) params.set('origin', origin);
+    if (regionCode) params.set('regionCode', regionCode);
 
     const basePath = buildBasePath(category, subSlug);
     const query = params.toString();
@@ -83,13 +83,14 @@ export default function ProductsPageClient({
     router.replace(query ? `${basePath}?${query}` : basePath, { scroll: false });
   };
 
-  const handleChangeOrigin = (nextOrigin) => {
+  const handleChangeRegion = (nextRegionCode) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (nextOrigin) {
-      params.set('origin', nextOrigin);
+    if (nextRegionCode) {
+      params.set('regionCode', nextRegionCode);
     } else {
-      params.delete('origin');
+      params.delete('regionCode');
     }
+    params.delete('origin');
     params.delete('page');
     const query = params.toString();
     const basePath = buildBasePath();
@@ -113,9 +114,9 @@ export default function ProductsPageClient({
         initialMeta={initialMeta}
         activeCategory={category}
         activeSubCategory={sub}
-        origins={origins}
-        activeOrigin={origin}
-        onOriginChange={handleChangeOrigin}
+        regions={regions}
+        activeRegionCode={regionCode}
+        onRegionChange={handleChangeRegion}
         sort={sort}
         onSortChange={handleChangeSort}
       />

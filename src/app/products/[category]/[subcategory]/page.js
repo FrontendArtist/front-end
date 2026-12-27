@@ -5,7 +5,7 @@
 
 import { notFound, permanentRedirect } from 'next/navigation';
 import Breadcrumb from '@/components/ui/BreadCrumb/Breadcrumb';
-import { getProductsPaginated, getProductBySlug, getShippingOrigins } from '@/lib/productsApi';
+import { getProductsPaginated, getProductBySlug, getShippingRegions } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
 import {
@@ -64,19 +64,19 @@ export default async function HybridPage({ params, searchParams }) {
   if (currentSubCategory) {
     const page = Number(sp?.page || 1);
     const sort = normalizeProductSort(sp?.sort);
-    const origin = sp?.origin || '';
+    const regionCode = sp?.regionCode || '';
 
     const breadcrumbItems = getProductBreadcrumbs({
       category: currentCategory,
       subcategory: currentSubCategory,
     });
 
-    const [{ data, meta }, origins] = await Promise.all([
+    const [{ data, meta }, regions] = await Promise.all([
       getProductsPaginated(page, PRODUCTS_PAGE_SIZE, sort, {
         subCategorySlug: subcategory,
-        originId: origin || undefined,
+        regionCode: regionCode || undefined,
       }),
-      getShippingOrigins(),
+      getShippingRegions(),
     ]);
 
     return (
@@ -88,9 +88,9 @@ export default async function HybridPage({ params, searchParams }) {
             initialProducts={data}
             initialMeta={meta}
             categoriesSnapshot={JSON.stringify(tree)}
-            originsSnapshot={JSON.stringify(origins)}
+            regionsSnapshot={JSON.stringify(regions)}
             initialSort={sort}
-            initialOrigin={origin}
+            initialRegionCode={regionCode}
             initialCategory={category}
             initialSubCategory={subcategory}
           />

@@ -9,6 +9,7 @@ import { withErrorHandling } from './apiErrorHandler';
 import { PRODUCTS_PAGE_SIZE } from './constants';
 import { CACHE_TAGS } from './cacheTags';
 import { DEFAULT_PRODUCT_SORT, appendStrapiSortParams } from './productSort';
+import { BYEMONEY_API_URL } from './byeMoneySync';
 
 const PRODUCT_CACHE_OPTIONS = { next: { revalidate: 3600, tags: [CACHE_TAGS.products] } };
 const PRODUCT_CARD_PARAMS = {
@@ -150,7 +151,72 @@ export async function getProducts({ limit = 4, sort = DEFAULT_PRODUCT_SORT } = {
 }
 
 /**
- * واکشی فهرست مبدأهای ارسال برای فیلتر فروشگاه
+ * استخراج فهرست یکتای مناطق ارسال از کاتالوگ عمومی بای‌مانی
+ */
+export function extractShippingRegions(catalogOrigins = []) {
+  const byCode = new Map();
+  for (const item of Array.isArray(catalogOrigins) ? catalogOrigins : []) {
+    const code = typeof item?.regionCode === 'string' ? item.regionCode.trim() : '';
+    const label = typeof item?.regionDisplayName === 'string' ? item.regionDisplayName.trim() : code;
+    if (code && !byCode.has(code)) {
+      byCode.set(code, { code, label: label || code });
+    }
+  }
+  return Array.from(byCode.values()).sort((a, b) => a.label.localeCompare(b.label, 'fa'));
+}
+
+/**
+ * واکشی کاتالوگ عمومی مبدأهای فعال ارسال از بای‌مانی (I18).
+ * در حالت local یا قطعی بای‌مانی، آرایهٔ خالی برمی‌گرداند و صفحه را متوقف نمی‌کند.
+ */
+export async function getCatalogShippingOrigins({ revalidate = 60 } = {}) {
+  try {
+    const baseUrl = typeof BYEMONEY_API_URL === 'string' ? BYEMONEY_API_URL.trim() : '';
+    if (!baseUrl) return [];
+
+    const fetchOptions = {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
+      ...(revalidate > 0 ? { next: { revalidate } } : { cache: 'no-store' }),
+    };
+
+    const res = await fetch(`${baseUrl}/api/shipping-origins`, fetchOptions);
+    if (!res.ok) return [];
+
+    const data = await res.json();
+    if (!Array.isArray(data)) return [];
+
+    return data
+      .map((item) => {
+        const originId = typeof item?.originId === 'string' ? item.originId.trim() : '';
+        const displayName = typeof item?.displayName === 'string' ? item.displayName.trim() : originId;
+        const region = item?.region && typeof item.region === 'object' ? item.region : null;
+        const regionCode = typeof region?.code === 'string' ? region.code.trim() : '';
+        const regionDisplayName = typeof region?.displayName === 'string' ? region.displayName.trim() : regionCode;
+        if (!originId) return null;
+        return {
+          originId,
+          displayName: displayName || originId,
+          regionCode,
+          regionDisplayName: regionDisplayName || regionCode,
+        };
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * واکشی فهرست مناطق ارسال برای فیلتر فروشگاه (منبع: کاتالوگ عمومی بای‌مانی)
+ */
+export async function getShippingRegions() {
+  const origins = await getCatalogShippingOrigins({ revalidate: 60 });
+  return extractShippingRegions(origins);
+}
+
+/**
+ * واکشی فهرست مبدأهای ارسال (برای سازگاری با مصرف‌کننده‌های موجود)
  */
 export async function getShippingOrigins() {
   return withErrorHandling(
@@ -181,7 +247,7 @@ export async function getProductsPaginated(
   page = 1,
   pageSize = PRODUCTS_PAGE_SIZE,
   sort = DEFAULT_PRODUCT_SORT,
-  { categorySlug, subCategorySlug, subSlugs = [], originId } = {}
+  { categorySlug, subCategorySlug, subSlugs = [], regionCode } = {}
 ) {
   return withErrorHandling(
     async () => {
@@ -209,8 +275,8 @@ export async function getProductsPaginated(
         }
       }
 
-      if (originId && typeof originId === 'string' && originId.trim()) {
-        params.set('filters[shippingOrigin][originId][$eq]', originId.trim());
+      if (regionCode && typeof regionCode === 'string' && regionCode.trim()) {
+        params.set('regionCode', regionCode.trim());
       }
 
       if (process.env.NODE_ENV === 'development') {

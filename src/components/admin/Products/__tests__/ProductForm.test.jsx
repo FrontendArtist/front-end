@@ -251,4 +251,42 @@ describe('ProductForm', () => {
         expect(payload.price).toBe(250000);
         expect(payload.purchasePrice).toBe(1500000);
     });
+
+    it('supports region-to-origin filtering when regions are available and preserves existing origin', () => {
+        const regionalOrigins = [
+            { id: 1, documentId: 'origin-tabriz', originId: 'tabriz', displayName: 'تبریز', cityName: 'تبریز', regionCode: 'west', regionDisplayName: 'غرب' },
+            { id: 2, documentId: 'origin-ramsar', originId: 'ramsar', displayName: 'انبار رامسر', cityName: 'رامسر', regionCode: 'north', regionDisplayName: 'شمال' },
+            { id: 3, documentId: 'origin-rasht', originId: 'rasht', displayName: 'انبار رشت', cityName: 'رشت', regionCode: 'north', regionDisplayName: 'شمال' },
+        ];
+
+        render(
+            <ProductForm
+                product={EXISTING_PRODUCT}
+                categories={CATEGORIES}
+                tags={TAGS}
+                shippingOrigins={regionalOrigins}
+            />
+        );
+
+        const regionSelect = screen.getByLabelText('منطقه ارسال');
+        const originSelect = screen.getByLabelText(/مبدأ ارسال/);
+
+        // Edit mode preserves existing origin and selects its region
+        expect(regionSelect).toHaveValue('west');
+        expect(originSelect).toHaveValue('origin-tabriz');
+
+        // Switching region clears previous origin without auto-selecting the first origin in the new region
+        fireEvent.change(regionSelect, { target: { value: 'north' } });
+        expect(regionSelect).toHaveValue('north');
+        expect(originSelect).toHaveValue('');
+
+        const optionValues = Array.from(originSelect.querySelectorAll('option')).map((o) => o.value);
+        expect(optionValues).toEqual(['', 'origin-ramsar', 'origin-rasht']);
+    });
+
+    it('keeps region dropdown hidden and has no default origin in local mode without regions', () => {
+        render(<ProductForm shippingOrigins={SHIPPING_ORIGINS} />);
+        expect(screen.queryByLabelText('منطقه ارسال')).not.toBeInTheDocument();
+        expect(screen.getByLabelText(/مبدأ ارسال/)).toHaveValue('');
+    });
 });

@@ -1,5 +1,6 @@
 import { adminFetch } from './adminFetch';
 import { fetchPublishedMapForItems } from './adminPublishedMap';
+import { getCatalogShippingOrigins } from '@/lib/productsApi';
 
 export async function getTotalProductsCount(jwt) {
     const data = await adminFetch('/api/products?pagination[limit]=1', jwt);
@@ -208,21 +209,39 @@ export async function getAdminTags(jwt) {
 }
 
 export async function getAdminShippingOrigins(jwt) {
-    const data = await adminFetch(
-        '/api/shipping-origins?populate[city][fields][0]=name&populate[city][fields][1]=externalId&pagination[limit]=100&sort=id:asc',
-        jwt
-    );
+    const [data, catalogOrigins] = await Promise.all([
+        adminFetch(
+            '/api/shipping-origins?populate[city][fields][0]=name&populate[city][fields][1]=externalId&pagination[limit]=100&sort=id:asc',
+            jwt
+        ),
+        getCatalogShippingOrigins({ revalidate: 0 }),
+    ]);
     if (!data) return [];
+
+    const regionByOriginId = new Map();
+    for (const item of catalogOrigins) {
+        if (item.originId && item.regionCode) {
+            regionByOriginId.set(item.originId, {
+                regionCode: item.regionCode,
+                regionDisplayName: item.regionDisplayName || item.regionCode,
+            });
+        }
+    }
+
     return (data.data || []).map((o) => {
         const attrs = o.attributes || o;
         const cityObj = attrs.city?.data || attrs.city || null;
         const cityAttrs = cityObj ? (cityObj.attributes || cityObj) : null;
+        const originId = attrs.originId || '';
+        const region = regionByOriginId.get(originId) || null;
         return {
             id: o.id,
             documentId: o.documentId || String(o.id),
-            originId: attrs.originId || '',
-            displayName: attrs.displayName || attrs.originId || '',
+            originId,
+            displayName: attrs.displayName || originId || '',
             cityName: cityAttrs?.name || '',
+            regionCode: region?.regionCode || '',
+            regionDisplayName: region?.regionDisplayName || '',
         };
     });
 }

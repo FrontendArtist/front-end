@@ -7,7 +7,7 @@
  */
 
 import Breadcrumb from '@/components/ui/BreadCrumb/Breadcrumb';
-import { getProductsPaginated, getShippingOrigins } from '@/lib/productsApi';
+import { getProductsPaginated, getShippingRegions } from '@/lib/productsApi';
 import { getCategoryTree } from '@/lib/categoriesApi';
 import { getProductBreadcrumbs } from '@/lib/breadcrumbs';
 import { PRODUCTS_PAGE_SIZE } from '@/lib/constants';
@@ -30,12 +30,12 @@ export default async function CategoryPage({ params, searchParams }) {
 
   const page = Number(sp?.page || 1);
   const sort = normalizeProductSort(sp?.sort);
-  const origin = sp?.origin || '';
+  const regionCode = sp?.regionCode || '';
 
-  // Fetch category tree and shipping origins
-  const [tree, origins] = await Promise.all([
+  // Fetch category tree and shipping regions
+  const [tree, regions] = await Promise.all([
     getCategoryTree(),
-    getShippingOrigins(),
+    getShippingRegions(),
   ]);
   const currentCategory = tree.find(c => c.slug === category);
 
@@ -53,7 +53,7 @@ export default async function CategoryPage({ params, searchParams }) {
   const { data, meta } = await getProductsPaginated(page, PRODUCTS_PAGE_SIZE, sort, {
     categorySlug: category,
     subSlugs,
-    originId: origin || undefined,
+    regionCode: regionCode || undefined,
   });
 
   return (
@@ -65,9 +65,9 @@ export default async function CategoryPage({ params, searchParams }) {
           initialProducts={data}
           initialMeta={meta}
           categoriesSnapshot={JSON.stringify(tree)}
-          originsSnapshot={JSON.stringify(origins)}
+          regionsSnapshot={JSON.stringify(regions)}
           initialSort={sort}
-          initialOrigin={origin}
+          initialRegionCode={regionCode}
           initialCategory={category}
           initialSubCategory=""
         />

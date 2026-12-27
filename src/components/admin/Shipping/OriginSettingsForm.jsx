@@ -288,6 +288,16 @@ export default function OriginSettingsForm({
 
     const disabled = !canManage || submitting;
     const isFixed = form.costMode === 'Fixed';
+    const isPostexCost = form.costMode === 'Postex';
+    const isPostexPackaging = form.packagingMode === 'Postex';
+    const fixedAmountHint = isFixed
+        ? 'عدد صحیح نامنفی (صفر مجاز است)'
+        : isPostexCost
+            ? 'اختیاری؛ هنگام اختلال استعلام پستکس، مقدار مثبت به‌عنوان نرخ جایگزین این مبدأ استفاده می‌شود. مقدار خالی یا صفر نرخ جایگزین ندارد (خالی با صفر متمایز است).'
+            : 'در حالت ثابت الزامی و عدد صحیح نامنفی (صفر مجاز است). در حالت Postex اختیاری است و مقدار مثبت آن هنگام اختلال استعلام به‌عنوان نرخ جایگزین استفاده می‌شود؛ مقدار خالی یا صفر نرخ جایگزین ندارد.';
+    const packagingAmountHint = isPostexPackaging
+        ? 'حتی در حالت Postex الزامی است (عدد صحیح نامنفی؛ صفر مجاز است). هنگام اختلال استعلام آنلاین، این مبلغ دستی جایگزین هزینهٔ بسته‌بندی می‌شود و روش واقعی بسته‌بندی تغییر نمی‌کند.'
+        : 'حتی در حالت Postex الزامی است (عدد صحیح نامنفی؛ صفر مجاز است). در حالت بسته‌بندی Postex هنگام اختلال استعلام آنلاین، این مبلغ دستی جایگزین هزینهٔ بسته‌بندی می‌شود.';
     const hasServiceMismatch = Boolean(
         !form.useCustomCourier
         && form.courierCode
@@ -359,11 +369,7 @@ export default function OriginSettingsForm({
                         label="مبلغ ثابت ارسال (نور)"
                         htmlFor={fixedAmountId}
                         required={isFixed}
-                        hint={
-                            isFixed
-                                ? 'عدد صحیح نامنفی (صفر مجاز است)'
-                                : 'در حالت Postex اختیاری است؛ خالی = null و 0 = صفر'
-                        }
+                        hint={fixedAmountHint}
                         error={fieldErrors.fixedAmountInNoor}
                     >
                         <AdminInput
@@ -420,7 +426,7 @@ export default function OriginSettingsForm({
                         label="مبلغ بسته‌بندی (نور)"
                         htmlFor={packagingAmountId}
                         required
-                        hint="حتی در حالت Postex الزامی است (عدد صحیح نامنفی؛ صفر مجاز است)"
+                        hint={packagingAmountHint}
                         error={fieldErrors.packagingAmountInNoor}
                     >
                         <AdminInput

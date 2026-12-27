@@ -418,9 +418,19 @@ function parseOptionalCoordinate(raw, { min, max, label, strictTypes }) {
     return { ok: true, value: num };
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isNonEmptyUuid(value) {
+    if (typeof value !== 'string') return false;
+    const trimmed = value.trim();
+    return UUID_PATTERN.test(trimmed) && trimmed !== '00000000-0000-0000-0000-000000000000';
+}
+
 /**
  * اعتبارسنجی و ساخت بدنهٔ مجاز برای `PUT /api/admin/shipping-origins/{originId}/sender-profile`.
  * مقدار `null` برای پاک‌کردن پروفایل مجاز است (مبدأ فعال در سرور با 409 رد می‌شود).
+ * در قرارداد جدید (SHIP-ADMIN-CITY)، فقط `provinceId` و `internalCityId` پذیرفته می‌شوند و
+ * نام/کد شهر صرفاً از مرجع جغرافیایی بای‌مانی خوانده می‌شوند.
  */
 export function validateAndBuildSenderProfilePayload(input, { strictTypes = false } = {}) {
     if (input === null) {
@@ -431,6 +441,18 @@ export function validateAndBuildSenderProfilePayload(input, { strictTypes = fals
         return { ok: false, fieldErrors: {}, error: 'اطلاعات فرستنده نامعتبر است.' };
     }
 
+    if (
+        strictTypes
+        && (Object.prototype.hasOwnProperty.call(input, 'cityId')
+            || Object.prototype.hasOwnProperty.call(input, 'cityName'))
+    ) {
+        return {
+            ok: false,
+            fieldErrors: { internalCityId: 'ارسال دستی نام یا کد شهر مجاز نیست.' },
+            error: 'ارسال دستی نام یا کد شهر مجاز نیست.',
+        };
+    }
+
     const fieldErrors = {};
     const firstName = validateRequiredText(input.firstName, SENDER_FIELD_LIMITS.firstName, 'نام');
     const lastName = validateRequiredText(input.lastName, SENDER_FIELD_LIMITS.lastName, 'نام خانوادگی');
@@ -439,7 +461,6 @@ export function validateAndBuildSenderProfilePayload(input, { strictTypes = fals
     const companyName = validateOptionalText(input.companyName, SENDER_FIELD_LIMITS.companyName, 'نام شرکت');
     const nationalCode = validateOptionalText(input.nationalCode, SENDER_FIELD_LIMITS.nationalCode, 'کد ملی');
     const address = validateRequiredText(input.address, SENDER_FIELD_LIMITS.address, 'نشانی');
-    const cityName = validateRequiredText(input.cityName, SENDER_FIELD_LIMITS.cityName, 'نام شهر');
     const postCode = validateOptionalText(input.postCode, SENDER_FIELD_LIMITS.postCode, 'کد پستی');
 
     if (!firstName.ok) fieldErrors.firstName = firstName.error;
@@ -449,34 +470,20 @@ export function validateAndBuildSenderProfilePayload(input, { strictTypes = fals
     if (!companyName.ok) fieldErrors.companyName = companyName.error;
     if (!nationalCode.ok) fieldErrors.nationalCode = nationalCode.error;
     if (!address.ok) fieldErrors.address = address.error;
-    if (!cityName.ok) fieldErrors.cityName = cityName.error;
     if (!postCode.ok) fieldErrors.postCode = postCode.error;
 
-    let cityId = null;
-    const rawCityId = input.cityId;
-    if (strictTypes && typeof rawCityId !== 'number') {
-        fieldErrors.cityId = 'شناسهٔ شهر باید عدد صحیح مثبت باشد.';
-    } else if (rawCityId === null || rawCityId === undefined || (typeof rawCityId === 'string' && rawCityId.trim() === '')) {
-        fieldErrors.cityId = 'شناسهٔ شهر الزامی است.';
-    } else if (typeof rawCityId === 'number') {
-        if (!Number.isSafeInteger(rawCityId) || rawCityId < 1 || rawCityId > MAX_CITY_ID) {
-            fieldErrors.cityId = `شناسهٔ شهر باید عدد صحیح بین ۱ تا ${MAX_CITY_ID.toLocaleString('en-US')} باشد.`;
-        } else {
-            cityId = rawCityId;
-        }
-    } else if (typeof rawCityId === 'string' && /^[0-9]+$/.test(rawCityId.trim())) {
-        try {
-            const big = BigInt(rawCityId.trim());
-            if (big < 1n || big > BigInt(MAX_CITY_ID)) {
-                fieldErrors.cityId = `شناسهٔ شهر باید عدد صحیح بین ۱ تا ${MAX_CITY_ID.toLocaleString('en-US')} باشد.`;
-            } else {
-                cityId = Number(big);
-            }
-        } catch {
-            fieldErrors.cityId = 'شناسهٔ شهر نامعتبر است.';
-        }
-    } else {
-        fieldErrors.cityId = `شناسهٔ شهر باید عدد صحیح بین ۱ تا ${MAX_CITY_ID.toLocaleString('en-US')} باشد.`;
+    const provinceId = typeof input.provinceId === 'string' ? input.provinceId.trim() : '';
+    if (!provinceId) {
+        fieldErrors.provinceId = 'انتخاب استان الزامی است.';
+    } else if (!isNonEmptyUuid(provinceId)) {
+        fieldErrors.provinceId = 'شناسهٔ استان نامعتبر است.';
+    }
+
+    const internalCityId = typeof input.internalCityId === 'string' ? input.internalCityId.trim() : '';
+    if (!internalCityId) {
+        fieldErrors.internalCityId = 'انتخاب شهر الزامی است.';
+    } else if (!isNonEmptyUuid(internalCityId)) {
+        fieldErrors.internalCityId = 'شناسهٔ داخلی شهر نامعتبر است.';
     }
 
     const latCheck = parseOptionalCoordinate(input.lat, {
@@ -515,8 +522,8 @@ export function validateAndBuildSenderProfilePayload(input, { strictTypes = fals
             companyName: companyName.value,
             nationalCode: nationalCode.value,
             address: address.value,
-            cityId,
-            cityName: cityName.value,
+            provinceId,
+            internalCityId,
             postCode: postCode.value,
             lat: latCheck.value,
             lon: lonCheck.value,

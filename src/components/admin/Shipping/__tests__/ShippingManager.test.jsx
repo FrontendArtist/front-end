@@ -16,7 +16,14 @@ jest.mock('@/lib/admin/adminByeMoneyClient', () => ({
     updateAdminShippingOriginSenderProfile: jest.fn(),
     getAdminShippingOriginSettings: jest.fn(),
     upsertAdminShippingOriginSettings: jest.fn(),
+    listAdminGeographyProvinces: jest.fn(),
+    listAdminGeographyProvinceCities: jest.fn(),
 }));
+
+const PROVINCE_MAZANDARAN_ID = '11111111-1111-1111-1111-111111111111';
+const PROVINCE_GILAN_ID = '11111111-1111-1111-1111-222222222222';
+const CITY_RAMSAR_ID = '22222222-2222-2222-2222-111111111111';
+const CITY_RASHT_ID = '22222222-2222-2222-2222-222222222222';
 
 const sampleRegions = [
     {
@@ -81,6 +88,28 @@ describe('ShippingManager', () => {
         jest.clearAllMocks();
         client.listAdminShippingRegions.mockResolvedValue({ success: true, data: sampleRegions });
         client.listAdminShippingOrigins.mockResolvedValue({ success: true, data: sampleOrigins });
+        client.listAdminGeographyProvinces.mockResolvedValue({
+            success: true,
+            data: [
+                { id: PROVINCE_MAZANDARAN_ID, postexCode: 1, name: 'مازندران' },
+                { id: PROVINCE_GILAN_ID, postexCode: 2, name: 'گیلان' },
+            ],
+        });
+        client.listAdminGeographyProvinceCities.mockImplementation(({ provinceId }) => {
+            if (provinceId === PROVINCE_MAZANDARAN_ID) {
+                return Promise.resolve({
+                    success: true,
+                    data: [{ id: CITY_RAMSAR_ID, provinceId: PROVINCE_MAZANDARAN_ID, provincePostexCode: 1, postexCode: 12, name: 'رامسر' }],
+                });
+            }
+            if (provinceId === PROVINCE_GILAN_ID) {
+                return Promise.resolve({
+                    success: true,
+                    data: [{ id: CITY_RASHT_ID, provinceId: PROVINCE_GILAN_ID, provincePostexCode: 2, postexCode: 22, name: 'رشت' }],
+                });
+            }
+            return Promise.resolve({ success: true, data: [] });
+        });
         client.getAdminShippingOrigin.mockResolvedValue({
             success: true,
             data: {
@@ -95,6 +124,10 @@ describe('ShippingManager', () => {
                     address: 'خیابان امام، پلاک ۱۰',
                     cityId: 12,
                     cityName: 'رامسر',
+                    internalCityId: CITY_RAMSAR_ID,
+                    provinceId: PROVINCE_MAZANDARAN_ID,
+                    provinceName: 'مازندران',
+                    cityMatchStatus: 'Matched',
                     postCode: null,
                     lat: 36.9,
                     lon: 50.6,
@@ -398,6 +431,10 @@ describe('ShippingManager', () => {
                     address: 'خیابان امام، پلاک ۱۰',
                     cityId: 12,
                     cityName: 'رامسر',
+                    internalCityId: CITY_RAMSAR_ID,
+                    provinceId: PROVINCE_MAZANDARAN_ID,
+                    provinceName: 'مازندران',
+                    cityMatchStatus: 'Matched',
                     postCode: null,
                     lat: 36.9,
                     lon: 50.6,
@@ -529,6 +566,10 @@ describe('ShippingManager', () => {
                     address: 'رامسر، خیابان اول',
                     cityId: 11,
                     cityName: 'رامسر',
+                    internalCityId: CITY_RAMSAR_ID,
+                    provinceId: PROVINCE_MAZANDARAN_ID,
+                    provinceName: 'مازندران',
+                    cityMatchStatus: 'Matched',
                     postCode: '1111111111',
                     lat: 36.9,
                     lon: 50.6,
@@ -558,6 +599,10 @@ describe('ShippingManager', () => {
                     address: 'رشت، بلوار گیلان',
                     cityId: 22,
                     cityName: 'رشت',
+                    internalCityId: CITY_RASHT_ID,
+                    provinceId: PROVINCE_GILAN_ID,
+                    provinceName: 'گیلان',
+                    cityMatchStatus: 'Matched',
                     postCode: '2222222222',
                     lat: 37.2,
                     lon: 49.5,
@@ -632,7 +677,10 @@ describe('ShippingManager', () => {
         await waitFor(() => expect(within(drawer).getByLabelText(/^نام\s*\*?$/)).toHaveValue('مهدی'));
         expect(within(drawer).getByLabelText(/^نام خانوادگی/)).toHaveValue('کریمی');
         expect(within(drawer).getByLabelText(/نشانی کامل/)).toHaveValue('رشت، بلوار گیلان');
-        expect(within(drawer).getByLabelText(/شناسهٔ شهر پستکس/)).toHaveValue('22');
+        await waitFor(() => {
+            expect(within(drawer).getByRole('button', { name: 'انتخاب استان فرستنده' })).toHaveTextContent('گیلان');
+            expect(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' })).toHaveTextContent('رشت');
+        });
 
         fireEvent.click(within(drawer).getByRole('tab', { name: /تنظیمات ارسال/ }));
         expect(within(drawer).getByLabelText(/مبلغ ثابت ارسال/)).toHaveValue('90000');
@@ -681,8 +729,12 @@ describe('ShippingManager', () => {
         fireEvent.change(within(drawer).getByLabelText(/^نام خانوادگی/), { target: { value: 'رضایی' } });
         fireEvent.change(within(drawer).getByLabelText(/شماره موبایل/), { target: { value: '09123456789' } });
         fireEvent.change(within(drawer).getByLabelText(/تلفن ثابت/), { target: { value: '01155223344' } });
-        fireEvent.change(within(drawer).getByLabelText(/شناسهٔ شهر پستکس/), { target: { value: '12' } });
-        fireEvent.change(within(drawer).getByLabelText(/نام شهر/), { target: { value: 'رامسر' } });
+        await waitFor(() => expect(within(drawer).getByRole('button', { name: 'انتخاب استان فرستنده' })).not.toBeDisabled());
+        fireEvent.click(within(drawer).getByRole('button', { name: 'انتخاب استان فرستنده' }));
+        fireEvent.click(screen.getByRole('option', { name: 'مازندران' }));
+        await waitFor(() => expect(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' })).not.toBeDisabled());
+        fireEvent.click(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' }));
+        fireEvent.click(screen.getByRole('option', { name: 'رامسر' }));
         fireEvent.change(within(drawer).getByLabelText(/نشانی کامل/), { target: { value: 'خیابان امام، پلاک ۱۰' } });
         fireEvent.click(within(drawer).getByRole('button', { name: 'ذخیرهٔ اطلاعات فرستنده' }));
         await waitFor(() => expect(client.updateAdminShippingOriginSenderProfile).toHaveBeenCalledTimes(1));
@@ -749,6 +801,211 @@ describe('ShippingManager', () => {
         await waitFor(() => {
             expect(within(drawer).getByText('دارای تنظیمات')).toBeInTheDocument();
             expect(within(within(table).getByText('مبدأ دو').closest('tr')).getByText('دارای تنظیمات')).toBeInTheDocument();
+        });
+    });
+
+    test('shows fallback guidance hints in Postex mode, preserves amounts across mode switches, and distinguishes 0 from empty on save and reload', async () => {
+        client.getAdminShippingOriginSettings.mockResolvedValue({
+            success: true,
+            data: {
+                originEntityId: 'orig-1',
+                originId: 'alpha-one',
+                costMode: 'Fixed',
+                fixedAmountInNoor: 150000,
+                freeShippingThresholdInNoor: null,
+                packagingMode: 'Manual',
+                packagingAmountInNoor: 15000,
+                collectionType: 'courier_drop_off',
+                courierCode: 'IR_POST',
+                serviceType: 'EXPRESS',
+            },
+        });
+        client.upsertAdminShippingOriginSettings.mockResolvedValueOnce({
+            success: true,
+            data: {
+                originEntityId: 'orig-1',
+                originId: 'alpha-one',
+                costMode: 'Postex',
+                fixedAmountInNoor: 0,
+                freeShippingThresholdInNoor: null,
+                packagingMode: 'Postex',
+                packagingAmountInNoor: 15000,
+                collectionType: 'courier_drop_off',
+                courierCode: 'IR_POST',
+                serviceType: 'EXPRESS',
+            },
+        });
+
+        renderManager();
+        await screen.findByText('مبدأ یک');
+
+        const firstRow = screen.getByText('مبدأ یک').closest('tr');
+        fireEvent.click(within(firstRow).getByRole('button', { name: 'فرستنده و تنظیمات' }));
+        const drawer = await screen.findByRole('dialog');
+        fireEvent.click(within(drawer).getByRole('tab', { name: /تنظیمات ارسال/ }));
+
+        const fixedInput = await within(drawer).findByLabelText(/مبلغ ثابت ارسال/);
+        const packagingInput = within(drawer).getByLabelText(/مبلغ بسته‌بندی/);
+        expect(fixedInput).toHaveValue('150000');
+        expect(packagingInput).toHaveValue('15000');
+
+        // تغییر روش هزینه به Postex: مقدار مبلغ ثابت حفظ می‌شود و راهنمای جایگزین نمایش داده می‌شود
+        fireEvent.click(within(drawer).getByRole('button', { name: 'روش محاسبهٔ هزینهٔ ارسال' }));
+        fireEvent.click(screen.getByRole('option', { name: 'پستکس (استعلام آنلاین)' }));
+        expect(fixedInput).toHaveValue('150000');
+        expect(within(drawer).getByText(/هنگام اختلال استعلام پستکس، مقدار مثبت به‌عنوان نرخ جایگزین این مبدأ استفاده می‌شود/)).toBeInTheDocument();
+        expect(within(drawer).getByText(/مقدار خالی یا صفر نرخ جایگزین ندارد/)).toBeInTheDocument();
+
+        // تغییر روش بسته‌بندی به Postex: مقدار مبلغ دستی حفظ می‌شود و راهنمای جایگزین نمایش داده می‌شود
+        fireEvent.click(within(drawer).getByRole('button', { name: 'روش بسته‌بندی' }));
+        fireEvent.click(screen.getByRole('option', { name: 'پستکس' }));
+        expect(packagingInput).toHaveValue('15000');
+        expect(within(drawer).getByText(/این مبلغ دستی جایگزین هزینهٔ بسته‌بندی می‌شود و روش واقعی بسته‌بندی تغییر نمی‌کند/)).toBeInTheDocument();
+
+        // مقدار صفر با خالی متمایز است و با تغییر مجدد روش حفظ می‌شود
+        fireEvent.change(fixedInput, { target: { value: '0' } });
+        fireEvent.click(within(drawer).getByRole('button', { name: 'روش محاسبهٔ هزینهٔ ارسال' }));
+        fireEvent.click(screen.getByRole('option', { name: 'نرخ ثابت' }));
+        expect(fixedInput).toHaveValue('0');
+
+        fireEvent.click(within(drawer).getByRole('button', { name: 'روش محاسبهٔ هزینهٔ ارسال' }));
+        fireEvent.click(screen.getByRole('option', { name: 'پستکس (استعلام آنلاین)' }));
+        expect(fixedInput).toHaveValue('0');
+
+        fireEvent.click(within(drawer).getByRole('button', { name: 'ذخیرهٔ تنظیمات ارسال' }));
+        await waitFor(() => {
+            expect(client.upsertAdminShippingOriginSettings).toHaveBeenCalledWith({
+                originId: 'alpha-one',
+                payload: {
+                    costMode: 'Postex',
+                    fixedAmountInNoor: 0,
+                    freeShippingThresholdInNoor: null,
+                    packagingMode: 'Postex',
+                    packagingAmountInNoor: 15000,
+                    collectionType: 'courier_drop_off',
+                    courierCode: 'IR_POST',
+                    serviceType: 'EXPRESS',
+                },
+            });
+        });
+
+        // بازخوانی تنظیمات با fixedAmountInNoor: 0 و freeShippingThresholdInNoor: null
+        client.getAdminShippingOriginSettings.mockResolvedValueOnce({
+            success: true,
+            data: {
+                originEntityId: 'orig-1',
+                originId: 'alpha-one',
+                costMode: 'Postex',
+                fixedAmountInNoor: 0,
+                freeShippingThresholdInNoor: null,
+                packagingMode: 'Postex',
+                packagingAmountInNoor: 15000,
+                collectionType: 'courier_drop_off',
+                courierCode: 'IR_POST',
+                serviceType: 'EXPRESS',
+            },
+        });
+        fireEvent.click(within(drawer).getByRole('button', { name: 'تازه‌سازی' }));
+
+        await waitFor(() => {
+            expect(within(drawer).getByLabelText(/مبلغ ثابت ارسال/)).toHaveValue('0');
+            expect(within(drawer).getByLabelText(/آستانهٔ ارسال رایگان/)).toHaveValue('');
+            expect(within(drawer).getByLabelText(/مبلغ بسته‌بندی/)).toHaveValue('15000');
+        });
+    });
+
+    test('changing province clears selected city in SenderProfileForm', async () => {
+        renderManager();
+        await screen.findByText('مبدأ یک');
+
+        fireEvent.click(within(screen.getByText('مبدأ یک').closest('tr')).getByRole('button', { name: 'فرستنده و تنظیمات' }));
+        const drawer = await screen.findByRole('dialog');
+
+        await waitFor(() => {
+            expect(within(drawer).getByRole('button', { name: 'انتخاب استان فرستنده' })).toHaveTextContent('مازندران');
+            expect(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' })).toHaveTextContent('رامسر');
+        });
+
+        fireEvent.click(within(drawer).getByRole('button', { name: 'انتخاب استان فرستنده' }));
+        fireEvent.click(screen.getByRole('option', { name: 'گیلان' }));
+
+        await waitFor(() => {
+            expect(within(drawer).getByRole('button', { name: 'انتخاب استان فرستنده' })).toHaveTextContent('گیلان');
+            expect(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' })).toHaveTextContent('انتخاب شهر...');
+        });
+    });
+
+    test('unmatched legacy city shows warning without auto-selecting or overwriting', async () => {
+        client.getAdminShippingOrigin.mockResolvedValueOnce({
+            success: true,
+            data: {
+                ...sampleOrigins[0],
+                senderProfile: {
+                    firstName: 'علی',
+                    lastName: 'رضایی',
+                    mobileNo: '09123456789',
+                    telephoneNo: '01155223344',
+                    companyName: null,
+                    nationalCode: null,
+                    address: 'خیابان امام، پلاک ۱۰',
+                    cityId: 999,
+                    cityName: 'شهر قدیمی',
+                    internalCityId: null,
+                    provinceId: null,
+                    provinceName: null,
+                    cityMatchStatus: 'Unmapped',
+                    postCode: null,
+                    lat: null,
+                    lon: null,
+                },
+            },
+        });
+
+        renderManager();
+        await screen.findByText('مبدأ یک');
+
+        fireEvent.click(within(screen.getByText('مبدأ یک').closest('tr')).getByRole('button', { name: 'فرستنده و تنظیمات' }));
+        const drawer = await screen.findByRole('dialog');
+
+        await waitFor(() => {
+            expect(within(drawer).getByText(/شهر ذخیره‌شدهٔ قبلی \(شهر قدیمی \/ کد 999\)/)).toBeInTheDocument();
+        });
+        expect(within(drawer).getByRole('button', { name: 'انتخاب استان فرستنده' })).toHaveTextContent('انتخاب استان...');
+        expect(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' })).toBeDisabled();
+    });
+
+    test('geography API error preserves form values and allows deleting sender profile independently', async () => {
+        client.listAdminGeographyProvinces.mockResolvedValueOnce({
+            success: false,
+            status: 503,
+            error: 'سرویس جغرافیایی موقتاً در دسترس نیست.',
+        });
+        client.updateAdminShippingOriginSenderProfile.mockResolvedValueOnce({
+            success: true,
+            data: { ...sampleOrigins[0], hasSenderProfile: false, senderProfile: null },
+        });
+
+        renderManager();
+        await screen.findByText('مبدأ یک');
+
+        fireEvent.click(within(screen.getByText('مبدأ یک').closest('tr')).getByRole('button', { name: 'فرستنده و تنظیمات' }));
+        const drawer = await screen.findByRole('dialog');
+
+        await waitFor(() => {
+            expect(within(drawer).getByText(/سرویس جغرافیایی موقتاً در دسترس نیست/)).toBeInTheDocument();
+            expect(within(drawer).getByLabelText(/^نام\s*\*?$/)).toHaveValue('علی');
+        });
+        expect(within(drawer).getByRole('button', { name: 'حذف اطلاعات فرستنده' })).not.toBeDisabled();
+
+        fireEvent.click(within(drawer).getByRole('button', { name: 'حذف اطلاعات فرستنده' }));
+        const confirmDialog = await screen.findByRole('alertdialog');
+        fireEvent.click(within(confirmDialog).getByRole('button', { name: 'حذف اطلاعات' }));
+
+        await waitFor(() => {
+            expect(client.updateAdminShippingOriginSenderProfile).toHaveBeenCalledWith({
+                originId: 'alpha-one',
+                senderProfile: null,
+            });
         });
     });
 });

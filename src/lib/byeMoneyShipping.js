@@ -18,6 +18,7 @@ const TIMEOUT_ERROR = 'مهلت زمانی پاسخ سامانه مالی به �
 const BYEMONEY_SHIPPING_TIMEOUT_MS = 15000;
 const REGIONS_BASE = `${BYEMONEY_API_URL}/api/admin/shipping-regions`;
 const ORIGINS_BASE = `${BYEMONEY_API_URL}/api/admin/shipping-origins`;
+const GEOGRAPHY_PROVINCES_BASE = `${BYEMONEY_API_URL}/api/admin/geography/provinces`;
 
 /** فقط فیلدهای مورد نیاز منطقهٔ ارسال به مرورگر می‌رسند. */
 export function pickAdminShippingRegion(raw) {
@@ -122,6 +123,10 @@ export function pickAdminShippingSenderProfile(raw) {
         address: typeof raw.address === 'string' ? raw.address : '',
         cityId: raw.cityId ?? null,
         cityName: typeof raw.cityName === 'string' ? raw.cityName : '',
+        internalCityId: typeof raw.internalCityId === 'string' ? raw.internalCityId : null,
+        provinceId: typeof raw.provinceId === 'string' ? raw.provinceId : null,
+        provinceName: typeof raw.provinceName === 'string' ? raw.provinceName : null,
+        cityMatchStatus: typeof raw.cityMatchStatus === 'string' ? raw.cityMatchStatus : 'Unmapped',
         postCode: typeof raw.postCode === 'string' ? raw.postCode : null,
         lat: typeof raw.lat === 'number' && Number.isFinite(raw.lat) ? raw.lat : null,
         lon: typeof raw.lon === 'number' && Number.isFinite(raw.lon) ? raw.lon : null,
@@ -362,5 +367,42 @@ export function upsertShippingOriginSettingsWithByeMoney({ jwt, originId, payloa
         body: check.payload,
         safeSettingsJson: true,
         transform: (data, meta) => pickAdminShippingOriginSetting(data, meta),
+    });
+}
+
+export function pickGeographyProvince(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.id !== 'string' || !raw.id.trim()) return null;
+    return {
+        id: raw.id,
+        postexCode: Number(raw.postexCode ?? 0),
+        name: typeof raw.name === 'string' ? raw.name : '',
+    };
+}
+
+export function pickGeographyCity(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.id !== 'string' || !raw.id.trim()) return null;
+    return {
+        id: raw.id,
+        provinceId: typeof raw.provinceId === 'string' ? raw.provinceId : '',
+        provincePostexCode: Number(raw.provincePostexCode ?? 0),
+        postexCode: Number(raw.postexCode ?? 0),
+        name: typeof raw.name === 'string' ? raw.name : '',
+    };
+}
+
+export function listGeographyProvincesWithByeMoney({ jwt }) {
+    return requestJson(GEOGRAPHY_PROVINCES_BASE, {
+        jwt,
+        transform: (data) => (Array.isArray(data) ? data.map(pickGeographyProvince).filter(Boolean) : []),
+    });
+}
+
+export function listGeographyProvinceCitiesWithByeMoney({ jwt, provinceId }) {
+    const normalized = typeof provinceId === 'string' ? provinceId.trim() : '';
+    return requestJson(`${GEOGRAPHY_PROVINCES_BASE}/${encodeURIComponent(normalized)}/cities`, {
+        jwt,
+        transform: (data) => (Array.isArray(data) ? data.map(pickGeographyCity).filter(Boolean) : []),
     });
 }

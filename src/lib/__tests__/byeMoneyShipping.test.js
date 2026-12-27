@@ -427,9 +427,12 @@ describe('byeMoneyShipping', () => {
         expect(raw.rawAmountValues.packagingAmountInNoor).toBe('999999999999999999');
     });
 
-    test('cityId validation enforces 32-bit signed int limit (MAX_CITY_ID = 2147483647)', async () => {
+    test('sender profile rejects manual cityId/cityName and requires valid UUID provinceId and internalCityId', async () => {
+        const PROVINCE_ID = '11111111-1111-1111-1111-111111111111';
+        const CITY_ID = '22222222-2222-2222-2222-222222222222';
         global.fetch = jest.fn();
-        const overLimit = await updateShippingOriginSenderProfileWithByeMoney({
+
+        const manualFields = await updateShippingOriginSenderProfileWithByeMoney({
             jwt: JWT,
             originId: 'ramsar',
             senderProfile: {
@@ -438,17 +441,16 @@ describe('byeMoneyShipping', () => {
                 mobileNo: '09123456789',
                 telephoneNo: '01155223344',
                 address: 'خیابان امام',
-                cityId: 2147483648,
+                cityId: 12,
                 cityName: 'رامسر',
             },
         });
-        expect(overLimit.success).toBe(false);
-        expect(overLimit.status).toBe(400);
-        expect(overLimit.fieldErrors.cityId).toBeTruthy();
+        expect(manualFields.success).toBe(false);
+        expect(manualFields.status).toBe(400);
+        expect(manualFields.fieldErrors.internalCityId).toBeTruthy();
         expect(global.fetch).not.toHaveBeenCalled();
 
-        mockFetch(200, { id: 'orig-1', originId: 'ramsar', senderProfile: { cityId: 2147483647 } });
-        const atLimit = await updateShippingOriginSenderProfileWithByeMoney({
+        const badUuid = await updateShippingOriginSenderProfileWithByeMoney({
             jwt: JWT,
             originId: 'ramsar',
             senderProfile: {
@@ -457,11 +459,44 @@ describe('byeMoneyShipping', () => {
                 mobileNo: '09123456789',
                 telephoneNo: '01155223344',
                 address: 'خیابان امام',
-                cityId: 2147483647,
-                cityName: 'رامسر',
+                provinceId: 'not-a-uuid',
+                internalCityId: CITY_ID,
             },
         });
-        expect(atLimit.success).toBe(true);
+        expect(badUuid.success).toBe(false);
+        expect(badUuid.status).toBe(400);
+        expect(badUuid.fieldErrors.provinceId).toBeTruthy();
+        expect(global.fetch).not.toHaveBeenCalled();
+
+        mockFetch(200, {
+            id: 'orig-1',
+            originId: 'ramsar',
+            senderProfile: {
+                cityId: 12,
+                cityName: 'رامسر',
+                internalCityId: CITY_ID,
+                provinceId: PROVINCE_ID,
+                provinceName: 'مازندران',
+                cityMatchStatus: 'Matched',
+            },
+        });
+        const valid = await updateShippingOriginSenderProfileWithByeMoney({
+            jwt: JWT,
+            originId: 'ramsar',
+            senderProfile: {
+                firstName: 'علی',
+                lastName: 'رضایی',
+                mobileNo: '09123456789',
+                telephoneNo: '01155223344',
+                address: 'خیابان امام',
+                provinceId: PROVINCE_ID,
+                internalCityId: CITY_ID,
+            },
+        });
+        expect(valid.success).toBe(true);
+        expect(valid.data.senderProfile.cityMatchStatus).toBe('Matched');
+        expect(valid.data.senderProfile.provinceId).toBe(PROVINCE_ID);
+        expect(valid.data.senderProfile.internalCityId).toBe(CITY_ID);
     });
 
     test('enum case sensitivity matches I18 (costMode/packagingMode insensitive, collectionType lowercase only)', async () => {
