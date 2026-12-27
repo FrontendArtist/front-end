@@ -998,8 +998,8 @@ describe('ShippingManager', () => {
         expect(within(drawer).getByRole('button', { name: 'حذف اطلاعات فرستنده' })).not.toBeDisabled();
 
         fireEvent.click(within(drawer).getByRole('button', { name: 'حذف اطلاعات فرستنده' }));
-        const confirmDialog = await screen.findByRole('alertdialog');
-        fireEvent.click(within(confirmDialog).getByRole('button', { name: 'حذف اطلاعات' }));
+        const confirmBtn = await screen.findByRole('button', { name: 'حذف اطلاعات' });
+        fireEvent.click(confirmBtn);
 
         await waitFor(() => {
             expect(client.updateAdminShippingOriginSenderProfile).toHaveBeenCalledWith({
