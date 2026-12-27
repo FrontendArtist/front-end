@@ -91,4 +91,30 @@ describe('UserDetailsDrawer', () => {
         });
         expect(fetchUserDetails).toHaveBeenCalledTimes(2);
     });
+
+    it('deduplicates Draft/Published courses, counts activeEnrollmentsCount accurately, and badges unpublished courses', async () => {
+        fetchUserDetails.mockResolvedValueOnce({
+            ...MOCK_USER,
+            courses: [
+                { id: 10, documentId: 'doc-1', title: 'دوره پیش‌نویس', publishedAt: null },
+                { id: 11, documentId: 'doc-1', title: 'دوره منتشرشده', publishedAt: '2026-10-01T00:00:00.000Z' },
+                { id: 12, documentId: 'doc-draft-only', title: 'دوره فقط پیش‌نویس', publishedAt: null, isPublished: false },
+            ],
+            enrolledChapters: [{ id: 101, title: 'فصل اول', courseTitle: 'دوره دیگر' }],
+        });
+
+        render(<UserDetailsDrawer userId={42} onClose={jest.fn()} />);
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { level: 2, name: 'سارا محمدی' })).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole('tab', { name: /خریدها/ }));
+        // 2 unique logical courses + 1 chapter = 3 مورد
+        expect(screen.getByText('۳ مورد')).toBeInTheDocument();
+        expect(screen.getByText('دوره منتشرشده')).toBeInTheDocument();
+        expect(screen.queryByText('دوره پیش‌نویس')).not.toBeInTheDocument();
+        expect(screen.getByText('دوره فقط پیش‌نویس')).toBeInTheDocument();
+        expect(screen.getByText('منتشرنشده')).toBeInTheDocument();
+    });
 });

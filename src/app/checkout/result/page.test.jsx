@@ -71,6 +71,36 @@ test('پارامتر موفق در نشانی بدون استعلام موفق �
     expect(screen.queryByText('نور شارژشده به کیف نور شما اضافه شد.')).toBeNull();
 });
 
+test('نتیجه موقت بازگشت از درگاه امکان پرداخت مجدد دارد و بعد از تأیید به موفقیت تبدیل می‌شود', () => {
+    useSearchParams.mockReturnValue(new URLSearchParams('status=pending_sync&orderType=light_topup&topUpId=topup-1'));
+    useCourseCheckoutResult.mockReturnValue({ phase: 'paymentPending', paid: false, courses: [], receipts: [] });
+    const { rerender } = render(<CheckoutResultPage />);
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+    expect(screen.getByRole('link', { name: 'بازگشت به سبد و پرداخت مجدد' })).toBeTruthy();
+    useCourseCheckoutResult.mockReturnValue({ phase: 'standalone', paid: true, courses: [], receipts: [] });
+    rerender(<CheckoutResultPage />);
+    expect(screen.getByText('پرداخت با موفقیت انجام شد')).toBeTruthy();
+    expect(screen.queryByText('پرداخت در حال بررسی و همگام‌سازی است')).toBeNull();
+});
+
+test('پایان مهلت استعلام در مسیر تک‌مبدأ وضعیت نیازمند پیگیری و دکمه به‌روزرسانی نمایش می‌دهد', () => {
+    const refresh = jest.fn();
+    useSearchParams.mockReturnValue(new URLSearchParams('status=pending_sync&orderType=light_topup&topUpId=topup-1'));
+    useCourseCheckoutResult.mockReturnValue({
+        phase: 'unknown',
+        paid: false,
+        pollingTimedOut: true,
+        refresh,
+        courses: [],
+        receipts: [],
+    });
+    render(<CheckoutResultPage />);
+    expect(screen.getByText('وضعیت پرداخت نیازمند پیگیری است')).toBeTruthy();
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'به‌روزرسانی وضعیت' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+});
+
 test('فقط تحویل تأییدشده، موفقیت فعال‌سازی نشان می‌دهد', () => {
     useCourseCheckoutResult.mockReturnValue({ phase: 'completed', paid: true, courses: [{ externalItemId: 'course-1', purchaseStatus: 'Completed' }] });
     render(<CheckoutResultPage />);
@@ -114,6 +144,42 @@ test('بازگشت از پرداخت موفق با استعلام در حال پ
     expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
     expect(screen.queryByText(/اگر مبلغ از حسابتان کسر شده/)).toBeNull();
     expect(screen.getByText(/در حال استعلام پرداخت و فعال‌سازی دوره/)).toBeTruthy();
+});
+
+test('بین پایان تشخیص دسته سفارش و آغاز استعلام شارژ، حتی یک فریم ناموفق نمایش داده نمی‌شود', () => {
+    useSearchParams.mockReturnValue(new URLSearchParams('status=success&orderType=light_topup&topUpId=topup-1'));
+    useCourseCheckoutResult.mockReturnValue({ phase: 'idle', courses: [], receipts: [] });
+    const { rerender } = render(<CheckoutResultPage />);
+    expect(screen.getByRole('heading').closest('.card').className).toContain('pending');
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+    expect(screen.queryByText('پرداخت موفق؛ در حال فعال‌سازی')).toBeNull();
+    useCourseCheckoutResult.mockReturnValue({ phase: 'unknown', paid: true, courses: [], receipts: [] });
+    rerender(<CheckoutResultPage />);
+    expect(screen.getByRole('heading').closest('.card').className).toContain('pending');
+    useCourseCheckoutResult.mockReturnValue({ phase: 'standalone', paid: true, courses: [], receipts: [] });
+    rerender(<CheckoutResultPage />);
+    expect(screen.getByText('پرداخت با موفقیت انجام شد')).toBeTruthy();
+});
+
+test('سبد دارای شناسه با وضعیت اولیه idle یا URL بدون نتیجه شکست قطعی ندارد', () => {
+    useSearchParams.mockReturnValue(new URLSearchParams('cartId=cart-1&status=failed'));
+    useCourseCheckoutResult.mockReturnValue({ phase: 'idle', courses: [], receipts: [] });
+    render(<CheckoutResultPage />);
+    expect(screen.getByRole('heading').closest('.card').className).toContain('pending');
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+});
+
+test('قطع استرپی پس از تأیید مالی، پرداخت را دوباره به وضعیت نیازمند پرداخت مجدد نمی‌برد', () => {
+    useSearchParams.mockReturnValue(new URLSearchParams('status=pending_sync&orderType=light_topup&topUpId=topup-1'));
+    useCourseCheckoutResult.mockReturnValue({ phase: 'unknown', paid: true, courses: [], receipts: [] });
+    const { rerender } = render(<CheckoutResultPage />);
+    expect(screen.getByRole('heading').closest('.card').className).toContain('pending');
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'بازگشت به سبد و پرداخت مجدد' })).toBeNull();
+    useCourseCheckoutResult.mockReturnValue({ phase: 'pendingSync', paid: true, courses: [], receipts: [] });
+    rerender(<CheckoutResultPage />);
+    expect(screen.getByRole('heading').closest('.card').className).toContain('pending');
+    expect(screen.queryByRole('link', { name: 'بازگشت به سبد و پرداخت مجدد' })).toBeNull();
 });
 
 test('مرحله فعال‌سازی دوره ظاهر ناموفق ندارد و وضعیت در حال فعال‌سازی نشان می‌دهد', () => {
@@ -598,4 +664,23 @@ describe('متن نتیجهٔ خرید بر اساس نوع اقلام سفار�
         expect(purchasesBtn.getAttribute('href')).toBe('/profile/purchases');
         expect(purchasesBtn.className).toContain('primaryButton');
     });
+});
+
+test('وضعیت نامطمئن پس از تأیید بانک (order_verification_pending): بدون موفقیت، بدون دکمه پرداخت مجدد، با حفظ شناسه سفارش و کد پیگیری', () => {
+    useSearchParams.mockReturnValue(new URLSearchParams('status=order_verification_pending&orderId=order-doc-42&traceNo=bank-trace-42&message=' + encodeURIComponent('پرداخت شما تأیید شده است، اما تکمیل سفارش نیازمند بررسی است. لطفاً مجدداً پرداخت نکنید.')));
+    useCourseCheckoutResult.mockReturnValue({ phase: 'idle', paid: false, courses: [], receipts: [] });
+    render(<CheckoutResultPage />);
+
+    expect(screen.getByText('پرداخت تأیید شده؛ نیازمند بررسی سفارش')).toBeTruthy();
+    expect(screen.getAllByText(/پرداخت شما تأیید شده است، اما تکمیل سفارش نیازمند بررسی است\. لطفاً مجدداً پرداخت نکنید\./).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('order-doc-42')).toBeTruthy();
+    expect(screen.getByText('bank-trace-42')).toBeTruthy();
+
+    expect(screen.getByRole('heading').closest('.card').className).not.toContain('success');
+    expect(screen.getByRole('heading').closest('.card').className).not.toContain('failed');
+    expect(screen.queryByText('پرداخت با موفقیت انجام شد')).toBeNull();
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+    expect(screen.queryByRole('link', { name: /پرداخت مجدد/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /سبد خرید/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'سفارش‌های من' }).getAttribute('href')).toBe('/profile/orders');
 });

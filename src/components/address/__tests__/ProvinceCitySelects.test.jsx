@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import ProvinceCitySelects, { resolveOfficialPair } from '../ProvinceCitySelects';
+import ProvinceCitySelects, { resolveOfficialPair, localitySubmitError, LOCALITY_UNRESOLVED_MESSAGE } from '../ProvinceCitySelects';
 
 const LOCALITIES = {
     data: [
@@ -38,6 +38,33 @@ function Harness({ initial = { province: '', city: '', cityLink: null }, onChang
 }
 
 describe('resolveOfficialPair', () => {
+    test('شناسه قبلی نامرتبط را با شناسه رسمی همان شهر تطبیق می‌دهد', () => {
+        expect(resolveOfficialPair(LOCALITIES.data, 'تهران', 'ری', 'city-tehran'))
+            .toEqual({ province: 'تهران', city: 'ری', cityLink: 'city-rey' });
+    });
+
+    test('نام مبهم بدون شناسه معتبر رد می‌شود و شناسه صریح معتبر حفظ می‌شود', () => {
+        const rows = [{ name: 'تهران', cities: [
+            { name: 'ری', documentId: 'one' },
+            { name: 'ری', documentId: 'two' },
+        ] }];
+        const ambiguous = resolveOfficialPair(rows, 'تهران', 'ری');
+        expect(ambiguous.cityLink).toBeNull();
+        expect(localitySubmitError({ status: 'ready', ...ambiguous })).toBe(LOCALITY_UNRESOLVED_MESSAGE);
+        expect(resolveOfficialPair(rows, 'تهران', 'ری', 'unknown').cityLink).toBeNull();
+        expect(resolveOfficialPair(rows, 'تهران', 'ری', 'two').cityLink).toBe('two');
+    });
+
+    test('شهر بدون شناسه رسمی قابل ثبت نیست', () => {
+        const result = resolveOfficialPair([{ name: 'تهران', cities: ['ری'] }], 'تهران', 'ری');
+        expect(localitySubmitError({ status: 'ready', ...result })).toBe(LOCALITY_UNRESOLVED_MESSAGE);
+    });
+
+    test('تکرار همان شناسه رسمی ابهام ایجاد نمی‌کند', () => {
+        const city = { name: 'ری', documentId: 'same-id' };
+        expect(resolveOfficialPair([{ name: 'تهران', cities: [city, city] }], 'تهران', 'ری').cityLink)
+            .toBe('same-id');
+    });
     test('زوج رسمی را نگه می‌دارد و زوج ناموجود را خالی می‌کند', () => {
         expect(resolveOfficialPair(LOCALITIES.data, 'اصفهان', 'کاشان')).toEqual({
             province: 'اصفهان',

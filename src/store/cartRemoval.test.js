@@ -51,7 +51,7 @@ test('کاهش تعداد تا صفر نیز حذف دستی محسوب می‌�
     expect(cancelOrdersAfterRemoval).toHaveBeenCalledWith(product, []);
 });
 
-test('اقدامات صریح کاربر سبد فعال بای‌مانی را لغو می‌کنند و خطای لغو مانع UI نمی‌شود', async () => {
+test('ویرایش اقلام سبد، رزرو فعال بای‌مانی را خودکار لغو نمی‌کند', async () => {
     hasActiveCourseCart.mockReturnValue(true);
     getSession.mockResolvedValue({ user: { jwt: 'jwt-user-7' } });
     cancelActiveCourseCart.mockRejectedValue(new Error('503 unavailable'));
@@ -62,7 +62,7 @@ test('اقدامات صریح کاربر سبد فعال بای‌مانی را 
     useCartStore.getState().updateQuantity(9, 3, 'product');
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(useCartStore.getState().items.find(x => x.id === 9)?.quantity).toBe(3);
-    expect(cancelActiveCourseCart).toHaveBeenCalledWith(7, 'jwt-user-7');
+    expect(cancelActiveCourseCart).not.toHaveBeenCalled();
 
     await useCartStore.getState().removeItemManually(42, 'course');
     expect(useCartStore.getState().items.some(x => x.id === 42)).toBe(false);
@@ -87,7 +87,7 @@ test('پاک‌سازی‌های خودکار و خروج هرگز cancel بای
     expect(cancelActiveCourseCart).not.toHaveBeenCalled();
 });
 
-test('addItem فقط وقتی اقلام یا تعداد عوض می‌شود لغو بهترین‌تلاش می‌فرستد', async () => {
+test('addItem حتی هنگام تغییر اقلام یا تعداد، رزرو فعال را لغو نمی‌کند', async () => {
     hasActiveCourseCart.mockReturnValue(true);
     getSession.mockResolvedValue({ user: { jwt: 'jwt-user-7' } });
     useCartStore.setState({ items: [course], userId: 7 });
@@ -99,17 +99,17 @@ test('addItem فقط وقتی اقلام یا تعداد عوض می‌شود ل
     useCartStore.getState().addItem({ id: 50, type: 'course', documentId: 'course-new', priceNoor: 12 });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(useCartStore.getState().items.some(item => item.id === 50)).toBe(true);
-    expect(cancelActiveCourseCart).toHaveBeenCalledWith(7, 'jwt-user-7');
+    expect(cancelActiveCourseCart).not.toHaveBeenCalled();
 
     cancelActiveCourseCart.mockClear();
     useCartStore.getState().addItem({ id: 9, type: 'product', priceNoor: 5 });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(useCartStore.getState().items.find(item => item.id === 9)?.quantity).toBe(1);
-    expect(cancelActiveCourseCart).toHaveBeenCalledWith(7, 'jwt-user-7');
+    expect(cancelActiveCourseCart).not.toHaveBeenCalled();
 
     cancelActiveCourseCart.mockClear();
     useCartStore.getState().addItem({ id: 9, type: 'product', priceNoor: 5 });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(useCartStore.getState().items.find(item => item.id === 9)?.quantity).toBe(2);
-    expect(cancelActiveCourseCart).toHaveBeenCalledWith(7, 'jwt-user-7');
+    expect(cancelActiveCourseCart).not.toHaveBeenCalled();
 });

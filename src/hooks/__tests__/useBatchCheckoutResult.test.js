@@ -101,6 +101,25 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         expect(useCartStore.getState().items.map((i) => i.id)).toEqual(['p3']);
     });
 
+    it('retries a failed first lookup by top-up without reporting payment failure', async () => {
+        jest.useFakeTimers();
+        try {
+            getCheckoutBatchByTopUp.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status: 503 }))
+                .mockResolvedValueOnce({ ...paidBatch, status: 'AwaitingTopUp', topUpStatus: 'Pending', orders: [] });
+            getCheckoutBatch.mockResolvedValue(paidBatch);
+            const { result } = renderHook(() => useBatchCheckoutResult({ topUpId: 'topup-1' }));
+            await act(async () => {});
+            expect(result.current.phase).toBe('unknown');
+            await act(async () => { jest.advanceTimersByTime(2000); });
+            expect(result.current.phase).toBe('awaiting_topup');
+            await act(async () => { jest.advanceTimersByTime(2000); });
+            expect(result.current.phase).toBe('completed');
+            expect(cancelCheckoutBatch).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('displays paid_syncing when Paid with CommitPending without claiming failure', async () => {
         const syncingBatch = {
             ...paidBatch,
@@ -207,6 +226,23 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         expect(useCartStore.getState().items).toHaveLength(3);
     });
 
+    it('treats AwaitingTopUp with Rejected topUpStatus as failed instead of pending bank verification', async () => {
+        getCheckoutBatchByTopUp.mockResolvedValue({
+            batchId: 'batch-rejected-topup',
+            status: 'AwaitingTopUp',
+            syncStatus: 'None',
+            topUpRequestId: 'topup-rejected',
+            topUpStatus: 'Rejected',
+            orders: [],
+            quote: paidBatch.quote,
+        });
+
+        const { result } = renderHook(() => useBatchCheckoutResult({ topUpId: 'topup-rejected' }));
+        await waitFor(() => expect(result.current.phase).toBe('failed'));
+        expect(result.current.errorMessage).toContain('پرداخت بانکی تأیید نشد یا لغو شد');
+        expect(useCartStore.getState().items).toHaveLength(3);
+    });
+
     it('reconciles with newer server cartData.revision after Paid to preserve items and surplus added on another device', async () => {
         useCartStore.setState({
             userId: 7,
@@ -270,5 +306,41 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         await waitFor(() => expect(result.current.phase).toBe('completed'), { timeout: 4000 });
         await waitFor(() => expect(fetchProfileCartData).toHaveBeenCalledTimes(1));
         expect(useCartStore.getState().cartRevision).toBe(4);
+    });
+
+    it('keeps unknown/awaiting_topup (never failed) across a 20s transient error and delay before completing', async () => {
+        jest.useFakeTimers();
+        const awaitingBatch = {
+            ...paidBatch,
+            batchId: 'batch-delay-20s',
+            status: 'AwaitingTopUp',
+            topUpStatus: 'Pending',
+            syncStatus: 'NotStarted',
+            orders: [],
+        };
+        const completedBatch = { ...paidBatch, batchId: 'batch-delay-20s', syncStatus: 'Synced' };
+
+        getCheckoutBatch.mockRejectedValueOnce(new Error('temporary 502'));
+        for (let i = 0; i < 9; i += 1) {
+            getCheckoutBatch.mockResolvedValueOnce(awaitingBatch);
+        }
+        getCheckoutBatch.mockResolvedValueOnce(completedBatch);
+        fetchProfileCartData.mockResolvedValue({ cartData: { state: { items: [] }, revision: 5 } });
+
+        try {
+            const { result } = renderHook(() => useBatchCheckoutResult({ batchId: 'batch-delay-20s' }));
+            await act(async () => {});
+            expect(result.current.phase).toBe('unknown');
+
+            for (let i = 0; i < 9; i += 1) {
+                await act(async () => { jest.advanceTimersByTime(2000); });
+                expect(result.current.phase).toBe('awaiting_topup');
+            }
+
+            await act(async () => { jest.advanceTimersByTime(2000); });
+            expect(result.current.phase).toBe('completed');
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });

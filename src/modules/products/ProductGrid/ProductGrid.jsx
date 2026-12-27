@@ -288,7 +288,7 @@ const ProductGrid = ({
                   >
                     <span className={styles.controlInner}>
                       <MapPin size={14} className={styles.controlIcon} aria-hidden="true" />
-                      <span className={styles.originPrefix}>شهر ارسال:</span>
+                      <span className={styles.originPrefix}>منطقه ارسال:</span>
                       <span className={styles.controlValue}>{activeOriginLabel}</span>
                     </span>
                     <ChevronDown
@@ -302,8 +302,8 @@ const ProductGrid = ({
                       type="button"
                       className={styles.originClearBtn}
                       onClick={() => handleSelectOriginOption('')}
-                      aria-label="حذف فیلتر شهر"
-                      title="حذف فیلتر شهر"
+                      aria-label="حذف فیلتر منطقه"
+                      title="حذف فیلتر منطقه"
                     >
                       <X size={13} aria-hidden="true" />
                     </button>
@@ -314,7 +314,7 @@ const ProductGrid = ({
                   <ul
                     className={`${styles.dropdownMenu} ${styles.dropdownMenuEnd}`}
                     role="listbox"
-                    aria-label="انتخاب شهر مبدأ ارسال"
+                    aria-label="انتخاب  منطقه مبدأ ارسال"
                   >
                     <li role="option" aria-selected={!activeOrigin}>
                       <button
@@ -322,7 +322,7 @@ const ProductGrid = ({
                         className={`${styles.dropdownOption} ${!activeOrigin ? styles.dropdownOptionActive : ''}`}
                         onClick={() => handleSelectOriginOption('')}
                       >
-                        <span>همه شهرها</span>
+                        <span>همه</span>
                         {!activeOrigin && <Check size={14} className={styles.optionCheck} aria-hidden="true" />}
                       </button>
                     </li>
@@ -371,10 +371,10 @@ const ProductGrid = ({
           action={
             activeOrigin && typeof onOriginChange === 'function'
               ? {
-                  label: 'حذف فیلتر شهر',
-                  onClick: () => onOriginChange(''),
-                  variant: 'secondary',
-                }
+                label: 'حذف فیلتر شهر',
+                onClick: () => onOriginChange(''),
+                variant: 'secondary',
+              }
               : undefined
           }
         />

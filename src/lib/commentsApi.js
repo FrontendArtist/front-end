@@ -5,6 +5,9 @@
 
 import { apiClient } from './apiClient';
 import { withErrorHandling } from './apiErrorHandler';
+import { CACHE_TAGS } from './cacheTags';
+
+const COMMENTS_CACHE_OPTIONS = { next: { revalidate: 3600, tags: [CACHE_TAGS.comments] } };
 
 // شناسه کاربر تستی (اگر سیستم Auth ندارید)
 const MOCK_USER_ID = 1;
@@ -59,11 +62,12 @@ export async function getComments(entityType, entityId) {
                 'populate[comment_replies][populate][comment_replies][populate][comment_replies][populate][user][fields][0]': 'username',
                 'populate[comment_replies][populate][comment_replies][populate][comment_replies][populate][user][fields][1]': 'documentId',
 
-                'sort': 'createdAt:desc'
+                'sort': 'createdAt:desc',
+                'pagination[pageSize]': '100',
             });
 
             const endpoint = `/api/comments?${queryParams.toString()}`;
-            const response = await apiClient(endpoint);
+            const response = await apiClient(endpoint, COMMENTS_CACHE_OPTIONS);
 
             return formatComments(response.data || []);
         },

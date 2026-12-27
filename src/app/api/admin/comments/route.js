@@ -6,6 +6,8 @@
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { getStrapiBaseUrl } from '@/lib/api';
+import { CACHE_TAGS } from '@/lib/cacheTags';
+import { invalidateCacheTags } from '@/lib/revalidateCache';
 import { NextResponse } from 'next/server';
 
 const STRAPI_API_URL = getStrapiBaseUrl();
@@ -54,6 +56,7 @@ export async function POST(request) {
             );
         }
 
+        invalidateCacheTags([CACHE_TAGS.comments], { immediate: true });
         return NextResponse.json(data, { status: 201 });
     } catch (error) {
         console.error('❌ Proxy POST /api/admin/comments Exception:', error);

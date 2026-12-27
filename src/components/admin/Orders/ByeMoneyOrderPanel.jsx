@@ -36,6 +36,7 @@ import { shippingOriginText } from '@/lib/shippingOrigin';
 import PendingRestockNotice from './PendingRestockNotice';
 import PhysicalCancelFlow from '@/components/physicalCancel/PhysicalCancelFlow';
 import AdminButton from '../Shared/AdminButton';
+import PaymentReference from '@/components/ui/PaymentReference/PaymentReference';
 import styles from './OrdersTable.module.scss';
 
 /**
@@ -117,6 +118,8 @@ export function Timeline({ events, visibleCount = TIMELINE_VISIBLE }) {
                             <ResultBadge result={ev.result} />
                             <span className={styles.timeline__time}>{formatTime(ev.at)}</span>
                         </div>
+                        {ev.clientReferenceCode && <PaymentReference value={ev.clientReferenceCode} label="کد پیگیری" />}
+                        {ev.bankReferenceNumber && <PaymentReference value={ev.bankReferenceNumber} label="مرجع بانکی" />}
                         {ev.details?.length > 0 && (
                             <ul className={styles.timeline__details}>
                                 {ev.details.map((d) => (

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import styles from './SocialMedia.module.scss';
 import { API_BASE_URL } from '@/lib/api';
 import { formatSingleImage } from '@/lib/strapiUtils';
+import { CACHE_TAGS } from '@/lib/cacheTags';
 
 const defaultSocialLinks = [
     {
@@ -34,7 +35,7 @@ const defaultSocialLinks = [
 async function getSocials() {
     try {
         const res = await fetch(`${API_BASE_URL}/api/socials?populate=*`, {
-            next: { revalidate: 86400 }
+            next: { revalidate: 86400, tags: [CACHE_TAGS.socials] }
         });
         
         if (!res.ok) {

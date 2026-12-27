@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
     Activity,
     Users,
@@ -27,6 +27,7 @@ export default function VisitorAnalyticsSection({ initialStats }) {
     const [stats, setStats] = useState(initialStats || null);
     const [isLoading, setIsLoading] = useState(false);
     const [lastRefreshTime, setLastRefreshTime] = useState('');
+    const lastFetchAtRef = useRef(Date.now());
 
     const updateTimeLabel = () => {
         const now = new Date();
@@ -40,6 +41,7 @@ export default function VisitorAnalyticsSection({ initialStats }) {
 
     const fetchLatestStats = useCallback(async (isManual = false) => {
         if (isManual) setIsLoading(true);
+        lastFetchAtRef.current = Date.now();
         try {
             const res = await fetch('/api/admin/visitor-stats');
             if (res.ok) {
@@ -55,14 +57,32 @@ export default function VisitorAnalyticsSection({ initialStats }) {
         }
     }, []);
 
-    // به‌روزرسانی خودکار هر ۳۰ ثانیه برای مانیتور افراد آنلاین
+    // به‌روزرسانی خودکار هر ۳۰ ثانیه فقط وقتی تب فعال است
     useEffect(() => {
         updateTimeLabel();
         const intervalId = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) {
+                return;
+            }
             fetchLatestStats(false);
         }, 30 * 1000);
 
-        return () => clearInterval(intervalId);
+        const handleVisibility = () => {
+            if (typeof document !== 'undefined' && !document.hidden && Date.now() - lastFetchAtRef.current >= 30 * 1000) {
+                fetchLatestStats(false);
+            }
+        };
+
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleVisibility);
+        }
+
+        return () => {
+            clearInterval(intervalId);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleVisibility);
+            }
+        };
     }, [fetchLatestStats]);
 
     const onlineUsers = stats?.onlineUsers ?? 1;

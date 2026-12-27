@@ -25,6 +25,7 @@ export async function GET(request) {
             ? await getByeMoneyOrderCounts(jwt, {
                 q: filters.q,
                 orderSearch: filters.orderSearch,
+                origin: filters.origin,
                 actionCount: filters.tab === 'action' && !filters.view ? list.total : undefined,
             })
             : undefined;

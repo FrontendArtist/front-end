@@ -59,9 +59,17 @@ export async function POST(request) {
         });
         const rawPayload = await response.json();
         if (!response.ok) {
+            const rawCode = typeof rawPayload?.code === 'string' && rawPayload.code.trim()
+                ? rawPayload.code.trim()
+                : ((typeof rawPayload?.error?.code === 'string' && rawPayload.error.code.trim()) ? rawPayload.error.code.trim() : null);
+            const rawLineError = rawPayload?.lineError && typeof rawPayload.lineError === 'object'
+                ? rawPayload.lineError
+                : null;
             const rawReason = (typeof rawPayload?.reason === 'string' && rawPayload.reason.trim())
                 ? rawPayload.reason.trim()
-                : ((typeof rawPayload?.error?.reason === 'string' && rawPayload.error.reason.trim()) ? rawPayload.error.reason.trim() : null);
+                : ((typeof rawPayload?.error?.reason === 'string' && rawPayload.error.reason.trim())
+                    ? rawPayload.error.reason.trim()
+                    : ((typeof rawLineError?.reason === 'string' && rawLineError.reason.trim()) ? rawLineError.reason.trim() : null));
             const rawMessage = rawPayload?.error?.message || rawPayload?.error || rawPayload?.message || 'بررسی قیمت سبد ممکن نیست.';
             const rawText = typeof rawMessage === 'string' ? rawMessage : 'بررسی قیمت سبد ممکن نیست.';
             const shown = buyerFacingText(rawText, rawReason);
@@ -72,10 +80,11 @@ export async function POST(request) {
             ) {
                 console.error('[PREVIEW_SHIPPING_CONFLICT]', response.status, { reason: rawReason, message: rawText });
             }
-            return NextResponse.json(
-                rawReason ? { error: shown, reason: rawReason } : { error: shown },
-                { status: response.status },
-            );
+            const errorBody = { error: shown };
+            if (rawCode) errorBody.code = rawCode;
+            if (rawReason) errorBody.reason = rawReason;
+            if (rawLineError) errorBody.lineError = rawLineError;
+            return NextResponse.json(errorBody, { status: response.status });
         }
         const data = forBuyer(rawPayload);
         return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } });

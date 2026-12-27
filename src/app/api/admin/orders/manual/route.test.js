@@ -141,4 +141,30 @@ describe('GET /api/admin/orders/manual', () => {
         expect(res.status).toBe(200);
         expect(res.body.users).toEqual([]);
     });
+
+    test('deduplicates user courses preferring Published and keeps documentId/publishedAt metadata', async () => {
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => [
+                {
+                    id: 5,
+                    documentId: 'usr-5',
+                    username: 'ali',
+                    courses: [
+                        { id: 10, documentId: 'crs-1', title: 'Draft Title', publishedAt: null },
+                        { id: 11, documentId: 'crs-1', title: 'Published Title', publishedAt: '2026-10-01T00:00:00.000Z' },
+                        { id: 12, documentId: 'crs-draft', title: 'Only Draft', publishedAt: null },
+                    ],
+                },
+            ],
+        });
+        const res = await GET({ url: listUrl });
+        expect(res.status).toBe(200);
+        expect(String(global.fetch.mock.calls[0][0])).toContain('populate[courses][fields][1]=documentId');
+        expect(String(global.fetch.mock.calls[0][0])).toContain('populate[courses][fields][3]=publishedAt');
+        expect(res.body.users[0].courses).toEqual([
+            { id: 11, documentId: 'crs-1', title: 'Published Title', publishedAt: '2026-10-01T00:00:00.000Z', isPublished: true },
+            { id: 12, documentId: 'crs-draft', title: 'Only Draft', publishedAt: null, isPublished: false },
+        ]);
+    });
 });

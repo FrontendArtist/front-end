@@ -15,6 +15,12 @@ const ARTICLE_CARD_FIELDS =
   'fields[0]=title&fields[1]=slug&fields[2]=excerpt&fields[3]=publishedAt&fields[4]=createdAt&fields[5]=updatedAt' +
   '&populate[cover][fields][0]=url&populate[cover][fields][1]=alternativeText&populate[cover][fields][2]=name&populate[cover][fields][3]=formats' +
   '&populate[articles_categories][fields][0]=name&populate[articles_categories][fields][1]=slug';
+const ARTICLE_SINGLE_POPULATE =
+  'populate[cover][fields][0]=url&populate[cover][fields][1]=alternativeText&populate[cover][fields][2]=name&populate[cover][fields][3]=formats' +
+  '&populate[articles_categories][fields][0]=name&populate[articles_categories][fields][1]=slug' +
+  '&populate[tags][fields][0]=name&populate[tags][fields][1]=slug' +
+  '&populate[featured_course]=true' +
+  '&populate[featured_product]=true';
 
 /**
  * واکشی دسته‌بندی‌های مقالات
@@ -89,7 +95,7 @@ export async function getArticleBySlug(slug) {
   return withErrorHandling(
     async () => {
       const response = await apiClient(
-        `/api/articles?status=published&filters[slug][$eq]=${encodeURIComponent(slug)}&populate=*`,
+        `/api/articles?status=published&filters[slug][$eq]=${encodeURIComponent(slug)}&${ARTICLE_SINGLE_POPULATE}`,
         ARTICLE_CACHE_OPTIONS
       );
       const formattedArticles = formatStrapiArticles(response);

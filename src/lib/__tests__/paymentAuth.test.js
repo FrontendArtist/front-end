@@ -23,6 +23,7 @@ test('سشن عمومی فقط فیلدهای ضروری را واکشی می‌
     });
     const session = await authOptions.callbacks.session({ session: { user: {} }, token: { id: 7 } });
     expect(session.user.enrolledCourses).toEqual([9]);
+    expect(session.user.enrolledCourseDocumentIds).toEqual(['doc-9']);
     expect(session.user.enrolledSlugs).toEqual(['course']);
     expect(session.user.enrolledChapters).toEqual([11]);
     expect(session.user.courses).toBeUndefined();
@@ -30,7 +31,27 @@ test('سشن عمومی فقط فیلدهای ضروری را واکشی می‌
     expect(fetch).toHaveBeenCalledTimes(1);
     const fetchedUrl = String(fetch.mock.calls[0][0]);
     expect(fetchedUrl).toContain('populate%5Bcourses%5D%5Bfields%5D%5B0%5D=id');
+    expect(fetchedUrl).toContain('populate%5Bcourses%5D%5Bfields%5D%5B3%5D=publishedAt');
     expect(fetchedUrl).toContain('fields%5B0%5D=id');
+});
+
+test('سشن NextAuth دوره‌های Draft و تکراری را فیلتر و یکتاسازی می‌کند', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true, headers: { get: () => 'application/json' },
+        json: async () => ({
+            courses: [
+                { id: 10, documentId: 'doc-1', slug: 'course-1', publishedAt: null },
+                { id: 11, documentId: 'doc-1', slug: 'course-1', publishedAt: '2026-10-01T00:00:00.000Z' },
+                { id: 12, documentId: 'doc-draft', slug: 'secret-draft', publishedAt: null },
+            ],
+            enrolledChapters: [],
+            role: { id: 1, name: 'Authenticated', type: 'authenticated' },
+        }),
+    });
+    const session = await authOptions.callbacks.session({ session: { user: {} }, token: { id: 7 } });
+    expect(session.user.enrolledCourses).toEqual([11]);
+    expect(session.user.enrolledCourseDocumentIds).toEqual(['doc-1']);
+    expect(session.user.enrolledSlugs).toEqual(['course-1']);
 });
 
 test('پرووایدر گوگل در authOptions وجود ندارد (M20)', () => {

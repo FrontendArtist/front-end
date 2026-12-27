@@ -10,7 +10,7 @@ import {
   Clock,
   FileText,
   Ban,
-  ArrowLeft,
+  Eye,
 } from 'lucide-react';
 import { isSameCartItem } from '@/lib/cartItemIdentity';
 import { checkProductAvailability } from '@/lib/client/productAvailability';
@@ -178,8 +178,8 @@ function ProductAddToCartInner({
       typeof live.stock === 'number'
         ? live.stock
         : typeof effectiveStock === 'number'
-        ? effectiveStock
-        : null;
+          ? effectiveStock
+          : null;
 
     addItem({
       ...productIdentity,
@@ -316,8 +316,8 @@ function ProductAddToCartInner({
           </div>
 
           <Link href="/cart" className={styles.viewCartLink}>
-            <span>مشاهده سبد خرید</span>
-            <ArrowLeft size={16} aria-hidden="true" />
+            <span>سبد خرید</span>
+            <Eye size={16} aria-hidden="true" />
           </Link>
         </div>
       )}

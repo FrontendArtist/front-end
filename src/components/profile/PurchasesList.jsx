@@ -9,6 +9,7 @@ import { fetchProfileCartData } from '@/lib/client/profileClientApi';
 import { isOrderPaid } from '@/lib/constants/orderConstants';
 import { findPurchasedCourseInCatalog, resolvePurchasedCourseHref, resolvePurchasedCourseTitle } from '@/lib/courseTitleUtils';
 import { isChapterOrderItem } from '@/lib/courseAccessUtils';
+import { dedupeCourses } from '@/lib/courseDeduplication';
 import CardSkeletonHorizontal from '@/components/ui/Skeleton/CardSkeletonHorizontal';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
 import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
@@ -184,10 +185,10 @@ export default function PurchasesList() {
     });
 
     // دوره‌های کاربر از سشن و پروفایل (شامل خریدهایی که هنوز سفارش قابل‌نمایش ندارند)
-    const rawUserCourses = [
+    const rawUserCourses = dedupeCourses([
         ...(Array.isArray(session?.user?.courses) ? session.user.courses : []),
         ...(Array.isArray(profileCourses) ? profileCourses : [])
-    ];
+    ], { excludeDrafts: true });
 
     rawUserCourses.forEach(uc => {
         if (!uc) return;

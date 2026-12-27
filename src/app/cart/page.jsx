@@ -30,7 +30,16 @@ import { checkPaymentConnection, invalidatePaymentConnection } from '@/lib/clien
 import { cartItemKey } from '@/lib/cartItemKey';
 import { getCartItemExternalId } from '@/lib/cartItemIdentity';
 import styles from './Cart.module.scss';
-import { prepareCourseCart, getCourseCartId, getExistingCourseCartId, getCourseCart, getActiveCourseCart, adoptActiveCourseCart } from '@/lib/courseCartApi';
+import {
+    prepareCourseCart,
+    getCourseCartId,
+    getExistingCourseCartId,
+    getCourseCart,
+    getActiveCourseCart,
+    adoptActiveCourseCart,
+    getStoredCourseCartReservationId,
+} from '@/lib/courseCartApi';
+import { normalizeNonEmptyUuid } from '@/lib/checkoutReplaceTarget';
 import { cartRowExternalId, previewCourseCart, sameCourseCartPrice } from '@/lib/courseCartPreviewApi';
 import { getWalletBalanceWithByeMoney } from '@/lib/byeMoneyApi';
 import { useAccountOrderItems } from '@/hooks/useAccountOrders';
@@ -46,10 +55,14 @@ import {
     getActiveCheckoutBatch,
     cancelCheckoutBatch,
     hydrateCartItemOrigins,
+    getPendingBatchPayment,
     getBatchReasonMessage,
+    buildReplaceTarget,
+    isTargetReplaceable,
+    matchesActiveBatchSelection,
     ACTIVE_BATCH_STATUSES,
 } from '@/lib/checkoutBatchApi';
-import { startMultiOriginCheckout } from '@/lib/multiOriginCheckoutOrchestrator';
+import { isAmbiguousBatchError, recoverPendingBatchPayment, startMultiOriginCheckout } from '@/lib/multiOriginCheckoutOrchestrator';
 
 function normalizeBatchPreviewData(payload) {
     const quote = payload?.quote || payload;
@@ -116,6 +129,30 @@ function isAddressError(message) {
     );
 }
 
+const SELF_RESERVATION_ERROR_TOKENS = new Set([
+    'STOCK_UNAVAILABLE',
+    'CART_STOCK_UNAVAILABLE',
+    'OUT_OF_STOCK',
+    'INSUFFICIENT_STOCK',
+    'COUPON_INVALID',
+    'CART_COUPON_INVALID',
+    'COUPON_EXHAUSTED',
+    'COUPON_USAGE_LIMIT',
+    'COUPON_MAX_USAGE',
+]);
+
+function isPossibleSelfReservationError(error) {
+    const code = String(error?.code || '').toUpperCase();
+    const reason = String(error?.reason || '').toUpperCase();
+    const lineReason = String(error?.lineError?.reason || '').toUpperCase();
+    if (lineReason === 'SALE_STOPPED' || reason === 'SALE_STOPPED') return false;
+    return SELF_RESERVATION_ERROR_TOKENS.has(code)
+        || SELF_RESERVATION_ERROR_TOKENS.has(reason)
+        || SELF_RESERVATION_ERROR_TOKENS.has(lineReason);
+}
+
+const SELF_RESERVATION_NOTICE = 'به دلیل وجود خرید فعال قبلی، موجودی یا کد تخفیف ممکن است موقتاً رزرو باشد. برای بررسی مجدد و ادامه، «بررسی و ادامه پرداخت» را بزنید.';
+
 function isUnderReviewCart(data) {
     return Boolean(
         data?.isUnderReview ||
@@ -168,9 +205,9 @@ function addressIdentity(address) {
     if (!address || typeof address !== 'object') return null;
     const link = address.cityLink;
     const text = (value) => (typeof value === 'string' ? value.trim() : '');
-    const postal = address.postalCode == null || address.postalCode === '' ? null : text(String(address.postalCode));
+    const postal = address.postalCode == null ? null : text(String(address.postalCode)) || null;
     return JSON.stringify([
-        text(link?.documentId),
+        text(link?.documentId || (typeof link === 'string' ? link : '')),
         text(link?.province?.name) || text(address.province),
         text(link?.name) || text(address.city),
         postal,
@@ -246,6 +283,8 @@ export default function CartPage() {
             paymentLock.current = false;
             setIsProcessing(false);
             setProcessingPhase(null);
+            // بازگشت از درگاه فقط خواندنی است و نشانهٔ ناموفق‌بودن پرداخت نیست.
+            setPreviewRevision((rev) => rev + 1);
         };
         window.addEventListener('pageshow', handlePageShow);
         return () => window.removeEventListener('pageshow', handlePageShow);
@@ -274,20 +313,36 @@ export default function CartPage() {
 
     // آیا محصول فیزیکی نیازمند آدرس پستی در سبد وجود دارد؟
     const hasPhysicalProducts = items.some((item) => item.type === 'product');
-    const [userAddress, setUserAddress] = useState(null);
+    const [addressProfile, setAddressProfile] = useState(null);
+    const [addressRefresh, setAddressRefresh] = useState(0);
+    const addressOwnerKey = JSON.stringify([session?.user?.id, session?.user?.jwt]);
+    const addressReadKey = JSON.stringify([addressOwnerKey, addressRefresh]);
+    const addressOwnerRef = useRef(addressOwnerKey);
+    addressOwnerRef.current = addressOwnerKey;
+    const savedAddressRef = useRef(null);
+    const addressReadPending = hasPhysicalProducts && status === 'authenticated' && addressProfile?.key !== addressReadKey;
+    const addressReadError = hasPhysicalProducts && status === 'authenticated' && addressProfile?.key === addressReadKey && addressProfile.error;
+    const userAddress = addressProfile?.key === addressReadKey ? addressProfile.address : null;
     const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+    const [addressForEdit, setAddressForEdit] = useState(null);
     const [addressModalMode, setAddressModalMode] = useState('edit');
     const [activeBatch, setActiveBatch] = useState(null);
+    const [activeCart, setActiveCart] = useState(null);
     const [isCancellingBatch, setIsCancellingBatch] = useState(false);
     const [pendingReadyBatch, setPendingReadyBatch] = useState(null);
     const [serverBatchRoute, setServerBatchRoute] = useState(false);
     const { groups: cartGroups, isMultiGroup: localIsMultiGroup } = groupCartItems(items);
     const isMultiGroup = localIsMultiGroup || serverBatchRoute;
-    const isPendingReadyCurrent = Boolean(pendingReadyBatch && pendingReadyBatch.key === (preview?.key ?? null));
     const openAddressModal = (mode = 'edit') => {
+        if (addressReadPending || addressReadError) return;
+        setAddressForEdit({ ownerKey: addressOwnerKey, address: userAddress });
         setAddressModalMode(mode);
         setIsAddressModalOpen(true);
     };
+    useEffect(() => {
+        setIsAddressModalOpen(false);
+        if (savedAddressRef.current?.ownerKey !== addressOwnerKey) savedAddressRef.current = null;
+    }, [addressOwnerKey]);
 
     const physicalItemIdsKey = items
         .filter((item) => item.type === 'product')
@@ -313,6 +368,7 @@ export default function CartPage() {
     useEffect(() => {
         if (status !== 'authenticated' || !session?.user?.jwt || typeof fetch !== 'function') {
             setActiveBatch(null);
+            setActiveCart(null);
             return;
         }
         const controller = new AbortController();
@@ -347,20 +403,40 @@ export default function CartPage() {
 
     // دریافت آدرس کاربر از پروفایل در صورت وجود کالای فیزیکی در سبد
     useEffect(() => {
-        if (!hasPhysicalProducts || status !== 'authenticated' || typeof fetch !== 'function') return;
-        let active = true;
-        fetch('/api/profile?include=address')
-            .then((res) => res.json())
-            .then((data) => {
-                if (active && data?.address) {
-                    setUserAddress(data.address);
-                }
+        if (!hasPhysicalProducts || status !== 'authenticated' || typeof fetch !== 'function') {
+            setAddressProfile(null);
+            return;
+        }
+        const controller = new AbortController();
+        fetch('/api/profile?include=address', { cache: 'no-store', signal: controller.signal })
+            .then((res) => {
+                if (!res.ok) throw new Error('profile unavailable');
+                return res.json();
             })
-            .catch(() => {});
+            .then((data) => {
+                if (controller.signal.aborted) return;
+                if (!data || !Object.prototype.hasOwnProperty.call(data, 'address')) {
+                    throw new Error('profile address unavailable');
+                }
+                const address = data.address ?? null;
+                const expected = savedAddressRef.current;
+                if (expected?.ownerKey === addressOwnerKey) {
+                    if (!profileAddressVersion(true, address) || addressIdentity(address) !== expected.identity) {
+                        throw new Error('saved address not yet confirmed');
+                    }
+                    savedAddressRef.current = null;
+                }
+                setAddressProfile({ key: addressReadKey, address });
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setAddressProfile({ key: addressReadKey, error: true, address: null });
+            });
         return () => {
-            active = false;
+            controller.abort();
         };
-    }, [hasPhysicalProducts, status]);
+    }, [hasPhysicalProducts, status, addressReadKey, addressOwnerKey]);
+
+    const reloadAddress = () => setAddressRefresh((value) => value + 1);
 
     // سبد خرید یکپارچه نوری (دوره، فصل و کالای فیزیکی)
     const isCartEligible = items.length > 0 && items.every(item => item.type === 'course' || item.type === 'chapter' || item.type === 'product');
@@ -370,8 +446,11 @@ export default function CartPage() {
         quantity: item.quantity || 1,
     })));
     const couponCode = appliedCoupon?.code || null;
-    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision, isMultiGroup, hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null]);
+    const previewKey = JSON.stringify([session?.user?.id, session?.user?.jwt, itemsKey, couponCode, courseCartRevision, previewRevision, isMultiGroup, hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null, hasPhysicalProducts ? addressReadKey : null]);
     const preview = checkoutPreview?.key === previewKey ? checkoutPreview : null;
+    const addressQuoteMismatch = Boolean(hasPhysicalProducts && profileAddressVersion(true, userAddress) &&
+        preview?.data && preview.data.status !== 'Paid' && preview.data.addressVersion !== userAddress.addressVersion);
+    const isPendingReadyCurrent = Boolean(pendingReadyBatch && pendingReadyBatch.key === (preview?.key ?? null));
     const deliveryAddress = quotedShippingAddress(preview?.data, userAddress);
     const shippingOriginName = quotedShippingOriginText(preview?.data);
     const hasAddressPreviewError = hasPhysicalProducts && isAddressError(preview?.error);
@@ -387,7 +466,7 @@ export default function CartPage() {
     const hasLegacyChapter = items.some(item => item.type === 'chapter' && !item.integrationId && !item.externalCourseId);
     const hasMissingExternalId = items.some((item) => !getCartItemExternalId(item));
     const hasInvalidCartItems = isCartEligible && (hasLegacyChapter || hasMissingExternalId);
-    const isPreviewLoading = isCartEligible && status === 'authenticated' && !preview;
+    const isPreviewLoading = isCartEligible && status === 'authenticated' && !preview && !addressReadError;
     const isCurrentWallet = Boolean(walletPreview && session?.user?.jwt && walletPreview.jwt === session.user.jwt);
     const previewServerBalance = typeof preview?.data?.balanceInNoor === 'number' && Number.isFinite(preview.data.balanceInNoor)
         ? preview.data.balanceInNoor
@@ -422,11 +501,26 @@ export default function CartPage() {
     );
     const reviewNoticeText = useReviewNoticeText(isCartUnderReview);
     const currentPreviewKey = useRef(previewKey);
+    const pendingBatchRetryRef = useRef(null);
+    const lastAttemptCartIdRef = useRef(null);
+    const conflictRefreshSeqRef = useRef(0);
     currentPreviewKey.current = previewKey;
     useEffect(() => {
         currentPreviewKey.current = previewKey;
         return () => { currentPreviewKey.current = null; };
     }, [previewKey]);
+
+    const batchSelectionSignature = JSON.stringify([
+        session?.user?.id ?? null,
+        itemsKey,
+        couponCode ?? null,
+        hasPhysicalProducts ? (userAddress?.addressVersion ?? null) : null,
+    ]);
+    useEffect(() => {
+        if (pendingBatchRetryRef.current && pendingBatchRetryRef.current.selectionKey !== batchSelectionSignature) {
+            pendingBatchRetryRef.current = null;
+        }
+    }, [batchSelectionSignature]);
 
     useEffect(() => {
         setErrorMessage(null);
@@ -474,6 +568,7 @@ export default function CartPage() {
 
     useEffect(() => {
         if (!isCartEligible || status !== 'authenticated') return;
+        if (addressReadPending || addressReadError) return;
         if (!session?.user?.jwt) {
             setCheckoutPreview({ key: previewKey, error: 'نشست شما معتبر نیست. لطفاً دوباره وارد حساب شوید.' });
             return;
@@ -495,6 +590,8 @@ export default function CartPage() {
         const runSingleCartPreview = () => {
             const addressVersion = profileAddressVersion(hasPhysicalProducts, userAddress);
             const existingId = getExistingCourseCartId(session.user.id, null, couponCode, courseCartRevision, parsedItems, addressVersion);
+            let currentActiveCart = activeCart;
+            let currentActiveBatch = activeBatch;
             const loadPreview = async () => {
                 if (existingId) {
                     try {
@@ -508,10 +605,13 @@ export default function CartPage() {
                         if (controller.signal.aborted || error.code !== 'CART_NOT_FOUND') throw error;
                     }
                 }
-                let active = null;
                 if (typeof getActiveCourseCart === 'function') {
                     try {
-                        active = await getActiveCourseCart(session.user.jwt, controller.signal, session.user.id);
+                        const active = await getActiveCourseCart(session.user.jwt, controller.signal, session.user.id);
+                        currentActiveCart = active && ['Preparing', 'Ready', 'AwaitingTopUp'].includes(active.status) ? active : null;
+                        if (!controller.signal.aborted) {
+                            setActiveCart(currentActiveCart);
+                        }
                         if (active && matchesActiveCartSelection(active, parsedItems, couponCode, hasPhysicalProducts, userAddress)) {
                             const isReusableReady = active.status === 'Ready' && new Date(active.expiresAtUtc).getTime() > Date.now();
                             if (isReusableReady || active.status === 'AwaitingTopUp') {
@@ -523,13 +623,9 @@ export default function CartPage() {
                         if (controller.signal.aborted) throw error;
                     }
                 }
-                // آدرس عوض شده ولی اقلام همان است؛ رزرو Ready قبلی موجودی و کوپن را گرفته و پیش‌نمایش استرپی را می‌بندد.
-                const sameSelection = active && matchesActiveCartSelection(active, parsedItems, couponCode, false, userAddress);
-                const addressMatches = !hasPhysicalProducts || matchesActiveCartSelection(active, parsedItems, couponCode, true, userAddress);
-                if (active?.status === 'Ready' && userAddress && sameSelection && !addressMatches) {
-                    await useCartStore.getState().cancelActiveCartBestEffort?.();
-                }
-                return previewCourseCart({ items: parsedItems, couponCode }, session.user.jwt, controller.signal);
+                // پیش‌نمایش و تغییر آدرس فقط خواندنی هستند؛ جایگزینی رزرو فعال فقط با اقدام صریح پرداخت انجام می‌شود.
+                return previewCourseCart({ items: parsedItems, couponCode }, session.user.jwt, controller.signal,
+                    hasPhysicalProducts ? JSON.stringify([addressReadKey, addressVersion]) : null);
             };
             return loadPreview()
                 .then(data => {
@@ -548,23 +644,106 @@ export default function CartPage() {
                             : data,
                     });
                 })
-                .catch(error => {
+                .catch(async error => {
                     if (controller.signal.aborted) return;
                     if (error?.reason === 'MULTIPLE_ORIGINS') {
                         setServerBatchRoute(true);
                         return;
                     }
-                    const message = buyerFacingText(error.message, error.reason);
-                    if (couponCode) {
+                    if (!currentActiveBatch && isPossibleSelfReservationError(error) && typeof getActiveCheckoutBatch === 'function') {
+                        try {
+                            const fetchedBatch = await getActiveCheckoutBatch(controller.signal);
+                            currentActiveBatch = fetchedBatch?.batchId && ACTIVE_BATCH_STATUSES.has(fetchedBatch.status) ? fetchedBatch : null;
+                            if (!controller.signal.aborted) {
+                                setActiveBatch(currentActiveBatch);
+                            }
+                        } catch {
+                            if (controller.signal.aborted) return;
+                        }
+                    }
+                    if (controller.signal.aborted) return;
+                    const activeTarget = currentActiveBatch || currentActiveCart;
+                    const possibleSelfReservation = isTargetReplaceable(activeTarget) && isPossibleSelfReservationError(error);
+                    const message = possibleSelfReservation
+                        ? SELF_RESERVATION_NOTICE
+                        : buyerFacingText(error.message, error.reason);
+                    if (couponCode && !possibleSelfReservation) {
                         useCartStore.setState({ appliedCoupon: null, couponError: message });
                     }
-                    setCheckoutPreview({ key: previewKey, error: message });
+                    setCheckoutPreview({ key: previewKey, error: message, possibleSelfReservation });
                 });
         };
         if (isMultiGroup) {
-            previewCheckoutBatch({ items: parsedItems, couponCode }, controller.signal)
-                .then((payload) => {
-                    if (controller.signal.aborted) return;
+            let currentActiveBatch = activeBatch;
+            let currentActiveCart = activeCart;
+            const loadMultiGroupPreview = async () => {
+                try {
+                    const fetched = await getActiveCheckoutBatch(controller.signal);
+                    if (!controller.signal.aborted) {
+                        currentActiveBatch = fetched?.batchId && ACTIVE_BATCH_STATUSES.has(fetched.status) ? fetched : null;
+                        setActiveBatch(currentActiveBatch);
+                    }
+                } catch {
+                    if (controller.signal.aborted) return null;
+                }
+                if (!currentActiveBatch && typeof getActiveCourseCart === 'function') {
+                    try {
+                        const fetchedCart = await getActiveCourseCart(session.user.jwt, controller.signal, session.user.id);
+                        if (!controller.signal.aborted) {
+                            currentActiveCart = fetchedCart && ['Preparing', 'Ready', 'AwaitingTopUp'].includes(fetchedCart.status) ? fetchedCart : null;
+                            setActiveCart(currentActiveCart);
+                        }
+                    } catch {
+                        if (controller.signal.aborted) return null;
+                    }
+                }
+                if (
+                    currentActiveBatch &&
+                    ['Ready', 'AwaitingTopUp', 'Finalizing'].includes(currentActiveBatch.status) &&
+                    matchesActiveBatchSelection(currentActiveBatch, parsedItems, couponCode, hasPhysicalProducts, userAddress)
+                ) {
+                    const notExpired = currentActiveBatch.status !== 'Ready' ||
+                        !currentActiveBatch.expiresAtUtc ||
+                        new Date(currentActiveBatch.expiresAtUtc).getTime() > Date.now();
+                    if (notExpired) {
+                        const reused = normalizeBatchPreviewData({ route: 'Batch', quote: currentActiveBatch.quote });
+                        if (reused) {
+                            return {
+                                reusedBatch: currentActiveBatch,
+                                data: {
+                                    ...reused,
+                                    status: currentActiveBatch.status,
+                                    batchId: currentActiveBatch.batchId,
+                                    quoteVersion: currentActiveBatch.quoteVersion,
+                                    topUpRequestId: currentActiveBatch.topUpRequestId ?? null,
+                                    topUpStatus: currentActiveBatch.topUpStatus ?? null,
+                                    isExceptionalConfirmation: Boolean(currentActiveBatch.isExceptionalConfirmation),
+                                },
+                            };
+                        }
+                    }
+                }
+                const payload = await previewCheckoutBatch({ items: parsedItems, couponCode }, controller.signal);
+                return { payload };
+            };
+            loadMultiGroupPreview()
+                .then((result) => {
+                    if (controller.signal.aborted || !result) return;
+                    if (result.reusedBatch && result.data) {
+                        if (result.reusedBatch.status === 'Ready') {
+                            setPendingReadyBatch({ key: previewKey, batch: result.reusedBatch });
+                        }
+                        if (couponCode) {
+                            useCartStore.getState().applyCoupon({
+                                code: couponCode,
+                                discountAmount: result.data.couponDiscountInNoor,
+                                awaitingQuote: false,
+                            });
+                        }
+                        setCheckoutPreview({ key: previewKey, data: result.data });
+                        return;
+                    }
+                    const payload = result.payload;
                     if (payload?.route === 'Cart') {
                         setServerBatchRoute(false);
                         return runSingleCartPreview();
@@ -585,30 +764,36 @@ export default function CartPage() {
                 })
                 .catch((error) => {
                     if (controller.signal.aborted) return;
-                    const message = formatBatchErrorWithLines(error, items);
-                    if (couponCode && error?.code === 'COUPON_INVALID') {
+                    const activeTarget = currentActiveBatch || currentActiveCart;
+                    const possibleSelfReservation = isTargetReplaceable(activeTarget) && isPossibleSelfReservationError(error);
+                    const message = possibleSelfReservation
+                        ? SELF_RESERVATION_NOTICE
+                        : formatBatchErrorWithLines(error, items);
+                    if (couponCode && error?.code === 'COUPON_INVALID' && !possibleSelfReservation) {
                         useCartStore.setState({ appliedCoupon: null, couponError: message });
                     }
-                    setCheckoutPreview({ key: previewKey, error: message });
+                    setCheckoutPreview({ key: previewKey, error: message, possibleSelfReservation });
                 });
             return () => controller.abort();
         }
         runSingleCartPreview();
         return () => controller.abort();
-    }, [isCartEligible, itemsKey, couponCode, session?.user?.jwt, status, previewKey, isMultiGroup]);
+    }, [isCartEligible, itemsKey, couponCode, session?.user?.jwt, status, previewKey, isMultiGroup, addressReadPending, addressReadError]);
 
     /**
      * شروع پرداخت برای سبد یکپارچه نوری
      */
-    const handleStartPayment = async (addressOverride = null) => {
+    const handleStartPayment = async () => {
+        if (addressReadPending || addressReadError || addressQuoteMismatch) return;
         if (paymentLock.current) return;
         paymentLock.current = true;
         const paymentKey = previewKey;
-        const candidateAddress = addressOverride || userAddress;
+        const candidateAddress = userAddress;
         const needsAddressPrompt = hasPhysicalProducts && (
             !candidateAddress ||
             !isFullAddressLongEnough(candidateAddress.fullAddress) ||
-            !candidateAddress.recipientName?.trim()
+            !candidateAddress.recipientName?.trim() ||
+            !profileAddressVersion(true, candidateAddress)
         );
         const initialPhase = preview?.data?.status === 'Paid'
             ? 'redirecting'
@@ -630,6 +815,7 @@ export default function CartPage() {
         }
         setErrorMessage(null);
         try {
+            if (status === 'authenticated' && getPendingBatchPayment(session.user.id) && await recoverPendingBatchPayment(session.user.id, router)) return;
             if (status === 'authenticated' && hasOwnedCartItems) {
                 const firstOwned = ownedCartItems[0];
                 const itemName = firstOwned?.title || 'انتخاب‌شده';
@@ -651,20 +837,8 @@ export default function CartPage() {
                 // اگر کالای فیزیکی در سبد است، ابتدا کنترل وجود آدرس کامل بدون ساخت رزرو
                 let paymentAddress = null;
                 if (hasPhysicalProducts) {
-                    let addr = addressOverride || userAddress;
-                    if (!addr || !isFullAddressLongEnough(addr.fullAddress) || !addr.recipientName?.trim()) {
-                        if (typeof fetch === 'function') {
-                            try {
-                                const profileRes = await fetch('/api/profile?include=address');
-                                const profileData = await profileRes.json().catch(() => ({}));
-                                addr = profileData?.address || null;
-                                if (addr) setUserAddress(addr);
-                            } catch {
-                                addr = null;
-                            }
-                        }
-                    }
-                    if (!addr || !isFullAddressLongEnough(addr.fullAddress) || !addr.recipientName?.trim()) {
+                    const addr = userAddress;
+                    if (!addr || !isFullAddressLongEnough(addr.fullAddress) || !addr.recipientName?.trim() || !profileAddressVersion(true, addr)) {
                         paymentLock.current = false;
                         setIsProcessing(false);
                         setProcessingPhase(null);
@@ -675,25 +849,100 @@ export default function CartPage() {
                 }
 
                 if (isMultiGroup) {
+                    lastAttemptCartIdRef.current = null;
                     const payOnlineMulti = effectivePrice > 0 && needsOnlinePayment;
                     const readyBatch = pendingReadyBatch?.key === paymentKey ? pendingReadyBatch.batch : null;
-                    setProcessingPhase(effectivePrice === 0 ? 'free' : payOnlineMulti ? 'gateway' : 'wallet');
-                    const outcome = await startMultiOriginCheckout({
-                        userId: session.user.id,
-                        items: parsedItems,
-                        couponCode,
-                        previewQuote: preview.data?.quote || null,
-                        readyBatch,
-                        router,
-                        payOnline: payOnlineMulti,
-                        onStageChange: (stage) => {
-                            if (currentPreviewKey.current === paymentKey) {
-                                setProcessingPhase(stage);
+                    const activeTarget = activeBatch || activeCart;
+                    const matchesActiveBatch = Boolean(
+                        activeBatch &&
+                        matchesActiveBatchSelection(activeBatch, parsedItems, couponCode, hasPhysicalProducts, paymentAddress),
+                    );
+                    const isReplaceableMatchingAwaitingTopUp = Boolean(
+                        matchesActiveBatch &&
+                        activeBatch.status === 'AwaitingTopUp' &&
+                        isTargetReplaceable(activeBatch),
+                    );
+                    if (
+                        matchesActiveBatch &&
+                        ['Preparing', 'AwaitingTopUp', 'Finalizing'].includes(activeBatch.status) &&
+                        !isReplaceableMatchingAwaitingTopUp
+                    ) {
+                        setProcessingPhase('redirecting');
+                        router.push(`/checkout/result?source=noor&batchId=${encodeURIComponent(activeBatch.batchId)}`);
+                        return;
+                    }
+                    const currentSelectionKey = JSON.stringify([
+                        session.user.id ?? null,
+                        itemsKey,
+                        couponCode ?? null,
+                        profileAddressVersion(hasPhysicalProducts, paymentAddress),
+                    ]);
+                    const retryAttempt = !readyBatch &&
+                        pendingBatchRetryRef.current?.selectionKey === currentSelectionKey
+                        ? pendingBatchRetryRef.current
+                        : null;
+                    let replaceTarget = retryAttempt?.replaceTarget ?? null;
+                    let batchIdOverride = retryAttempt?.batchId ?? null;
+                    if (!readyBatch && !retryAttempt && activeTarget) {
+                        const isDifferentBatch = Boolean(activeBatch && !matchesActiveBatch);
+                        const isActiveCartToBatch = Boolean(!activeBatch && activeCart);
+                        if (isDifferentBatch || isActiveCartToBatch || isReplaceableMatchingAwaitingTopUp) {
+                            if (!isTargetReplaceable(activeTarget)) {
+                                if (activeBatch?.batchId) {
+                                    setProcessingPhase('redirecting');
+                                    router.push(`/checkout/result?source=noor&batchId=${encodeURIComponent(activeBatch.batchId)}`);
+                                    return;
+                                }
+                                throw new Error('پرداخت قبلی شما در حال بررسی یا نهایی‌سازی است. لطفاً وضعیت آن را در صفحه نتیجه پیگیری کنید.');
                             }
-                        },
-                    });
+                            replaceTarget = buildReplaceTarget(activeTarget);
+                            if (!replaceTarget) {
+                                throw new Error('نسخه خرید فعال در دسترس نیست. لطفاً وضعیت سبد را دوباره بررسی کنید.');
+                            }
+                        }
+                    }
+                    if (!retryAttempt) {
+                        pendingBatchRetryRef.current = null;
+                    }
+                    setProcessingPhase(effectivePrice === 0 ? 'free' : payOnlineMulti ? 'gateway' : 'wallet');
+                    let outcome;
+                    try {
+                        outcome = await startMultiOriginCheckout({
+                            userId: session.user.id,
+                            items: parsedItems,
+                            couponCode,
+                            previewQuote: preview.data?.quote || null,
+                            readyBatch,
+                            replaceTarget,
+                            batchIdOverride,
+                            forceFreshBatchId: Boolean(replaceTarget && !batchIdOverride),
+                            router,
+                            payOnline: payOnlineMulti,
+                            onStageChange: (stage) => {
+                                if (currentPreviewKey.current === paymentKey) {
+                                    setProcessingPhase(stage);
+                                }
+                            },
+                        });
+                    } catch (batchErr) {
+                        if (batchErr?.ambiguous || isAmbiguousBatchError(batchErr)) {
+                            if (batchErr?.batchId) {
+                                pendingBatchRetryRef.current = {
+                                    selectionKey: currentSelectionKey,
+                                    batchId: batchErr.batchId,
+                                    replaceTarget,
+                                };
+                            }
+                        } else {
+                            pendingBatchRetryRef.current = null;
+                        }
+                        throw batchErr;
+                    }
+                    pendingBatchRetryRef.current = null;
                     if (currentPreviewKey.current !== paymentKey) return;
                     if (outcome?.quoteChanged && outcome.batch) {
+                        setActiveBatch(outcome.batch);
+                        setActiveCart(null);
                         setPendingReadyBatch({ key: paymentKey, batch: outcome.batch });
                         const updatedPreview = normalizeBatchPreviewData({
                             route: 'Batch',
@@ -714,6 +963,7 @@ export default function CartPage() {
                     }
                     if (outcome?.terminal && outcome.batch) {
                         setPendingReadyBatch(null);
+                        setActiveBatch(null);
                         setErrorMessage(
                             getBatchReasonMessage(outcome.batch.reasonCode) ||
                             'این درخواست خرید بسته شده است. لطفاً سبد را بررسی و دوباره تلاش کنید.'
@@ -727,23 +977,70 @@ export default function CartPage() {
                 const externalCourseIds = parsedItems
                     .filter(i => i.type === 'course' || i.type === 'course_chapter')
                     .map(i => i.externalId);
+                const nextCartId = getCourseCartId(
+                    session.user.id,
+                    externalCourseIds,
+                    couponCode,
+                    courseCartRevision,
+                    parsedItems,
+                    profileAddressVersion(hasPhysicalProducts, paymentAddress),
+                );
+                lastAttemptCartIdRef.current = nextCartId;
+                const sameCartCandidate = preview?.data?.cartId === nextCartId
+                    ? preview.data
+                    : (activeCart?.cartId === nextCartId ? activeCart : null);
+                const sameCartExpired = Boolean(
+                    sameCartCandidate &&
+                    ['Preparing', 'Ready'].includes(sameCartCandidate.status) &&
+                    sameCartCandidate.expiresAtUtc &&
+                    new Date(sameCartCandidate.expiresAtUtc).getTime() <= Date.now(),
+                );
+                const needsSameCartExpectedVersion = Boolean(
+                    sameCartCandidate &&
+                    (sameCartCandidate.status === 'AwaitingTopUp' ||
+                        sameCartCandidate.status === 'Failed' ||
+                        sameCartCandidate.status === 'Expired' ||
+                        sameCartExpired),
+                );
+                const expectedReservationId = needsSameCartExpectedVersion
+                    ? (normalizeNonEmptyUuid(sameCartCandidate?.reservationId) || getStoredCourseCartReservationId(nextCartId))
+                    : null;
+                let cartReplaceTarget = null;
+                const activeCartTarget = activeBatch || (activeCart && activeCart.cartId !== nextCartId ? activeCart : null);
+                if (activeCartTarget) {
+                    if (!isTargetReplaceable(activeCartTarget)) {
+                        if (activeBatch?.batchId) {
+                            setProcessingPhase('redirecting');
+                            router.push(`/checkout/result?source=noor&batchId=${encodeURIComponent(activeBatch.batchId)}`);
+                            return;
+                        }
+                        throw new Error('پرداخت قبلی شما در حال بررسی یا نهایی‌سازی است. لطفاً وضعیت آن را در صفحه نتیجه پیگیری کنید.');
+                    }
+                    cartReplaceTarget = buildReplaceTarget(activeCartTarget);
+                    if (!cartReplaceTarget) {
+                        throw new Error('نسخه خرید فعال در دسترس نیست. لطفاً وضعیت سبد را دوباره بررسی کنید.');
+                    }
+                }
                 const data = await prepareCourseCart({
-                    cartId: getCourseCartId(
-                        session.user.id,
-                        externalCourseIds,
-                        couponCode,
-                        courseCartRevision,
-                        parsedItems,
-                        profileAddressVersion(hasPhysicalProducts, paymentAddress),
-                    ),
+                    cartId: nextCartId,
                     items: parsedItems,
                     externalCourseIds,
                     couponCode,
+                    ...(expectedReservationId ? { expectedReservationId } : {}),
+                    replaceTarget: cartReplaceTarget,
                 }, session.user.jwt);
+                if (cartReplaceTarget && currentPreviewKey.current === paymentKey) {
+                    setActiveBatch(null);
+                    setActiveCart(data);
+                }
                 if (currentPreviewKey.current !== paymentKey) return;
                 if (data.status === 'Paid') {
                     setProcessingPhase('redirecting');
                     router.push('/checkout/result?source=noor&cartId=' + encodeURIComponent(data.cartId));
+                    return;
+                }
+                if (hasPhysicalProducts && data.addressVersion !== profileAddressVersion(true, paymentAddress)) {
+                    reloadAddress();
                     return;
                 }
                 const isDataPayable = data.status === 'Ready' || data.status === 'AwaitingTopUp' || isUnderReviewCart(data);
@@ -795,21 +1092,47 @@ export default function CartPage() {
             if (['RESERVATION_EXPIRED', 'QUOTE_CHANGED', 'ADDRESS_CHANGED', 'STOCK_UNAVAILABLE', 'ITEM_UNAVAILABLE', 'COUPON_INVALID', 'ROUTE_CHANGED'].includes(err?.code)) {
                 setPendingReadyBatch(null);
             }
-            if (err?.code === 'ACTIVE_CHECKOUT') {
+            if (err?.code === 'ACTIVE_CHECKOUT' || err?.code === 'BATCH_CONFLICT' || err?.code === 'CART_CONFLICT') {
+                const refreshSeq = ++conflictRefreshSeqRef.current;
+                const isStaleRefresh = () => currentPreviewKey.current !== paymentKey || conflictRefreshSeqRef.current !== refreshSeq;
                 getActiveCheckoutBatch().then((b) => {
-                    if (b?.batchId && ACTIVE_BATCH_STATUSES.has(b.status)) setActiveBatch(b);
+                    if (isStaleRefresh()) return;
+                    setActiveBatch(b?.batchId && ACTIVE_BATCH_STATUSES.has(b.status) ? b : null);
                 }).catch(() => {});
+                if (typeof getActiveCourseCart === 'function' && session?.user?.jwt) {
+                    getActiveCourseCart(session.user.jwt, undefined, session.user.id).then((c) => {
+                        if (isStaleRefresh()) return;
+                        setActiveCart(c && ['Preparing', 'Ready', 'AwaitingTopUp'].includes(c.status) ? c : null);
+                    }).catch(() => {});
+                }
+                const conflictCartId = lastAttemptCartIdRef.current;
+                if (err?.code === 'CART_CONFLICT' && conflictCartId && typeof getCourseCart === 'function' && session?.user?.jwt) {
+                    getCourseCart(conflictCartId, session.user.jwt).then((freshCart) => {
+                        if (isStaleRefresh() || !freshCart) return;
+                        if (!['Preparing', 'Ready', 'AwaitingTopUp'].includes(freshCart.status)) return;
+                        setActiveCart(freshCart);
+                        setCheckoutPreview({
+                            key: paymentKey,
+                            data: freshCart && typeof freshCart === 'object'
+                                ? { ...freshCart, shippingRuleLabel: buyerFacingText(freshCart.shippingRuleLabel) }
+                                : freshCart,
+                        });
+                    }).catch(() => {});
+                }
             }
             if (err?.code === 'ROUTE_CHANGED') {
                 setServerBatchRoute(true);
             }
+            const isTransientUnavailable = err?.status === 503 || err?.code === 'CART_UNAVAILABLE' || err?.code === 'BATCH_UNAVAILABLE';
             setErrorMessage(
-                cartStockErrorMessage(err, items) ||
-                (err?.code && (Array.isArray(err.lines) && err.lines.length > 0 || err.code !== 'CART_STOCK_UNAVAILABLE')
-                    ? formatBatchErrorWithLines(err, items)
-                    : null) ||
-                buyerFacingText(err.message, err.reason) ||
-                'خطا در فرآیند پرداخت. لطفاً مجدداً تلاش کنید.'
+                isTransientUnavailable
+                    ? (getBatchReasonMessage(err?.code) || 'ارتباط با سامانه مالی موقتاً برقرار نشد. لطفاً لحظاتی بعد دوباره تلاش کنید.')
+                    : (cartStockErrorMessage(err, items) ||
+                        (err?.code && (Array.isArray(err.lines) && err.lines.length > 0 || err.code !== 'CART_STOCK_UNAVAILABLE')
+                            ? formatBatchErrorWithLines(err, items)
+                            : null) ||
+                        buyerFacingText(err.message, err.reason) ||
+                        'خطا در فرآیند پرداخت. لطفاً مجدداً تلاش کنید.')
             );
         } finally {
             paymentLock.current = false;
@@ -841,27 +1164,13 @@ export default function CartPage() {
     };
 
     /**
-     * ثبت موفق آدرس از درون مدال و ادامهٔ خودکار پرداخت
+     * پس از ذخیره، پروفایل و مبلغ را بازخوانی می‌کنیم؛ پرداخت نیازمند اقدام دوباره است.
      */
     const handleAddressSuccess = (savedAddr) => {
-        const shouldContinueCheckout = addressModalMode === 'checkout';
+        if (addressOwnerRef.current !== addressOwnerKey) return;
         setIsAddressModalOpen(false);
-        const previousIdentity = addressIdentity(userAddress);
-        const nextIdentity = addressIdentity(savedAddr);
-        const addressChanged = hasPhysicalProducts && previousIdentity !== nextIdentity;
-        const continueWithAddress = async () => {
-            if (addressChanged) {
-                await useCartStore.getState().cancelActiveCartBestEffort?.();
-            }
-            setUserAddress(savedAddr);
-            setPreviewRevision((rev) => rev + 1);
-            if (shouldContinueCheckout) {
-                setTimeout(() => {
-                    handleStartPayment(savedAddr);
-                }, 50);
-            }
-        };
-        void continueWithAddress();
+        savedAddressRef.current = { ownerKey: addressOwnerKey, identity: addressIdentity(savedAddr) };
+        reloadAddress();
     };
 
     /**
@@ -1155,7 +1464,7 @@ export default function CartPage() {
                             <div className={styles.activeBatchInfo}>
                                 <strong>
                                     {activeBatch.status === 'AwaitingTopUp'
-                                        ? 'پرداخت قبلی شما در انتظار تأیید بانکی است'
+                                        ? 'پرداخت قبلی شما هنوز تأیید نشده است'
                                         : activeBatch.status === 'Finalizing'
                                             ? 'سفارش‌های خرید قبلی در حال ثبت نهایی هستند'
                                             : activeBatch.status === 'Ready'
@@ -1163,9 +1472,9 @@ export default function CartPage() {
                                                 : 'درخواست خرید قبلی شما در حال آماده‌سازی است'}
                                 </strong>
                                 <span>
-                                    {activeBatch.status === 'Ready' || activeBatch.status === 'Preparing'
-                                        ? 'می‌توانید وضعیت را مشاهده کنید یا از آن انصراف دهید.'
-                                        : 'برای جلوگیری از خرید تکراری، وضعیت پرداخت قبلی را مشاهده کنید.'}
+                                    {activeBatch.status === 'Finalizing'
+                                        ? 'برای جلوگیری از خرید تکراری، وضعیت پرداخت قبلی را مشاهده کنید.'
+                                        : 'می‌توانید وضعیت آن را ببینید یا با «بررسی و ادامه پرداخت» خرید جدید را آغاز کنید.'}
                                 </span>
                             </div>
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1331,11 +1640,13 @@ export default function CartPage() {
                                         <span>
                                             {isCartUnderReview
                                                 ? reviewNoticeText
-                                                : 'پرداخت قبلی شما ناتمام ماند یا لغو شد. در صورتی که وجه از حسابتان کسر نشده است، می‌توانید مجدداً پرداخت را انجام دهید.'}
+                                                : 'پرداخت قبلی شما هنوز تأیید نشده است. اگر از درگاه بازگشته‌اید، ممکن است وضعیت آن در حال بررسی باشد.'}
                                         </span>
                                         <div className={styles.awaitingTopUpLinkWrap}>
                                             <Link
-                                                href={`/checkout/result?source=noor&cartId=${encodeURIComponent(preview.data.cartId)}`}
+                                                href={preview.data.batchId && !preview.data.cartId
+                                                    ? `/checkout/result?batchId=${encodeURIComponent(preview.data.batchId)}`
+                                                    : `/checkout/result?source=noor&cartId=${encodeURIComponent(preview.data.cartId)}`}
                                                 className={styles.awaitingTopUpLink}
                                             >
                                                 پیگیری و استعلام وضعیت پرداخت قبلی
@@ -1353,7 +1664,7 @@ export default function CartPage() {
                         )}
 
                         {/* آدرس تحویل و مبدأ ارسال سفارش فیزیکی */}
-                        {hasPhysicalProducts && (deliveryAddress?.fullAddress || shippingOriginName || (status === 'authenticated' && hasAddressPreviewError)) && (
+                        {hasPhysicalProducts && !addressReadPending && !addressReadError && (deliveryAddress?.fullAddress || shippingOriginName || (status === 'authenticated' && hasAddressPreviewError)) && (
                             <div className={styles.shippingSection}>
                                 {deliveryAddress?.fullAddress ? (
                                     <div className={styles.addressSummaryCard}>
@@ -1566,7 +1877,7 @@ export default function CartPage() {
                                 </div>
                             )}
 
-                            {errorMessage && errorMessage !== preview?.error && !hasAddressPaymentError && (
+                            {errorMessage && String(errorMessage).trim() !== String(preview?.error || '').trim() && !hasAddressPaymentError && (
                                 <div
                                     className={`${styles.cartErrorMessage} ${errorMessage.includes('فیلترشکن') ? styles.vpnError : ''}`}
                                     role="alert"
@@ -1620,6 +1931,11 @@ export default function CartPage() {
                                 </div>
                             )}
 
+                            {(addressReadError || addressQuoteMismatch) && (
+                                <div className={styles.cartErrorMessage} role="alert">
+                                    آدرس و مبلغ ارسال هنوز همگام نشده‌اند. لطفاً اطلاعات را دوباره بررسی کنید.
+                                </div>
+                            )}
                             {/* دکمه پرداخت یا ادامه تسویه حساب */}
                             {(() => {
                                 const freeActionLabel = !hasPhysicalProducts
@@ -1645,14 +1961,15 @@ export default function CartPage() {
                                                         : processingPhase === 'gateway'
                                                             ? 'در حال اتصال به درگاه پرداخت...'
                                                             : 'در حال پردازش سفارش...';
+                                const addressNeedsRetry = addressReadError || addressQuoteMismatch;
                                 const isButtonDisabled = isProcessing ||
                                     status === 'loading' ||
                                     !isCartEligible ||
                                     hasInvalidCartItems ||
                                     hasOwnedCartItems ||
                                     isPreviewLoading ||
-                                    (isWalletLoading && effectivePrice > 0 && !isRetryOnlineCart) ||
-                                    (couponPending && !(isCartEligible && preview?.error));
+                                    (!addressNeedsRetry && isWalletLoading && effectivePrice > 0 && !isRetryOnlineCart) ||
+                                    (!addressNeedsRetry && couponPending && !(isCartEligible && preview?.error));
 
                                 const buttonLabel = isProcessing
                                     ? processingLabel
@@ -1668,6 +1985,8 @@ export default function CartPage() {
                                                         ? 'حذف قلم نامعتبر برای ادامه'
                                                         : isPreviewLoading
                                                             ? 'در حال بررسی قیمت...'
+                                                            : addressNeedsRetry
+                                                                    ? 'بررسی مجدد آدرس'
                                                             : hasAddressPreviewError
                                                                 ? `${addressActionLabel} و ادامه پرداخت`
                                                                 : isCartEligible && preview?.error
@@ -1695,6 +2014,10 @@ export default function CartPage() {
                                             if (status === 'loading') return;
                                             if (status !== 'authenticated') {
                                                 openAuthModal();
+                                                return;
+                                            }
+                                            if (addressReadError || addressQuoteMismatch) {
+                                                reloadAddress();
                                                 return;
                                             }
                                             if (hasAddressPreviewError) {
@@ -1727,9 +2050,10 @@ export default function CartPage() {
             </div>
             </div>
             <AddressModal
-                isOpen={isAddressModalOpen}
+                isOpen={isAddressModalOpen && addressForEdit?.ownerKey === addressOwnerKey}
                 onClose={() => setIsAddressModalOpen(false)}
-                initialAddress={userAddress}
+                key={addressOwnerKey}
+                initialAddress={addressForEdit?.address ?? null}
                 onSuccess={handleAddressSuccess}
                 submitLabel={addressModalMode === 'checkout' ? 'ثبت آدرس و ادامه پرداخت' : 'ذخیره آدرس'}
             />

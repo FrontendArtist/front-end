@@ -1,4 +1,5 @@
 import { adminFetch } from './adminFetch';
+import { fetchPublishedMapForItems } from './adminPublishedMap';
 
 export async function getTotalProductsCount(jwt) {
     const data = await adminFetch('/api/products?pagination[limit]=1', jwt);
@@ -12,23 +13,12 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
 
     const endpointDraft =
         `/api/products?populate[images][fields][0]=url&populate[images][fields][1]=name&populate[images][fields][2]=id&populate[images][fields][3]=documentId&populate[categories][fields][0]=name&populate[categories][fields][1]=documentId&populate[tags][fields][0]=name&populate[tags][fields][1]=documentId&populate[variants][fields][0]=integrationId&populate[variants][fields][1]=title&populate[variants][fields][2]=price&populate[variants][fields][3]=stock&sort=createdAt:desc&${paginationQuery}&status=draft`;
-    const endpointPub = `/api/products?fields[0]=documentId&fields[1]=publishedAt&pagination[limit]=500&status=published`;
 
-    const [data, pubData] = await Promise.all([
-        adminFetch(endpointDraft, jwt),
-        adminFetch(endpointPub, jwt),
-    ]);
+    const data = await adminFetch(endpointDraft, jwt);
 
     if (!data) return { products: [], meta: null, error: true };
 
-    const publishedMap = new Map();
-    if (pubData?.data && Array.isArray(pubData.data)) {
-        pubData.data.forEach((p) => {
-            const attrs = p.attributes || p;
-            const docId = p.documentId || String(p.id);
-            publishedMap.set(docId, attrs.publishedAt || attrs.createdAt || true);
-        });
-    }
+    const publishedMap = await fetchPublishedMapForItems('/api/products', data.data, jwt);
 
     const products = (data.data || []).map((item) => {
         const attrs = item.attributes || item;
@@ -240,24 +230,12 @@ export async function getAdminShippingOrigins(jwt) {
 export async function getAdminSortableProducts(jwt) {
     const endpointDraft =
         '/api/products?populate[images][fields][0]=url&populate[images][fields][1]=name&populate[categories][fields][0]=name&populate[variants][fields][0]=stock&populate[variants][fields][1]=isAvailable&populate[variants][fields][2]=price&sort[0]=displayOrder:asc&sort[1]=createdAt:desc&pagination[limit]=500&status=draft';
-    const endpointPub =
-        '/api/products?fields[0]=documentId&fields[1]=publishedAt&pagination[limit]=500&status=published';
 
-    const [data, pubData] = await Promise.all([
-        adminFetch(endpointDraft, jwt),
-        adminFetch(endpointPub, jwt),
-    ]);
+    const data = await adminFetch(endpointDraft, jwt);
 
     if (!data) return { products: [], error: true };
 
-    const publishedMap = new Map();
-    if (pubData?.data && Array.isArray(pubData.data)) {
-        pubData.data.forEach((p) => {
-            const attrs = p.attributes || p;
-            const docId = p.documentId || String(p.id);
-            publishedMap.set(docId, attrs.publishedAt || attrs.createdAt || true);
-        });
-    }
+    const publishedMap = await fetchPublishedMapForItems('/api/products', data.data, jwt);
 
     const products = (data.data || []).map((item) => {
         const attrs = item.attributes || item;

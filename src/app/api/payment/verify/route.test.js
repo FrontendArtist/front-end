@@ -96,6 +96,25 @@ beforeEach(() => {
 });
 
 describe('SEP TopUp Verification Flow', () => {
+  test.each(['missing', 'unavailable'])('top-up lookup %s remains pending without falling into legacy order verification', async (mode) => {
+    if (mode === 'missing') findAttempt.mockResolvedValueOnce(null);
+    else findAttempt.mockRejectedValueOnce(new Error('Strapi unavailable'));
+    const response = await callback();
+    expect(new URL(response.url).searchParams.get('status')).toBe('pending_sync');
+    expect(verifySepTransaction).not.toHaveBeenCalled();
+    expect(reverseSepTransaction).not.toHaveBeenCalled();
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
+  });
+
+  test('transient bank verification keeps the top-up identifier and returns pending', async () => {
+    verifySepTransaction.mockResolvedValue({ success: false, resultCode: -999 });
+    const response = await callback();
+    const query = new URL(response.url).searchParams;
+    expect(query.get('status')).toBe('pending_sync');
+    expect(query.get('topUpId')).toBe(attempt.topUpRequestId);
+    expect(reverseSepTransaction).not.toHaveBeenCalled();
+  });
+
   test('verified payment confirms the matching TopUp once', async () => {
     verifySepTransaction.mockResolvedValue({
       success: true,
@@ -110,7 +129,7 @@ describe('SEP TopUp Verification Flow', () => {
     expect(redirectUrl.searchParams.get('topUpId')).toBe(attempt.topUpRequestId);
     expect(redirectUrl.searchParams.get('traceNo')).toBe('BANK-TRACE');
     expect(redirectUrl.searchParams.get('refNum')).toBeNull();
-    expect(claimAttempt).toHaveBeenCalledWith(attempt.resNum);
+    expect(claimAttempt).toHaveBeenCalledWith(attempt.resNum, expect.any(String));
     expect(recordGatewayOutcome).toHaveBeenCalledWith(expect.anything(),
       expect.objectContaining({ stage: 'verify', kind: 'Verified', bankTransactionId: 'BANK-REF',
         bankReferenceNumber: 'BANK-RRN', originalAmountRial: 10000, affectiveAmountRial: 10000 }));
@@ -153,7 +172,7 @@ describe('SEP TopUp Verification Flow', () => {
 
     const response = await GET(getReq);
 
-    expect(new URL(response.url).searchParams.get('status')).toBe('failed');
+    expect(new URL(response.url).searchParams.get('status')).toBe('pending_sync');
     expect(updateAttempt).not.toHaveBeenCalled();
     expect(cancelGatewayTopUp).not.toHaveBeenCalled();
     expect(verifySepTransaction).not.toHaveBeenCalled();
@@ -224,7 +243,7 @@ describe('SEP TopUp Verification Flow', () => {
       ['RefNum', 'SUSPICIOUS-REF'],
     ]);
 
-    expect(new URL(response.url).searchParams.get('status')).toBe('failed');
+    expect(new URL(response.url).searchParams.get('status')).toBe('financial_review');
     expect(cancelGatewayTopUp).not.toHaveBeenCalled();
     expect(updateAttempt).toHaveBeenCalledWith(
       expect.anything(),
@@ -242,7 +261,7 @@ describe('SEP TopUp Verification Flow', () => {
 
     const response = await callback();
 
-    expect(new URL(response.url).searchParams.get('status')).toBe('failed');
+    expect(new URL(response.url).searchParams.get('status')).toBe('financial_review');
     expect(deliverGatewayOutcome).toHaveBeenCalled();
     expect(updateAttempt).toHaveBeenCalledWith(
       expect.anything(),
@@ -288,7 +307,7 @@ describe('SEP TopUp Verification Flow', () => {
 
     const response = await callback();
 
-    expect(new URL(response.url).searchParams.get('status')).toBe('failed');
+    expect(new URL(response.url).searchParams.get('status')).toBe('financial_review');
     expect(deliverGatewayOutcome).toHaveBeenCalled();
     expect(updateAttempt).toHaveBeenCalledWith(
       expect.anything(),
@@ -377,7 +396,7 @@ describe('SEP TopUp Verification Flow', () => {
 
     const response = await callback();
 
-    expect(new URL(response.url).searchParams.get('status')).toBe('failed');
+    expect(new URL(response.url).searchParams.get('status')).toBe('financial_review');
     expect(confirmGatewayTopUp).not.toHaveBeenCalled();
     expect(reverseSepTransaction).not.toHaveBeenCalled();
     expect(updateAttempt).toHaveBeenCalledWith(
@@ -385,7 +404,7 @@ describe('SEP TopUp Verification Flow', () => {
       expect.objectContaining({ status: 'financial_review', lastError: errorCode })
     );
   });
-  test('bank resultCode -6 notifies ByeMoney and redirects with status failed', async () => {
+  test('bank resultCode -6 notifies ByeMoney and redirects with status financial_review', async () => {
     verifySepTransaction.mockResolvedValue({
       success: false,
       resultCode: -6,
@@ -394,7 +413,7 @@ describe('SEP TopUp Verification Flow', () => {
 
     const response = await callback();
 
-    expect(new URL(response.url).searchParams.get('status')).toBe('failed');
+    expect(new URL(response.url).searchParams.get('status')).toBe('financial_review');
     expect(deliverGatewayOutcome).toHaveBeenCalledWith(expect.objectContaining({
       result: expect.objectContaining({
         kind: 'Unknown',
@@ -409,7 +428,7 @@ describe('SEP TopUp Verification Flow', () => {
     expect(confirmGatewayTopUp).not.toHaveBeenCalled();
   });
 
-  test('delivery failure for negative verify code marks pending_sync and redirects with status failed', async () => {
+  test('delivery failure for negative verify code marks pending_sync and redirects with status pending_sync', async () => {
     verifySepTransaction.mockResolvedValue({
       success: false,
       resultCode: -6,
@@ -419,7 +438,7 @@ describe('SEP TopUp Verification Flow', () => {
 
     const response = await callback();
 
-    expect(new URL(response.url).searchParams.get('status')).toBe('failed');
+    expect(new URL(response.url).searchParams.get('status')).toBe('pending_sync');
     expect(updateAttempt).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ status: 'pending_sync', lastError: 'VERIFY_-6' })

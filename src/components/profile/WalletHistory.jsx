@@ -11,6 +11,7 @@ import LightTopUpModal from '@/components/ui/LightTopUpModal/LightTopUpModal';
 import NoorRateBadge from '@/components/ui/NoorRateBadge/NoorRateBadge';
 import StatusMessage from '@/components/ui/StatusMessage/StatusMessage';
 import styles from './WalletHistory.module.scss';
+import PaymentReference from '@/components/ui/PaymentReference/PaymentReference';
 
 const PAGE_SIZE = 20;
 
@@ -217,6 +218,9 @@ export default function WalletHistory() {
                                                     </>
                                                 )}
                                             </span>
+                                            {item.type === 'TopUp' && item.paymentMethod === 'Gateway' && item.clientReferenceCode && (
+                                                <PaymentReference value={item.clientReferenceCode} label="کد پیگیری" />
+                                            )}
                                         </div>
                                         <span className={`${styles.wallet__amount} ${isCredit ? styles.wallet__credit : styles.wallet__debit}`}>
                                             <span dir="ltr">{`${isCredit ? '+' : '−'}${formatNoor(amount)}`}</span>

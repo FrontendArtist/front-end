@@ -1,4 +1,5 @@
 import { adminFetch } from './adminFetch';
+import { fetchPublishedMapForItems } from './adminPublishedMap';
 
 export async function getAdminCoursesAll(jwt, { page, pageSize, start, limit = 20 } = {}) {
     let paginationQuery = '';
@@ -12,24 +13,12 @@ export async function getAdminCoursesAll(jwt, { page, pageSize, start, limit = 2
 
     const endpointDraft =
         `/api/courses?populate[media][fields][0]=url&populate[media][fields][1]=name&sort=createdAt:desc&${paginationQuery}&status=draft`;
-    const endpointPub =
-        `/api/courses?fields[0]=documentId&fields[1]=publishedAt&pagination[limit]=500&status=published`;
 
-    const [data, pubData] = await Promise.all([
-        adminFetch(endpointDraft, jwt),
-        adminFetch(endpointPub, jwt),
-    ]);
+    const data = await adminFetch(endpointDraft, jwt);
 
     if (!data) return { courses: [], meta: null, error: true };
 
-    const publishedMap = new Map();
-    if (pubData?.data && Array.isArray(pubData.data)) {
-        pubData.data.forEach((p) => {
-            const attrs = p.attributes || p;
-            const docId = p.documentId || String(p.id);
-            publishedMap.set(docId, attrs.publishedAt || attrs.createdAt || true);
-        });
-    }
+    const publishedMap = await fetchPublishedMapForItems('/api/courses', data.data, jwt);
 
     const courses = (data.data || []).map((item) => {
         const attrs = item.attributes || item;

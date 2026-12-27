@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { isSameCartItem, deduplicateCartItems, getCartItemExternalId } from '@/lib/cartItemIdentity';
 import { isSameCartKey, cartItemType } from '@/lib/cartItemKey';
 import { persist } from 'zustand/middleware';
+import { rebaseCartItems, readGuestCart, saveGuestEdit } from '@/lib/cartSyncMerge';
 import { removeOrderItems } from '@/lib/cartRecovery';
 import { cancelOrdersAfterRemoval } from '@/lib/client/cartRemovalApi';
 import { cancelActiveCourseCart, hasActiveCourseCart } from '@/lib/courseCartApi';
@@ -17,6 +18,64 @@ async function cancelActiveByeMoneyCartBestEffort(userId) {
     } catch {
         // شکست لغو سبد بای‌مانی نباید به‌روزرسانی سبد محلی یا UI را متوقف کند.
     }
+}
+
+function subtractPurchasedLines(items, purchasedLines) {
+    const normalizeType = (rawType) => {
+        if (rawType === 'chapter' || rawType === 'course_chapter') return 'course_chapter';
+        if (rawType === 'product' || !rawType) return 'product';
+        return 'course';
+    };
+    const purchasedQuantities = new Map();
+    for (const line of purchasedLines) {
+        const extId = line?.externalId ? String(line.externalId).trim().toLowerCase() : '';
+        if (!extId) continue;
+        const pairKey = `${normalizeType(line.type)}:${extId}`;
+        const qty = Number.isSafeInteger(Number(line.quantity)) && Number(line.quantity) > 0 ? Number(line.quantity) : 1;
+        purchasedQuantities.set(pairKey, (purchasedQuantities.get(pairKey) || 0) + qty);
+    }
+    if (purchasedQuantities.size === 0) return items;
+    return items.flatMap((item) => {
+        const extId = getCartItemExternalId(item);
+        if (!extId) return [item];
+        const itemType = normalizeType(cartItemType(item));
+        const pairKey = `${itemType}:${String(extId).trim().toLowerCase()}`;
+        const boughtQty = purchasedQuantities.get(pairKey) || 0;
+        if (boughtQty <= 0) return [item];
+        const currentQty = Number(item.quantity) || 1;
+        if (itemType === 'product' && currentQty > boughtQty) {
+            purchasedQuantities.set(pairKey, 0);
+            return [{ ...item, quantity: currentQty - boughtQty }];
+        }
+        purchasedQuantities.set(pairKey, Math.max(0, boughtQty - currentQty));
+        return [];
+    });
+}
+
+// If sessionStorage is blocked, keep ownership unique for this document instead
+// of silently sharing an unidentified pending write with other tabs.
+let fallbackCartTabId = null;
+function getCartTabId() {
+    if (typeof window === 'undefined') return null;
+    const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+    try {
+        const existing = sessionStorage.getItem('cart-tab-id');
+        if (existing) return existing;
+        const id = newId();
+        sessionStorage.setItem('cart-tab-id', id);
+        return id;
+    } catch {
+        return fallbackCartTabId ??= newId();
+    }
+}
+
+function isForeignPendingCart(persisted) {
+    if (persisted?.userId == null || (!persisted.pendingCartSync && !persisted.cartWriteInFlight)) return false;
+    // Old pre-hotfix local edits have no writer ID; keep that migration behavior,
+    // but never replay an unidentified in-flight server mutation.
+    return persisted.writerTabId
+        ? persisted.writerTabId !== getCartTabId()
+        : Boolean(persisted.cartWriteInFlight);
 }
 
 export function normalizeCartRevision(value) {
@@ -35,10 +94,44 @@ export const useCartStore = create(
     persist(
         (rawSet, get) => {
             // مبلغ کوپن فقط برای همان اقلام و همان کاربر معتبر است.
+            let guestWrites = 0;
             const set = (patch) => rawSet(state => {
                 const next = typeof patch === 'function' ? patch(state) : patch;
                 if (next.items && next.items !== state.items) {
                     next.cartSyncRevision = (state.cartSyncRevision || 0) + 1;
+                    if (Object.hasOwn(next, 'userId') && String(next.userId) !== String(state.userId)) {
+                        next.pendingBaseItems = null;
+                        next.needsServerRebase = false;
+                        next.pendingPurchaseLines = [];
+                        next.cartWriteInFlight = null;
+                        next.deferredServerCart = null;
+                    } else if (next.pendingCartSync !== false) {
+                        if (!Object.hasOwn(next, 'pendingBaseItems') && (!state.pendingCartSync || !state.pendingBaseItems)) next.pendingBaseItems = state.items;
+                        if (state.userId == null && typeof window !== 'undefined') {
+                            const revision = next.cartSyncRevision;
+                            guestWrites++;
+                            saveGuestEdit(state.items, next.items, () => get().userId == null).then(items => {
+                                if (get().userId == null && get().cartSyncRevision === revision) {
+                                    rawSet(current => {
+                                        const changed = JSON.stringify(items) !== JSON.stringify(current.items);
+                                        // تأیید ذخیرهٔ همان اقلام نباید اعتبارسنجی کوپن در جریان را باطل کند.
+                                        return {
+                                            pendingBaseItems: null,
+                                            pendingCartSync: false,
+                                            needsServerRebase: false,
+                                            pendingPurchaseLines: [],
+                                            ...(changed ? {
+                                                items,
+                                                appliedCoupon: current.appliedCoupon && items.length
+                                                    ? { code: current.appliedCoupon.code, pending: true }
+                                                    : null,
+                                            } : {}),
+                                        };
+                                    });
+                                }
+                            }).catch(() => {}).finally(() => { guestWrites--; if (!guestWrites) get().syncGuestCart(); });
+                        }
+                    }
                     if (!Object.hasOwn(next, 'pendingCartSync')) {
                         next.pendingCartSync = true;
                     }
@@ -62,6 +155,19 @@ export const useCartStore = create(
             courseCartRevision: 0,
             hydratedUserId: null,
             pendingCartSync: false,
+            pendingBaseItems: null,
+            pendingPurchaseLines: [],
+            needsServerRebase: false,
+            cartWriteInFlight: null,
+            deferredServerCart: null,
+            syncGuestCart: () => {
+                if (get().userId != null || guestWrites) return;
+                const items = readGuestCart();
+                if (!items || JSON.stringify(items) === JSON.stringify(get().items)) return;
+                rawSet(state => ({ items, pendingCartSync: false, pendingBaseItems: null,
+                    cartSyncRevision: state.cartSyncRevision + 1, courseCartRevision: state.courseCartRevision + 1,
+                    appliedCoupon: state.appliedCoupon && items.length ? { code: state.appliedCoupon.code, pending: true } : null }));
+            },
             cartSyncRevision: 0,
             cartRevision: null,
             processedOrders: {},
@@ -73,7 +179,7 @@ export const useCartStore = create(
                 const remaining = get().items.filter(item => !isSameCartKey(item, itemId, type));
                 set({ items: remaining, removalError: null });
                 if (!userId) return;
-                void cancelActiveByeMoneyCartBestEffort(userId);
+                // ویرایش سبد نباید رزرو فعال بای‌مانی را خودکار لغو کند؛ جایگزینی فقط با اقدام صریح در پرداخت انجام می‌شود.
                 try {
                     await cancelOrdersAfterRemoval(removed, remaining);
                 } catch (error) {
@@ -93,35 +199,10 @@ export const useCartStore = create(
                 if (!userId || !batchId || !Array.isArray(purchasedLines) || purchasedLines.length === 0) return false;
                 const key = `${userId}:batch:${batchId}`;
                 if (get().processedOrders[key]) return false;
-                const normalizeType = (rawType) => {
-                    if (rawType === 'chapter' || rawType === 'course_chapter') return 'course_chapter';
-                    if (rawType === 'product' || !rawType) return 'product';
-                    return 'course';
-                };
-                const purchasedQuantities = new Map();
-                for (const line of purchasedLines) {
-                    const extId = line?.externalId ? String(line.externalId).trim().toLowerCase() : '';
-                    if (!extId) continue;
-                    const pairKey = `${normalizeType(line.type)}:${extId}`;
-                    const qty = Number.isSafeInteger(Number(line.quantity)) && Number(line.quantity) > 0 ? Number(line.quantity) : 1;
-                    purchasedQuantities.set(pairKey, (purchasedQuantities.get(pairKey) || 0) + qty);
-                }
-                if (purchasedQuantities.size === 0) return false;
-                const nextItems = get().items.flatMap((item) => {
-                    const extId = getCartItemExternalId(item);
-                    if (!extId) return [item];
-                    const itemType = normalizeType(cartItemType(item));
-                    const pairKey = `${itemType}:${String(extId).trim().toLowerCase()}`;
-                    const boughtQty = purchasedQuantities.get(pairKey) || 0;
-                    if (boughtQty <= 0) return [item];
-                    const currentQty = Number(item.quantity) || 1;
-                    if (itemType === 'product' && currentQty > boughtQty) {
-                        purchasedQuantities.set(pairKey, 0);
-                        return [{ ...item, quantity: currentQty - boughtQty }];
-                    }
-                    purchasedQuantities.set(pairKey, Math.max(0, boughtQty - currentQty));
-                    return [];
-                });
+                const state = get();
+                const nextItems = subtractPurchasedLines(state.items, purchasedLines);
+                if (nextItems === state.items) return false;
+                const pendingBaseItems = state.pendingCartSync ? subtractPurchasedLines(state.pendingBaseItems ?? state.items, purchasedLines) : null;
                 const nextCoupon = nextItems.length === 0
                     ? null
                     : (get().appliedCoupon ? { code: get().appliedCoupon.code, pending: true } : null);
@@ -130,63 +211,74 @@ export const useCartStore = create(
                     appliedCoupon: nextCoupon,
                     couponError: '',
                     processedOrders: { ...get().processedOrders, [key]: true },
-                    pendingCartSync: false,
+                    pendingCartSync: state.pendingCartSync,
+                    pendingBaseItems,
+                    needsServerRebase: state.pendingCartSync,
+                    pendingPurchaseLines: state.pendingCartSync ? [...(state.pendingPurchaseLines || []), ...purchasedLines] : [],
+
                 });
                 return true;
             },
-            applyServerCart: (serverCartData, { expectedSyncRevision = null } = {}) => {
+            finishCartWrite: () => {
+                const deferred = get().deferredServerCart;
+                rawSet({ cartWriteInFlight: null, deferredServerCart: null });
+                if (deferred) get().applyServerCart(deferred.data, { afterPurchase: deferred.afterPurchase });
+            },
+            applyServerCart: (serverCartData, { expectedSyncRevision = null, afterPurchase = false } = {}) => {
                 const state = get();
-                if (expectedSyncRevision !== null && state.cartSyncRevision !== expectedSyncRevision) {
+                if (state.cartWriteInFlight && afterPurchase) {
+                    rawSet({ deferredServerCart: { data: serverCartData, afterPurchase } });
+                    return { applied: false, reason: 'cart_write_in_flight' };
+                }
+                if (expectedSyncRevision !== null && state.cartSyncRevision !== expectedSyncRevision && !state.pendingBaseItems) {
                     return { applied: false, reason: 'local_mutated_in_flight' };
                 }
-
                 const localRevision = normalizeCartRevision(state.cartRevision);
-
-                if (serverCartData && Array.isArray(serverCartData.state?.items)) {
-                    const serverRevision = normalizeCartRevision(serverCartData.revision);
-                    const serverItems = deduplicateCartItems(serverCartData.state.items);
-                    const serverIsNewer = serverRevision !== null && (localRevision === null || serverRevision > localRevision);
-
-                    if (serverIsNewer) {
-                        rawSet((prev) => ({
-                            items: serverItems,
-                            appliedCoupon: null,
-                            couponError: '',
-                            cartRevision: serverRevision,
-                            pendingCartSync: false,
-                            cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
-                        }));
-                        return { applied: true, revision: serverRevision };
-                    }
-
-                    if (serverRevision === null && !state.pendingCartSync && state.items.length === 0) {
-                        rawSet((prev) => ({
-                            items: serverItems,
-                            appliedCoupon: null,
-                            couponError: '',
-                            cartRevision: null,
-                            cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
-                        }));
-                        return { applied: true, revision: null };
-                    }
-
-                    return { applied: false, reason: serverRevision !== null ? 'server_not_newer' : 'local_preserved' };
+                const serverRevision = normalizeCartRevision(serverCartData?.revision);
+                const serverItems = deduplicateCartItems(serverCartData?.state?.items || []);
+                if (serverRevision !== null && localRevision !== null && serverRevision < localRevision) {
+                    return { applied: false, reason: 'server_not_newer' };
                 }
-
-                // سرور سبد را پاک‌سازی کرده است (مثلاً پس از خرید در همین مرورگر یا دستگاه دیگر)
-                if (localRevision !== null && !state.pendingCartSync) {
-                    rawSet((prev) => ({
-                        items: [],
-                        appliedCoupon: null,
-                        couponError: '',
-                        cartRevision: null,
-                        pendingCartSync: false,
-                        cartSyncRevision: (prev.cartSyncRevision || 0) + 1,
-                    }));
-                    return { applied: true, revision: null, cleared: true };
+                if (state.pendingCartSync && state.pendingBaseItems && serverRevision === null && localRevision === null && !serverCartData) {
+                    // No versioned server cart exists yet; preserve local guest/legacy edits.
+                    rawSet({ pendingBaseItems: [], cartRevision: null, needsServerRebase: false, pendingPurchaseLines: [] });
+                    return { applied: false, reason: 'local_preserved' };
                 }
-
-                return { applied: false, reason: 'server_empty_local_preserved' };
+                if (state.pendingCartSync && state.pendingBaseItems) {
+                    const items = rebaseCartItems(state.pendingBaseItems, state.items, serverItems);
+                    rawSet({ items, pendingBaseItems: serverItems, pendingCartSync: true, needsServerRebase: false, pendingPurchaseLines: [],
+                        cartRevision: serverRevision, cartSyncRevision: state.cartSyncRevision + 1,
+                        courseCartRevision: state.courseCartRevision + 1,
+                        appliedCoupon: state.appliedCoupon && items.length ? { code: state.appliedCoupon.code, pending: true } : null });
+                    return { applied: true, revision: serverRevision };
+                }
+                if (state.pendingCartSync && (serverRevision === localRevision || serverRevision === null)) {
+                    return { applied: false, reason: 'local_preserved' };
+                }
+                if (serverRevision === localRevision && (serverRevision === null ? state.items.length : !afterPurchase)) {
+                    return { applied: false, reason: 'server_not_newer' };
+                }
+                rawSet({ items: serverItems, appliedCoupon: null, couponError: '', cartRevision: serverRevision,
+                    pendingBaseItems: null, pendingCartSync: false, needsServerRebase: false, pendingPurchaseLines: [],
+                    cartSyncRevision: state.cartSyncRevision + 1, courseCartRevision: state.courseCartRevision + 1 });
+                return { applied: true, revision: serverRevision, ...(serverItems.length === 0 && { cleared: true }) };
+            },
+            acknowledgeCartSave: (sentItems, sentRevision, serverData) => {
+                const state = get();
+                const revision = normalizeCartRevision(serverData?.revision);
+                const serverItems = serverData?.state?.items ?? sentItems;
+                if (state.needsServerRebase) {
+                    rawSet({ cartRevision: revision ?? state.cartRevision, pendingCartSync: true,
+                        pendingBaseItems: subtractPurchasedLines(sentItems, state.pendingPurchaseLines || []),
+                        cartSyncRevision: state.cartSyncRevision + 1 });
+                    return;
+                }
+                const changed = state.cartSyncRevision !== sentRevision;
+                // A second edit during PUT is relative to the snapshot just acknowledged.
+                const items = changed ? rebaseCartItems(sentItems, state.items, serverItems) : serverItems;
+                rawSet({ items, cartRevision: revision ?? state.cartRevision,
+                    pendingBaseItems: changed ? serverItems : null, pendingCartSync: changed,
+                    cartSyncRevision: state.cartSyncRevision + 1 });
             },
 
             /**
@@ -262,8 +354,7 @@ export const useCartStore = create(
                     };
 
                     set({ items: updatedItems });
-                    const userId = get().userId;
-                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
+                    // افزودن/تغییر قلم سبد فقط خواندنی نسبت به رزرو سرور است.
                 } else {
                     const maxStock = typeof item.stock === 'number' ? item.stock : null;
                     if (maxStock !== null && maxStock <= 0) {
@@ -305,8 +396,7 @@ export const useCartStore = create(
                             },
                         ],
                     });
-                    const userId = get().userId;
-                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
+                    // افزودن قلم سبد نباید رزرو فعال سرور را خودکار لغو کند.
                 }
             },
 
@@ -412,10 +502,7 @@ export const useCartStore = create(
                 };
 
                 set({ items: updatedItems });
-                if (targetQuantity !== item.quantity) {
-                    const userId = get().userId;
-                    if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
-                }
+                // تغییر تعداد نباید رزرو فعال بای‌مانی را خودکار لغو کند.
             },
 
             /**
@@ -425,7 +512,7 @@ export const useCartStore = create(
             appliedCoupon: null,
             couponError: '',
 
-            validateCoupon: async (code) => {
+            validateCoupon: async (code, { preserveOnExhausted = false } = {}) => {
                 const { items, userId, appliedCoupon } = get();
                 if (!items.length || !code?.trim()) return;
                 // کوپن دوره و فصل همراه پیش‌نمایش قیمت استرپی بررسی می‌شود؛ این مرحله رزرو نمی‌کند.
@@ -447,6 +534,21 @@ export const useCartStore = create(
                     const data = await response.json();
                     if (get().appliedCoupon !== pending || get().items !== items || get().userId !== userId) return;
                     if (!response.ok || !data.valid) {
+                        const isCapacityExhausted = data?.code === 'COUPON_EXHAUSTED' || /ظرفیت/.test(String(data?.message || ''));
+                        if (preserveOnExhausted && isCapacityExhausted) {
+                            set({
+                                appliedCoupon: {
+                                    code: pending.code,
+                                    pending: false,
+                                    awaitingQuote: true,
+                                    discountAmount: 0,
+                                    validationItems: items,
+                                    validationUserId: userId,
+                                },
+                                couponError: '',
+                            });
+                            return;
+                        }
                         set({ appliedCoupon: null, couponError: data.message || 'کد تخفیف برای سبد فعلی معتبر نیست.' });
                         return;
                     }
@@ -490,6 +592,9 @@ export const useCartStore = create(
               */
             setCartUser: (newUserId) => {
                 const currentUserId = get().userId;
+                if (currentUserId == null && newUserId != null && typeof window !== 'undefined') {
+                    try { localStorage.removeItem('guest-cart-shared-v1'); } catch { /* storage unavailable */ }
+                }
                 if (currentUserId != null && String(currentUserId) !== String(newUserId)) {
                     set({ items: [], appliedCoupon: null, userId: newUserId, hydratedUserId: null, pendingCartSync: false, cartRevision: null });
                 } else {
@@ -551,9 +656,7 @@ export const useCartStore = create(
              * پاکسازی دستی سبد خرید توسط کاربر همراه با لغو غیرمسدودکننده سبد فعال بای‌مانی
              */
             clearCartManually: () => {
-                const userId = get().userId;
                 set({ items: [], appliedCoupon: null, pendingCartSync: true });
-                if (userId) void cancelActiveByeMoneyCartBestEffort(userId);
             },
             });
         },
@@ -562,7 +665,9 @@ export const useCartStore = create(
             name: 'cart-storage',
             // مبلغ ذخیره‌شده بازیابی نمی‌شود؛ فقط کد برای بررسی مجدد نگه داشته می‌شود.
             merge: (persisted, current) => ({ ...current, ...persisted,
-                items: Array.isArray(persisted?.items) ? deduplicateCartItems(persisted.items) : current.items,
+                ...(isForeignPendingCart(persisted)
+                    ? { pendingCartSync: false, pendingBaseItems: null, needsServerRebase: false, pendingPurchaseLines: [], cartWriteInFlight: null } : {}),
+                items: Array.isArray(persisted?.items) ? deduplicateCartItems(isForeignPendingCart(persisted) ? (persisted.pendingBaseItems ?? []) : persisted.items) : current.items,
                 cartRevision: normalizeCartRevision(persisted?.cartRevision),
                 appliedCoupon: persisted?.items?.length && persisted?.appliedCoupon?.code
                     ? { code: persisted.appliedCoupon.code, pending: true } : null,
@@ -596,6 +701,11 @@ export const useCartStore = create(
                 items: state.items,
                 courseCartRevision: state.courseCartRevision,
                 pendingCartSync: state.pendingCartSync,
+                pendingBaseItems: state.pendingBaseItems,
+                writerTabId: getCartTabId(),
+                needsServerRebase: state.needsServerRebase,
+                pendingPurchaseLines: state.pendingPurchaseLines,
+                cartWriteInFlight: state.cartWriteInFlight,
                 cartSyncRevision: state.cartSyncRevision,
                 cartRevision: state.cartRevision,
                 appliedCoupon: state.appliedCoupon ? { code: state.appliedCoupon.code, pending: true } : null,

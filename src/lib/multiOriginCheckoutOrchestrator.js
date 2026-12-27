@@ -3,7 +3,11 @@
 import {
     clearStoredBatchId,
     createCheckoutBatch,
+    getCheckoutBatch,
+    getPendingBatchPayment,
+    setPendingBatchPayment,
     getOrCreateBatchId,
+    replaceStoredBatchId,
     sameBatchQuote,
     TERMINAL_BATCH_STATUSES,
 } from '@/lib/checkoutBatchApi';
@@ -71,6 +75,7 @@ export async function payCheckoutBatch({
     const payment = await response.json().catch(() => ({}));
     if (!response.ok || !payment.success) {
         const error = new Error(buyerFacingText(payment.message || payment.error || 'شروع پرداخت ممکن نیست.', payment.code));
+        error.status = response.status;
         if (payment.code) error.code = payment.code;
         if (payment.batchId) error.batchId = payment.batchId;
         if (Array.isArray(payment.lines)) error.lines = payment.lines;
@@ -111,6 +116,25 @@ export async function payCheckoutBatch({
     };
 }
 
+export function isAmbiguousBatchError(error) {
+    if (!error) return false;
+    const status = Number(error.status);
+    if (status === 408 || status >= 500 || (status >= 200 && status < 300)) return true;
+    if (error.code === 'BATCH_UNAVAILABLE') return true;
+    if (!Number.isFinite(status) && !error.code) return true;
+    if (error.name === 'AbortError' || error.name === 'TimeoutError') return true;
+    return false;
+}
+
+export async function recoverPendingBatchPayment(userId, router, batchId = getPendingBatchPayment(userId)) {
+    if (!batchId) return null;
+    const batch = await getCheckoutBatch(batchId);
+    if (batch?.batchId !== batchId || !batch.status) throw new Error('وضعیت پرداخت قبلی در دسترس نیست.');
+    setPendingBatchPayment(userId, null);
+    redirectToBatchResult(batchId, router);
+    return { success: true, pending: true, batch };
+}
+
 /**
  * Starts or continues a multi-origin CheckoutBatch via ByeMoney API (I17).
  * 1. Reuses an already-Ready batch if provided by explicit user confirmation.
@@ -124,6 +148,9 @@ export async function startMultiOriginCheckout({
     couponCode = null,
     previewQuote = null,
     readyBatch = null,
+    replaceTarget = null,
+    batchIdOverride = null,
+    forceFreshBatchId = false,
     router = null,
     payOnline = false,
     onStageChange = null,
@@ -132,21 +159,56 @@ export async function startMultiOriginCheckout({
         throw new Error('سبد خرید خالی است.');
     }
 
+    const recoveredPayment = await recoverPendingBatchPayment(userId, router);
+    if (recoveredPayment) return recoveredPayment;
+
     let batch = readyBatch;
     let httpStatus = 200;
 
     if (!batch || batch.status !== 'Ready' || !batch.quoteVersion) {
         onStageChange?.('checking_cart');
-        const batchId = getOrCreateBatchId(userId, items, couponCode);
+        const batchId = batchIdOverride
+            ? batchIdOverride
+            : (replaceTarget || forceFreshBatchId)
+                ? replaceStoredBatchId(userId, items, couponCode)
+                : getOrCreateBatchId(userId, items, couponCode);
         try {
-            const result = await createCheckoutBatch({ batchId, items, couponCode });
+            const result = await createCheckoutBatch({
+                batchId,
+                items,
+                couponCode,
+                ...(replaceTarget ? { replaceTarget } : {}),
+            });
             httpStatus = result.status;
             batch = result.batch;
         } catch (error) {
-            if (error?.code && ['RESERVATION_EXPIRED', 'ITEM_UNAVAILABLE', 'STOCK_UNAVAILABLE', 'COUPON_INVALID', 'ORIGIN_INVALID', 'ADDRESS_CHANGED', 'ROUTE_CHANGED'].includes(error.code)) {
-                clearStoredBatchId(userId, items, couponCode);
+            if (error && typeof error === 'object') {
+                if (!error.batchId) error.batchId = batchId;
             }
-            throw error;
+            if (isAmbiguousBatchError(error)) {
+                try {
+                    const recovered = typeof getCheckoutBatch === 'function'
+                        ? await getCheckoutBatch(batchId)
+                        : null;
+                    if (recovered?.batchId) {
+                        batch = recovered;
+                        httpStatus = 200;
+                    }
+                } catch {
+                    // اگر GET هم خطا داد (مثلاً 404 یا قطع شبکه)، همان batchId برای تکرار امن نگه داشته می‌شود.
+                }
+                if (!batch) {
+                    if (error && typeof error === 'object') {
+                        error.ambiguous = true;
+                    }
+                    throw error;
+                }
+            } else {
+                if (error?.code && ['RESERVATION_EXPIRED', 'ITEM_UNAVAILABLE', 'STOCK_UNAVAILABLE', 'COUPON_INVALID', 'ORIGIN_INVALID', 'ADDRESS_CHANGED', 'ROUTE_CHANGED', 'BATCH_REPLACED'].includes(error.code)) {
+                    clearStoredBatchId(userId, items, couponCode);
+                }
+                throw error;
+            }
         }
     }
 
@@ -184,13 +246,30 @@ export async function startMultiOriginCheckout({
         };
     }
 
-    const outcome = await payCheckoutBatch({
-        batchId: batch.batchId,
-        quoteVersion: batch.quoteVersion,
-        router,
-        payOnline,
-        onStageChange,
-    });
+    setPendingBatchPayment(userId, batch.batchId);
+    let outcome;
+    try {
+        outcome = await payCheckoutBatch({
+            batchId: batch.batchId,
+            quoteVersion: batch.quoteVersion,
+            router,
+            payOnline,
+            onStageChange,
+        });
+        setPendingBatchPayment(userId, null);
+    } catch (error) {
+        if (!isAmbiguousBatchError(error)) {
+            setPendingBatchPayment(userId, null);
+            throw error;
+        }
+        try {
+            return await recoverPendingBatchPayment(userId, router, batch.batchId);
+        } catch {
+            error.batchId = batch.batchId;
+            error.ambiguous = true;
+            throw error;
+        }
+    }
 
     if (outcome.batch && TERMINAL_BATCH_STATUSES.has(outcome.batch.status)) {
         clearStoredBatchId(userId, items, couponCode);

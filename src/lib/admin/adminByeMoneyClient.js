@@ -93,8 +93,8 @@ export function reverseAdminNoorWithdrawal({ id, reason }) {
     });
 }
 
-export function listAdminRefundableTopUps({ userExternalId }) {
-    return callAdminRoute(`/api/admin/noor-withdrawals/refundable-topups?userExternalId=${encodeURIComponent(userExternalId ?? '')}`);
+export function listAdminRefundableTopUps({ userExternalId, search }) {
+    return callAdminRoute(`/api/admin/noor-withdrawals/refundable-topups?userExternalId=${encodeURIComponent(userExternalId ?? '')}${search ? `&search=${encodeURIComponent(search)}` : ''}`);
 }
 
 /** نرخ فعلی (ریال به ازای هر نور) برای معادل تخمینی فرم؛ خروجی { rialPerNoor }. */

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { getServerSession } from "next-auth";
 import { lightAuthOptions } from "@/lib/auth";
 import { getStrapiBaseUrl } from "@/lib/api";
+import { dedupeCourses } from "@/lib/courseDeduplication";
 import { isFullAddressLongEnough } from "@/lib/fullAddress";
 import { NextResponse } from "next/server";
 
@@ -75,6 +76,7 @@ function buildStrapiProfileQuery(includeParam) {
         params.set('populate[courses][fields][3]', 'title');
         params.set('populate[courses][fields][4]', 'price');
         params.set('populate[courses][fields][5]', 'isFree');
+        params.set('populate[courses][fields][6]', 'publishedAt');
     }
     if (tokens.includes('address')) {
         params.set('populate[address][populate][cityLink][populate][0]', 'province');
@@ -125,6 +127,9 @@ export async function GET(request) {
         if (!Array.isArray(userData.enrolledChapterIntegrationIds)) {
             userData.enrolledChapterIntegrationIds = [];
         }
+        if (Array.isArray(userData.courses)) {
+            userData.courses = dedupeCourses(userData.courses, { excludeDrafts: true });
+        }
         if (userData.address && typeof userData.address === 'object') {
             userData.address = {
                 ...userData.address,
@@ -155,13 +160,20 @@ export async function PUT(request) {
         const body = await request.json();
 
         // 2. استخراج داده‌های مجاز (Security Layer)
-        const { firstName, lastName, cartData } = body;
+        const { firstName, lastName, cartData, expectedUserId } = body;
 
         // 3. ساخت پی‌لود نهایی
         const payload = {};
         if (firstName !== undefined) payload.firstName = firstName;
         if (lastName !== undefined) payload.lastName = lastName;
-        if (cartData !== undefined) payload.cartData = cartData;
+        if (cartData !== undefined) {
+            if (String(expectedUserId) !== String(session.user.id)) return NextResponse.json({ message: 'Cart account changed' }, { status: 409 });
+            if (firstName !== undefined || lastName !== undefined || !cartData || !Array.isArray(cartData.state?.items) ||
+                !(cartData.revision === null || (Number.isSafeInteger(cartData.revision) && cartData.revision >= 0))) {
+                return NextResponse.json({ message: 'Invalid cart update' }, { status: 400 });
+            }
+            payload.cartData = cartData;
+        }
 
         // اگر هیچ دیتایی برای آپدیت نبود
         if (Object.keys(payload).length === 0) {
@@ -189,6 +201,9 @@ export async function PUT(request) {
             console.error("Failed to parse Strapi PUT response:", rawText);
         }
 
+        if (response.status === 409 && parsedData?.code === 'CART_REVISION_CONFLICT') {
+            return NextResponse.json(parsedData, { status: 409 });
+        }
         if (!response.ok) {
             console.error("Strapi update failed:", parsedData);
             return NextResponse.json(
@@ -201,7 +216,7 @@ export async function PUT(request) {
             return NextResponse.json({
                 ok: true,
                 id: parsedData?.id ?? session.user.id,
-                cartData: parsedData?.cartData ?? payload.cartData,
+                cartData: parsedData?.cartData,
             });
         }
 

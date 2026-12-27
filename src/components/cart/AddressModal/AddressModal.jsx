@@ -86,23 +86,25 @@ export default function AddressModal({
             setError(SHORT_FULL_ADDRESS_MESSAGE);
             return;
         }
+        const trimmedPhone = formData.recipientPhone?.trim();
+        if (!trimmedPhone) {
+            setError('لطفاً شماره تماس گیرنده را وارد کنید.');
+            return;
+        }
         const { province, city, cityLink } = localityRef.current || {};
 
         setSaving(true);
         try {
-            const effectiveCityLink = cityLink || formData.cityLink || null;
             const addressPayload = {
                 title: 'آدرس اصلی',
                 recipientName: trimmedName,
-                recipientPhone: formData.recipientPhone?.trim() || '',
+                recipientPhone: trimmedPhone,
                 province,
                 city,
                 fullAddress: trimmedAddress,
                 postalCode: formData.postalCode?.trim() || '',
+                cityLink,
             };
-            if (effectiveCityLink) {
-                addressPayload.cityLink = effectiveCityLink;
-            }
 
             const existingId = initialAddress?.documentId || initialAddress?.id;
             let response;
@@ -136,7 +138,7 @@ export default function AddressModal({
                 ...addressPayload,
                 documentId: responseData?.data?.documentId || existingId || null,
                 id: responseData?.data?.id || existingId || null,
-                cityLink: responseData?.data?.cityLink || effectiveCityLink || null,
+                cityLink,
             };
 
             if (typeof onSuccess === 'function') {
@@ -186,7 +188,7 @@ export default function AddressModal({
                     </div>
 
                     <div className={styles.inputGroup}>
-                        <label htmlFor="recipientPhone">شماره تماس گیرنده</label>
+                        <label htmlFor="recipientPhone">شماره تماس گیرنده<span className={styles.required}>*</span></label>
                         <input
                             id="recipientPhone"
                             type="tel"
@@ -196,6 +198,7 @@ export default function AddressModal({
                             placeholder="09123456789"
                             dir="ltr"
                             disabled={saving}
+                            required
                         />
                     </div>
                 </div>

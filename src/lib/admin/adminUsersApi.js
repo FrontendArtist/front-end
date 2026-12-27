@@ -4,6 +4,7 @@ import {
     getAdminCourseOrders,
     getAdminCourseOrderDetails,
 } from '@/lib/byeMoneyApi';
+import { dedupeCourses, readCoursePublishedAt, isCourseDraft } from '@/lib/courseDeduplication';
 
 async function mapWithConcurrency(list, limit, fn) {
     const results = new Array(list.length);
@@ -201,7 +202,7 @@ export async function getUserDetails(userId, jwt) {
     const userEndpoint = [
         `/api/users/${userId}?`,
         'populate[role][fields][0]=name&populate[role][fields][1]=type',
-        '&populate[courses][fields][0]=id&populate[courses][fields][1]=title&populate[courses][fields][2]=slug',
+        '&populate[courses][fields][0]=id&populate[courses][fields][1]=documentId&populate[courses][fields][2]=title&populate[courses][fields][3]=slug&populate[courses][fields][4]=publishedAt',
     ].join('');
 
     const ordersEndpoint = `/api/orders?filters[user][id][$eq]=${userId}&sort=createdAt:desc&pagination[limit]=50&populate[items][populate]=*`;
@@ -460,12 +461,18 @@ export async function getUserDetails(userId, jwt) {
                     })),
                 };
             }),
-            courses: (attrs.courses?.data || attrs.courses || []).map(c => ({
-                id: c.id,
-                documentId: c.documentId,
-                title: c.title || c.attributes?.title || '—',
-                slug: c.slug || c.attributes?.slug || null,
-            })),
+            courses: dedupeCourses(attrs.courses?.data || attrs.courses || [], { excludeDrafts: false }).map(c => {
+                const cAttrs = c.attributes || c;
+                const { hasField, value: publishedAt } = readCoursePublishedAt(c);
+                return {
+                    id: c.id,
+                    documentId: c.documentId || cAttrs.documentId || null,
+                    title: c.title || cAttrs.title || '—',
+                    slug: c.slug || cAttrs.slug || null,
+                    ...(hasField ? { publishedAt } : {}),
+                    isPublished: !isCourseDraft(c),
+                };
+            }),
             enrolledChapters,
             comments,
             commentsTotal,

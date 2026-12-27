@@ -1,11 +1,13 @@
 'use client';
 
+import AdminSearch from '@/components/admin/Shared/AdminSearch';
+
 /**
  * @file src/components/admin/GatewayReviews/GatewayReviewsList.jsx
  * @description فهرست پرونده‌های رسیدگی به پرداخت سپ همراه با فیلتر و صفحه‌بندی
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
     RotateCw,
@@ -87,12 +89,17 @@ export default function GatewayReviewsList({ initialData = null }) {
     const [pageSize, setPageSize] = useState(initialData?.pagination?.pageSize || 25);
     const [statusFilter, setStatusFilter] = useState('all');
     const [reasonFilter, setReasonFilter] = useState('all');
+    const [searchInput, setSearchInput] = useState('');
+    const [search, setSearch] = useState('');
 
     const [loading, setLoading] = useState(false);
     const [errorMsg, setErrorMsg] = useState(null);
+    const initialLoad = useRef(Boolean(initialData));
+    const requestId = useRef(0);
 
     // بارگذاری داده‌های پرونده‌ها
     const loadCases = useCallback(async () => {
+        const id = ++requestId.current;
         setLoading(true);
         setErrorMsg(null);
         try {
@@ -101,28 +108,26 @@ export default function GatewayReviewsList({ initialData = null }) {
                 pageSize,
                 status: statusFilter,
                 reasonCode: reasonFilter,
+                ...(search ? { search } : {}),
             });
+            if (id !== requestId.current) return;
             setCases(res.data || []);
             if (res.pagination) {
                 setPagination(res.pagination);
             }
         } catch (err) {
+            if (id !== requestId.current) return;
             const parsed = formatGatewayReviewError(err);
             setErrorMsg(parsed.message);
         } finally {
-            setLoading(false);
+            if (id === requestId.current) setLoading(false);
         }
-    }, [page, pageSize, statusFilter, reasonFilter]);
+    }, [page, pageSize, statusFilter, reasonFilter, search]);
 
     useEffect(() => {
         // اگر اولین رندر است و initialData داریم و هنوز فیلتر تغییر نکرده، مجدد فچ نکنیم
-        if (
-            initialData &&
-            page === initialData.pagination?.page &&
-            pageSize === initialData.pagination?.pageSize &&
-            statusFilter === 'all' &&
-            reasonFilter === 'all'
-        ) {
+        if (initialLoad.current) {
+            initialLoad.current = false;
             return;
         }
         loadCases();
@@ -212,6 +217,14 @@ export default function GatewayReviewsList({ initialData = null }) {
                         <option value={50}>۵۰</option>
                     </select>
                 </div>
+                <AdminSearch
+                    className={styles.filters__search}
+                    value={searchInput}
+                    onChange={e => setSearchInput(e.target.value.slice(0, 50))}
+                    onSubmit={value => { setSearch(value.trim()); setPage(1); }}
+                    onClear={() => { setSearchInput(''); setSearch(''); setPage(1); }}
+                    placeholder="جستجو با شناسه پرداخت"
+                />
             </div>
 
             {errorMsg && (

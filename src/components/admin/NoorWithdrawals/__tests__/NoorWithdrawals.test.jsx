@@ -42,7 +42,10 @@ beforeEach(() => {
     responder = (url) => {
         if (url.includes('conversion-rate')) return { status: 200, body: { success: true, rialPerNoor: 100000 } };
         if (url.includes('batch-balances')) return { status: 200, body: { success: true, balances: { 'doc-1': 3 } } };
-        if (url.includes('refundable-topups')) return { status: 200, body: { success: true, data: TOPUPS } };
+        if (url.includes('refundable-topups')) {
+            const search = new URL(url, 'http://localhost').searchParams.get('search');
+            return { status: 200, body: { success: true, data: search ? TOPUPS.filter(t => t.clientReferenceCode.toLowerCase() === search.toLowerCase()) : TOPUPS } };
+        }
         return { status: 200, body: { success: true, data: { id: 'w1', amountNoor: 5, amountRial: 500000 } } };
     };
     global.fetch = jest.fn(async (url, init) => {
@@ -231,11 +234,12 @@ describe('CreateNoorWithdrawalModal', () => {
             const blocked = (await screen.findByText('TP-7')).closest('button');
             expect(blocked).toBeDisabled();
             expect(screen.getByText('استرداد فعال دارد')).toBeInTheDocument();
-            fill('جست‌وجو در شارژها با کد پیگیری', 'tp-9');
+            fill('جست‌وجو در شارژها با شناسه پرداخت', 'tp-9');
+            await waitFor(() => expect(fetchCalls.some(call => call.url.includes('search=tp-9'))).toBe(true));
+            expect(await screen.findByText('TP-9')).toBeInTheDocument();
             expect(screen.queryByText('TP-7')).not.toBeInTheDocument();
-            expect(screen.getByText('TP-9')).toBeInTheDocument();
-            fill('جست‌وجو در شارژها با کد پیگیری', 'zzz');
-            expect(screen.getByText('شارژی با این کد پیگیری پیدا نشد.')).toBeInTheDocument();
+            fill('جست‌وجو در شارژها با شناسه پرداخت', 'zzz');
+            expect(await screen.findByText('شارژی با این کد پیگیری پیدا نشد.')).toBeInTheDocument();
         });
 
         test('انتخاب شارژ: نرخ ثبت‌شده، سقف ریال و ارسال relatedTopUpId', async () => {
