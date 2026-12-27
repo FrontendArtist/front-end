@@ -210,10 +210,9 @@
 
 .subArea {
   direction: rtl;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid fade(var(--color-primary), 12%);
+  padding-top: 10px;
   animation: subAreaIn 0.25s ease-out;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 10%, transparent);
 
   @include respond(md) {
     margin-top: 14px;
