@@ -437,6 +437,8 @@ export async function GET(request) {
                         documentId: item.orderId,
                         orderId: item.orderId,
                         cartId: item.cartId,
+                        sharedCheckout: item.sharedCheckout ?? null,
+                        shippingOriginLabel: item.shippingOriginLabel ?? null,
                         source: 'byemoney',
                         orderSource: 'byemoney',
                         sourceType: item.sourceType,

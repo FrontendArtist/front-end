@@ -104,6 +104,8 @@ export function mapByeMoneyOrderRow(row) {
         documentId: orderId,
         orderId,
         cartId: row.cartId || null,
+        sharedCheckout: row.sharedCheckout ?? null,
+        shippingOriginLabel: row.shippingOriginLabel ?? null,
         sourceType: row.sourceType,
         orderNumber: String(orderId).split(':').pop().slice(0, 8).toUpperCase(),
         source: 'byemoney',
@@ -247,9 +249,11 @@ export function describeTopUpWithoutStrapi(topUp) {
     return { key: 'byemoney_only', label: `شارژ: ${status}`, tone: 'default', gatewayLabel: gateway };
 }
 
-/** فقط فیلدهای لازم؛ refNum، rrn، securePan، hashedCardNumber و retryCount هرگز عبور نمی‌کنند */
+/** فقط فیلدهای لازم؛ refNum و داده‌های کارت هرگز عبور نمی‌کنند */
 const ATTEMPT_ALLOWED_FIELDS = [
     'topUpRequestId',
+    'resNum',
+    'rrn',
     'status',
     'createdAt',
     'updatedAt',
@@ -270,12 +274,70 @@ export function sanitizeAttempt(raw) {
 export function sanitizeTopUp(t) {
     return {
         topUpRequestId: t.topUpRequestId,
+        clientReferenceCode: t.clientReferenceCode ?? null,
+        bankReferenceNumber: t.bankReferenceNumber ?? null,
+        isShared: Boolean(t.isShared),
         status: t.status ?? null,
         amountNoor: t.amountNoor ?? null,
+        amountRial: t.amountRial ?? null,
+        rialPerNoorSnapshot: t.rialPerNoorSnapshot ?? null,
         createdAtUtc: t.createdAtUtc ?? null,
         confirmedAtUtc: t.confirmedAtUtc ?? null,
         gatewayResultKind: t.gatewayResultKind ?? null,
         reviewReasonCode: t.reviewReasonCode ?? null,
+    };
+}
+
+const toNullableNumber = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * نرمال‌سازی تفکیک منابع پرداخت ادمین از پاسخ جزئیات سفارش بای‌مانی.
+ * برای سفارش‌های بدون تفکیک (یا دادهٔ ناقص) null برمی‌گرداند.
+ */
+export function normalizePaymentBreakdown(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const giftAmountInNoor = toNullableNumber(raw.giftAmountInNoor);
+    const regularAmountInNoor = toNullableNumber(raw.regularAmountInNoor);
+    if (giftAmountInNoor === null || regularAmountInNoor === null) return null;
+
+    if (Boolean(raw.isSharedGatewayTopUp)) {
+        return {
+            giftAmountInNoor,
+            regularAmountInNoor,
+            isSharedGatewayTopUp: true,
+            gatewayTopUpAppliedInNoor: null,
+            gatewayTopUpTotalInNoor: null,
+            gatewayTopUpAmountRial: null,
+            previousWalletRegularInNoor: null,
+            batchTotalInNoor: toNullableNumber(raw.batchTotalInNoor),
+            batchGiftInNoor: toNullableNumber(raw.batchGiftInNoor),
+            batchRegularInNoor: toNullableNumber(raw.batchRegularInNoor),
+            batchGatewayTopUpAppliedInNoor: toNullableNumber(raw.batchGatewayTopUpAppliedInNoor),
+            batchGatewayTopUpTotalInNoor: toNullableNumber(raw.batchGatewayTopUpTotalInNoor),
+            batchGatewayTopUpAmountRial: toNullableNumber(raw.batchGatewayTopUpAmountRial),
+            batchPreviousWalletRegularInNoor: toNullableNumber(raw.batchPreviousWalletRegularInNoor),
+        };
+    }
+
+    return {
+        giftAmountInNoor,
+        regularAmountInNoor,
+        isSharedGatewayTopUp: false,
+        gatewayTopUpAppliedInNoor: toNullableNumber(raw.gatewayTopUpAppliedInNoor),
+        gatewayTopUpTotalInNoor: toNullableNumber(raw.gatewayTopUpTotalInNoor),
+        gatewayTopUpAmountRial: toNullableNumber(raw.gatewayTopUpAmountRial),
+        previousWalletRegularInNoor: toNullableNumber(raw.previousWalletRegularInNoor),
+        batchTotalInNoor: null,
+        batchGiftInNoor: null,
+        batchRegularInNoor: null,
+        batchGatewayTopUpAppliedInNoor: null,
+        batchGatewayTopUpTotalInNoor: null,
+        batchGatewayTopUpAmountRial: null,
+        batchPreviousWalletRegularInNoor: null,
     };
 }
 
@@ -313,7 +375,7 @@ export function buildTimeline({ order, topUps = [], attempts = null, now = new D
         const records = attemptsByTopUp.get(String(topUp.topUpRequestId || '').toLowerCase()) || [];
         const latest = records[records.length - 1] || null;
         const details = [];
-        if (topUp.amountNoor != null) details.push({ label: 'مبلغ شارژ', value: `${topUp.amountNoor} نور` });
+        if (topUp.amountNoor != null) details.push({ label: topUp.isShared ? 'مبلغ شارژ مشترک' : 'مبلغ شارژ', value: `${topUp.amountNoor} نور` });
         let result;
         let source;
         if (latest) {
@@ -334,8 +396,14 @@ export function buildTimeline({ order, topUps = [], attempts = null, now = new D
             if (attempts) details.push({ label: 'رکورد درگاه', value: 'در استرپی رکوردی یافت نشد' });
         }
         if (topUp.reviewReasonCode) details.push({ label: 'علت بررسی', value: topUp.reviewReasonCode });
+        const matchingAttempt = latest && latest.resNum === topUp.clientReferenceCode ? latest : null;
+        const conflictingRrn = topUp.bankReferenceNumber && matchingAttempt?.rrn &&
+            topUp.bankReferenceNumber !== matchingAttempt.rrn;
+        if (conflictingRrn) details.push({ label: 'هشدار', value: 'شماره مرجع بانکی دو سرویس مغایرت دارد.' });
         events.push({
             kind: 'attempt',
+            clientReferenceCode: topUp.clientReferenceCode,
+            bankReferenceNumber: topUp.bankReferenceNumber || matchingAttempt?.rrn || null,
             at: topUp.createdAtUtc || null,
             title: `تلاش درگاه ${i + 1}`,
             result,

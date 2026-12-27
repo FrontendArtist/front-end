@@ -105,6 +105,68 @@
     }
 }
 
+/* منابع پرداخت (تفکیک داخل کارت مبلغ) */
+.breakdown {
+    margin: 6px 0 4px;
+    padding: 10px 12px;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    &__title {
+        font-size: var(--font-xs);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-card-text);
+    }
+
+    &__row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 12px;
+        font-size: var(--font-xs);
+        color: var(--admin-muted);
+    }
+
+    &__value {
+        font-variant-numeric: tabular-nums;
+        color: var(--color-card-text);
+        font-weight: var(--font-weight-medium);
+        text-align: left;
+    }
+
+    &__sub {
+        color: var(--admin-muted);
+        font-weight: var(--font-weight-regular);
+    }
+
+    &__batch {
+        margin-top: 4px;
+        padding-top: 8px;
+        border-top: 1px dashed var(--admin-line);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    &__batchTitle {
+        font-size: var(--font-xs);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-card-text);
+        margin-bottom: 2px;
+    }
+
+    &__empty {
+        margin: 2px 0 4px;
+        font-size: var(--font-xs);
+        color: var(--admin-muted);
+    }
+}
+
 /* آدرس */
 .address {
     &__who,

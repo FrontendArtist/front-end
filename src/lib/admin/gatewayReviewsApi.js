@@ -15,7 +15,7 @@ function getCleanBaseUrl() {
  * @param {object} options - پارامترهای فیلتر و صفحه‌بندی
  * @returns {Promise<{ data: object[], pagination: object }>}
  */
-export async function getGatewayReviews(jwt, { page = 1, pageSize = 25, status, reasonCode } = {}) {
+export async function getGatewayReviews(jwt, { page = 1, pageSize = 25, status, reasonCode, search } = {}) {
     const cleanBase = getCleanBaseUrl();
     const params = new URLSearchParams();
 
@@ -23,6 +23,7 @@ export async function getGatewayReviews(jwt, { page = 1, pageSize = 25, status, 
     if (pageSize) params.set('pageSize', String(pageSize));
     if (status && status !== 'all') params.set('status', status);
     if (reasonCode && reasonCode !== 'all') params.set('reasonCode', reasonCode);
+    if (search) params.set('search', search);
 
     const url = `${cleanBase}/api/admin/gateway-reviews?${params.toString()}`;
 

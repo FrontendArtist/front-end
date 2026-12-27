@@ -37,10 +37,10 @@ describe('hasUnshippedItems (تب «نیاز به اقدام»)', () => {
 describe('فیلترهای آدرس', () => {
     test('مقدار نامعتبر به پیش‌فرض برمی‌گردد', () => {
         expect(normalizeTab('x')).toBe('action');
-        expect(readOrderFilters({ tab: 'paid', q: '  علی ', view: 'restock' }))
-            .toEqual({ tab: 'paid', q: 'علی', view: 'restock' });
+        expect(readOrderFilters({ tab: 'paid', q: '  علی ', origin: ' ramsar ', view: 'restock' }))
+            .toEqual({ tab: 'paid', q: 'علی', orderSearch: undefined, origin: 'ramsar', view: 'restock' });
         expect(readOrderFilters(new URLSearchParams('tab=bad&view=other')))
-            .toEqual({ tab: 'action', q: '', view: null });
+            .toEqual({ tab: 'action', q: '', orderSearch: undefined, origin: null, view: null });
     });
 });
 

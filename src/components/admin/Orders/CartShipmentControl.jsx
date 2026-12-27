@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { getPhysicalDeliveryLabel } from '@/lib/physicalDelivery';
+import AdminSelect from '../Shared/AdminSelect';
 import styles from './PhysicalDeliveryControl.module.scss';
 
 export const POSTEX_BOX_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
@@ -91,23 +92,22 @@ export default function CartShipmentControl({
                 <label className={styles.trackingLabel} htmlFor={`box-type-select-${cartId}`}>
                     سایز جعبه (اختیاری — پیش‌فرض سیستم):
                 </label>
-                <select
+                <AdminSelect
                     id={`box-type-select-${cartId}`}
-                    data-testid="box-type-select"
-                    className={styles.trackingProvider}
-                    style={{ width: '100%' }}
+                    dataTestId="box-type-select"
                     value={boxTypeId}
-                    onChange={(e) => setBoxTypeId(e.target.value)}
+                    onChange={(val) => setBoxTypeId(val)}
                     disabled={busy}
-                    aria-label="سایز جعبه"
-                >
-                    <option value="">پیش‌فرض (محاسبه خودکار بر اساس اقلام)</option>
-                    {POSTEX_BOX_OPTIONS.map((box) => (
-                        <option key={box.value} value={box.value}>
-                            {box.label}
-                        </option>
-                    ))}
-                </select>
+                    ariaLabel="سایز جعبه"
+                    placeholder="پیش‌فرض (محاسبه خودکار بر اساس اقلام)"
+                    options={[
+                        { value: '', label: 'پیش‌فرض (محاسبه خودکار بر اساس اقلام)' },
+                        ...POSTEX_BOX_OPTIONS.map((box) => ({
+                            value: String(box.value),
+                            label: box.label,
+                        })),
+                    ]}
+                />
             </div>
 
             <button

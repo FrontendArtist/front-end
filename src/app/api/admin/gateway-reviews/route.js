@@ -14,12 +14,14 @@ export async function GET(request) {
         const pageSize = parseInt(searchParams.get('pageSize') || '25', 10);
         const status = searchParams.get('status') || '';
         const reasonCode = searchParams.get('reasonCode') || '';
+        const search = searchParams.get('search') || '';
 
         const result = await getGatewayReviews(session.user.jwt, {
             page,
             pageSize,
             status,
             reasonCode,
+            ...(search ? { search } : {}),
         });
 
         return NextResponse.json(result);

@@ -54,7 +54,7 @@ describe('getOrderTracking', () => {
         expect(q.get('pagination[pageSize]')).toBe('100');
         const fields = [...q.entries()].filter(([k]) => k.startsWith('fields[')).map(([, v]) => v);
         expect(fields).toEqual(expect.arrayContaining(['status', 'lastError', 'tokenIssuedAtUtc', 'tokenExpiresAtUtc', 'createdAt', 'updatedAt']));
-        for (const bad of ['refNum', 'rrn', 'securePan', 'hashedCardNumber', 'retryCount']) expect(fields).not.toContain(bad);
+        for (const bad of ['refNum', 'securePan', 'hashedCardNumber', 'retryCount']) expect(fields).not.toContain(bad);
     });
 
     test('لغو کاربر در درگاه در خط زمانی و خلاصه می‌آید و داده‌های حساس به مرورگر نمی‌رسند', async () => {
@@ -75,8 +75,9 @@ describe('getOrderTracking', () => {
         expect(res.data.timeline[1].result.label).toBe('لغو توسط کاربر');
         expect(res.data.attemptSummary.label).toBe('لغو توسط کاربر');
         expect(res.data.attemptsStatus).toBe('ok');
+        expect(res.data.timeline[1].clientReferenceCode).toBe("CLIENT-REF");
         const json = JSON.stringify(res.data);
-        for (const leak of ['REF-LEAK', 'RRN-LEAK', 'PAN-LEAK', 'HASH-LEAK', 'SECRET-TX', 'CLIENT-REF', 'retryCount']) {
+        for (const leak of ['REF-LEAK', 'RRN-LEAK', 'PAN-LEAK', 'HASH-LEAK', 'SECRET-TX', 'retryCount']) {
             expect(json).not.toContain(leak);
         }
     });
@@ -273,5 +274,60 @@ describe('getOrderTracking', () => {
         getAdminCourseOrderDetails.mockResolvedValue(bm);
         const res = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID });
         expect(res).toMatchObject({ success: false, status: code });
+    });
+
+    test('paymentBreakdown نرمال‌سازی و عبور داده می‌شود و amountRial در ادغام با gatewayTopUps حفظ می‌شود', async () => {
+        const paid = detail('Paid');
+        paid.data.order.topUps = [{
+            topUpRequestId: T1,
+            status: 'Confirmed',
+            amountNoor: 30,
+            amountRial: 4110,
+            rialPerNoorSnapshot: 137,
+            createdAtUtc: '2026-11-01T10:10:00Z',
+            clientReferenceCode: 'CLIENT-REF',
+        }];
+        paid.data.gatewayTopUps = [{
+            topUpRequestId: T1,
+            clientReferenceCode: 'CLIENT-REF',
+            bankReferenceNumber: '999888777666',
+            status: 'Confirmed',
+            amountNoor: 30,
+            createdAtUtc: '2026-11-01T10:10:00Z',
+            isShared: false,
+        }];
+        paid.data.paymentBreakdown = {
+            giftAmountInNoor: 10,
+            regularAmountInNoor: 40,
+            isSharedGatewayTopUp: false,
+            gatewayTopUpAppliedInNoor: 30,
+            gatewayTopUpTotalInNoor: 30,
+            gatewayTopUpAmountRial: 4110,
+            previousWalletRegularInNoor: 10,
+        };
+        getAdminCourseOrderDetails.mockResolvedValue(paid);
+        getAdminCourseOrderReceipt.mockResolvedValue({ success: false });
+        global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [] }) });
+
+        const res = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID, now: NOW });
+
+        expect(res.data.topUps[0].amountRial).toBe(4110);
+        expect(res.data.topUps[0].rialPerNoorSnapshot).toBe(137);
+        expect(res.data.topUps[0].bankReferenceNumber).toBe('999888777666');
+        expect(res.data.paymentBreakdown).toMatchObject({
+            giftAmountInNoor: 10,
+            regularAmountInNoor: 40,
+            isSharedGatewayTopUp: false,
+            gatewayTopUpAppliedInNoor: 30,
+            gatewayTopUpTotalInNoor: 30,
+            gatewayTopUpAmountRial: 4110,
+            previousWalletRegularInNoor: 10,
+        });
+
+        const legacy = detail('Paid');
+        legacy.data.order.topUps = [];
+        getAdminCourseOrderDetails.mockResolvedValue(legacy);
+        const legacyRes = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID, now: NOW });
+        expect(legacyRes.data.paymentBreakdown).toBeNull();
     });
 });

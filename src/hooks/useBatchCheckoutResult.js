@@ -29,14 +29,16 @@ const useSafeSession = (NextAuthReact.SessionContext && !NextAuthReact.useSessio
     : NextAuthReact.useSession;
 
 function mapBatchToPhase(batch) {
-    if (!batch || typeof batch !== 'object') return 'failed';
+    if (!batch || typeof batch !== 'object') return 'unknown';
     switch (batch.status) {
         case 'Preparing':
             return 'preparing';
         case 'Ready':
             return 'ready';
         case 'AwaitingTopUp':
-            if (batch.topUpStatus === 'Rejected') return 'failed';
+            if (['Rejected', 'ManuallyRefunded'].includes(batch.topUpStatus)) return 'failed';
+            if (['UnderReview', 'Unresolved'].includes(batch.topUpStatus)) return 'review';
+            if (batch.topUpStatus === 'Confirmed') return 'finalizing';
             return 'awaiting_topup';
         case 'Finalizing':
             return 'finalizing';
@@ -53,7 +55,7 @@ function mapBatchToPhase(batch) {
         case 'Failed':
             return 'failed';
         default:
-            return 'failed';
+            return 'unknown';
     }
 }
 
@@ -82,6 +84,7 @@ function buildOrderViews(batch) {
 }
 
 function resolveBatchMessage(batch, phase) {
+    if (phase === 'unknown') return 'وضعیت پرداخت هنوز مشخص نیست. نتیجه را دوباره بررسی کنید.';
     if (!batch) return null;
     if (phase === 'completed') return null;
     if (phase === 'paid_syncing') {
@@ -202,7 +205,7 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
             setState((prev) => ({
                 ...prev,
                 isProbing: false,
-                ...(batchId ? { phase: 'failed', errorMessage: 'برای مشاهده وضعیت خرید وارد حساب کاربری خود شوید.' } : { isBatchMode: false, phase: 'idle' }),
+                ...(batchId ? { phase: 'unknown', errorMessage: 'برای مشاهده وضعیت خرید وارد حساب کاربری خود شوید.' } : { isBatchMode: false, phase: 'idle' }),
             }));
             return;
         }
@@ -232,30 +235,35 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
             }));
 
             let batch;
-            try {
-                batch = await fetchBatch();
-            } catch (error) {
-                if (controller.signal.aborted) return;
-                if (!batchId && topUpId && (error?.status === 404 || error?.code === 'BATCH_NOT_FOUND')) {
-                    setState({
-                        isBatchMode: false,
+            for (let attempt = 0; attempt < MAX_POLLS && !batch; attempt += 1) {
+                try {
+                    batch = await fetchBatch();
+                } catch (error) {
+                    if (controller.signal.aborted) return;
+                    if (!batchId && topUpId && (error?.status === 404 || error?.code === 'BATCH_NOT_FOUND')) {
+                        setState({
+                            isBatchMode: false,
+                            isProbing: false,
+                            phase: 'idle',
+                            batch: null,
+                            errorMessage: null,
+                            pollingTimedOut: false,
+                            isActionBusy: false,
+                        });
+                        return;
+                    }
+                    setState((prev) => ({
+                        ...prev,
+                        isBatchMode: true,
                         isProbing: false,
-                        phase: 'idle',
-                        batch: null,
-                        errorMessage: null,
-                        pollingTimedOut: false,
-                        isActionBusy: false,
-                    });
-                    return;
+                        phase: 'unknown',
+                        errorMessage: 'دریافت نتیجه پرداخت فعلاً ممکن نیست. وضعیت را دوباره بررسی کنید یا به سبد خرید بازگردید.',
+                        pollingTimedOut: attempt === MAX_POLLS - 1,
+                    }));
+                    if (attempt === MAX_POLLS - 1) return;
+                    await wait(POLL_DELAY_MS);
+                    if (controller.signal.aborted) return;
                 }
-                setState((prev) => ({
-                    ...prev,
-                    isBatchMode: Boolean(batchId) || prev.isBatchMode,
-                    isProbing: false,
-                    phase: 'failed',
-                    errorMessage: buyerFacingText(error?.message, error?.code) || 'خطا در دریافت وضعیت سفارش‌ها.',
-                }));
-                return;
             }
 
             if (controller.signal.aborted) return;
@@ -264,7 +272,7 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
                 const phase = mapBatchToPhase(batch);
                 const message = resolveBatchMessage(batch, phase);
 
-                if (batch.status === 'Paid') {
+                if (batch?.status === 'Paid') {
                     applyPaidSideEffects(batch);
                 }
 

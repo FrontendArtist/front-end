@@ -71,6 +71,18 @@ test('پارامتر موفق در نشانی بدون استعلام موفق �
     expect(screen.queryByText('نور شارژشده به کیف نور شما اضافه شد.')).toBeNull();
 });
 
+test('نتیجه موقت بازگشت از درگاه امکان پرداخت مجدد دارد و بعد از تأیید به موفقیت تبدیل می‌شود', () => {
+    useSearchParams.mockReturnValue(new URLSearchParams('status=pending_sync&orderType=light_topup&topUpId=topup-1'));
+    useCourseCheckoutResult.mockReturnValue({ phase: 'paymentPending', paid: false, courses: [], receipts: [] });
+    const { rerender } = render(<CheckoutResultPage />);
+    expect(screen.queryByText('تراکنش پرداخت ناموفق بود')).toBeNull();
+    expect(screen.getByRole('link', { name: 'بازگشت به سبد و پرداخت مجدد' })).toBeTruthy();
+    useCourseCheckoutResult.mockReturnValue({ phase: 'standalone', paid: true, courses: [], receipts: [] });
+    rerender(<CheckoutResultPage />);
+    expect(screen.getByText('پرداخت با موفقیت انجام شد')).toBeTruthy();
+    expect(screen.queryByText('پرداخت در حال بررسی و همگام‌سازی است')).toBeNull();
+});
+
 test('فقط تحویل تأییدشده، موفقیت فعال‌سازی نشان می‌دهد', () => {
     useCourseCheckoutResult.mockReturnValue({ phase: 'completed', paid: true, courses: [{ externalItemId: 'course-1', purchaseStatus: 'Completed' }] });
     render(<CheckoutResultPage />);

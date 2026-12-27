@@ -105,6 +105,8 @@ describe('دریافت سفارشات و رسیدها (I11-T و I11-P)', () => {
             financialStatus: 'Paid',
             deliveryStatus: 'Delivered',
             finalAmountInNoor: 15,
+            sharedCheckout: { id: 'batch-1', orderCount: 2, totalInNoor: 30 },
+            shippingOriginLabel: 'تبریز',
             itemCount: 1,
             createdAtUtc: '2026-10-20T10:00:00.000Z',
             updatedAtUtc: '2026-10-20T10:05:00.000Z',
@@ -125,6 +127,8 @@ describe('دریافت سفارشات و رسیدها (I11-T و I11-P)', () => {
     expect(res.body.data[0].source).toBe('byemoney');
     expect(res.body.data[0].financialStatus).toBe('Paid');
     expect(res.body.data[0].deliveryStatus).toBe('Delivered');
+    expect(res.body.data[0].sharedCheckout).toEqual({ id: 'batch-1', orderCount: 2, totalInNoor: 30 });
+    expect(res.body.data[0].shippingOriginLabel).toBe('تبریز');
     expect(res.body.data[1].source).toBe('strapi');
     expect(res.body.data[1].documentId).toBe('strapi-order-10');
   });

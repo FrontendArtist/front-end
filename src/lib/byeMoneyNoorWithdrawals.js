@@ -15,6 +15,7 @@ export function pickRefundableTopUp(raw) {
     return {
         id: raw?.id,
         clientReferenceCode: raw?.clientReferenceCode,
+        ...(raw?.bankReferenceNumber ? { bankReferenceNumber: raw.bankReferenceNumber } : {}),
         amountNoor: Number(raw?.amountNoor ?? 0),
         amountRial: Number(raw?.amountRial ?? 0),
         rialPerNoor: Number(raw?.rialPerNoor ?? 0),
@@ -112,9 +113,9 @@ export function getNoorWithdrawalReceiptWithByeMoney({ jwt, id }) {
 }
 
 /** شارژهای تأییدشدهٔ کاربر برای انتخاب در فرم استرداد پرداخت تکراری (حداکثر ۵۰، جدیدترین اول). */
-export async function listRefundableTopUpsWithByeMoney({ jwt, userExternalId }) {
+export async function listRefundableTopUpsWithByeMoney({ jwt, userExternalId, search }) {
     const result = await request(
-        `${WITHDRAWAL_BASE}/refundable-topups?userExternalId=${encodeURIComponent(userExternalId ?? '')}`,
+        `${WITHDRAWAL_BASE}/refundable-topups?userExternalId=${encodeURIComponent(userExternalId ?? '')}${search ? `&search=${encodeURIComponent(search)}` : ''}`,
         { jwt, parse: parseJson },
     );
     if (!result.success) return result;

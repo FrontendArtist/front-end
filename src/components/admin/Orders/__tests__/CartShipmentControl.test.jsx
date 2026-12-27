@@ -19,7 +19,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
 
     const boxSelect = screen.getByTestId('box-type-select');
     expect(boxSelect).toBeInTheDocument();
-    expect(boxSelect.value).toBe('');
+    expect(boxSelect).toHaveTextContent('پیش‌فرض (محاسبه خودکار بر اساس اقلام)');
+    fireEvent.click(boxSelect);
     expect(screen.getByRole('option', { name: /پیش‌فرض/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /جعبه استاندارد 1\b/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /جعبه استاندارد 12\b/ })).toBeInTheDocument();
@@ -66,7 +67,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
     const onShipmentCreated = jest.fn();
     render(<CartShipmentControl cartId={CART} onShipmentCreated={onShipmentCreated} />);
 
-    fireEvent.change(screen.getByTestId('box-type-select'), { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('box-type-select'));
+    fireEvent.click(screen.getByRole('option', { name: /جعبه استاندارد 5\b/ }));
 
     global.fetch.mockResolvedValueOnce({
       ok: true,

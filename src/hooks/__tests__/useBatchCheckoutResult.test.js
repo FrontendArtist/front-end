@@ -101,6 +101,25 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         expect(useCartStore.getState().items.map((i) => i.id)).toEqual(['p3']);
     });
 
+    it('retries a failed first lookup by top-up without reporting payment failure', async () => {
+        jest.useFakeTimers();
+        try {
+            getCheckoutBatchByTopUp.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status: 503 }))
+                .mockResolvedValueOnce({ ...paidBatch, status: 'AwaitingTopUp', topUpStatus: 'Pending', orders: [] });
+            getCheckoutBatch.mockResolvedValue(paidBatch);
+            const { result } = renderHook(() => useBatchCheckoutResult({ topUpId: 'topup-1' }));
+            await act(async () => {});
+            expect(result.current.phase).toBe('unknown');
+            await act(async () => { jest.advanceTimersByTime(2000); });
+            expect(result.current.phase).toBe('awaiting_topup');
+            await act(async () => { jest.advanceTimersByTime(2000); });
+            expect(result.current.phase).toBe('completed');
+            expect(cancelCheckoutBatch).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('displays paid_syncing when Paid with CommitPending without claiming failure', async () => {
         const syncingBatch = {
             ...paidBatch,

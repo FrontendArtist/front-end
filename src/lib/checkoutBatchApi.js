@@ -42,7 +42,7 @@ export function getBatchReasonMessage(reasonCode, fallback = null) {
 export function isBatchPollingNeeded(batch) {
     if (!batch || typeof batch !== 'object') return false;
     if (batch.status === 'Preparing' || batch.status === 'Finalizing') return true;
-    if (batch.status === 'AwaitingTopUp' && batch.topUpStatus === 'Pending') return true;
+    if (batch.status === 'AwaitingTopUp' && ['Pending', 'Confirmed'].includes(batch.topUpStatus)) return true;
     if (batch.status === 'Paid' && batch.syncStatus === 'CommitPending') return true;
     return false;
 }

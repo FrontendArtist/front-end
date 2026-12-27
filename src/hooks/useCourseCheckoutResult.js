@@ -57,7 +57,6 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 reviewCaseId: null,
                 reviewReasonCode: null
             });
-            return;
         }
         if (urlStatus === 'pending_sync') {
             setResult({
@@ -68,7 +67,6 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 reviewCaseId: null,
                 reviewReasonCode: null
             });
-            return;
         }
         if (urlStatus === 'cancel') {
             setResult({
@@ -101,26 +99,36 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
         const check = async () => {
             let next;
             try {
-                let data = resolvedCartId ? await getCourseCart(resolvedCartId, jwt, controller.signal) : topUpId
-                    ? await getTopUpCheckout(topUpId, jwt, controller.signal)
-                    : await getCourseCheckout(courseId, jwt, controller.signal);
-                if (!resolvedCartId && data.cartId) {
-                    resolvedCartId = data.cartId;
-                    data = await getCourseCart(resolvedCartId, jwt, controller.signal);
+                let data;
+                if (topUpId) {
+                    data = await getTopUpCheckout(topUpId, jwt, controller.signal);
+                    resolvedCartId = data.cartId || null;
+                    if (resolvedCartId) {
+                        const currentCart = await getCourseCart(resolvedCartId, jwt, controller.signal);
+                        if (currentCart.topUpRequestId === topUpId) {
+                            data = currentCart;
+                        } else {
+                            // شارژ قبلی نباید نتیجه یا اقلام خرید جایگزین‌شده را مصرف کند.
+                            resolvedCartId = null;
+                            data = { ...data, courses: [] };
+                        }
+                    }
+                } else {
+                    data = resolvedCartId ? await getCourseCart(resolvedCartId, jwt, controller.signal)
+                        : await getCourseCheckout(courseId, jwt, controller.signal);
                 }
                 if (controller.signal.aborted) return;
-                const isFinancialReview = Boolean(
+                const isFinancialReview = !['Rejected', 'ManuallyRefunded', 'Confirmed'].includes(data?.topUpStatus) && Boolean(
                     data?.isUnderReview ||
                     data?.IsUnderReview ||
-                    data?.reviewCaseId ||
-                    data?.ReviewCaseId ||
                     data?.topUpStatus === 'Unresolved' ||
                     data?.topUpStatus === 'UnderReview'
                 );
                 const reviewCaseId = data?.reviewCaseId || data?.ReviewCaseId || null;
                 const reviewReasonCode = data?.reviewReasonCode || data?.ReviewReasonCode || null;
 
-                if (resolvedCartId && (data?.status === 'AwaitingTopUp' || data?.status === 'Ready') && data?.topUpStatus === 'Confirmed' && !isFinancialReview) {
+                // نهایی‌سازی شارژ درگاهی با پردازشگر سرور و نسخهٔ رزرو انجام می‌شود.
+                if (!topUpId && resolvedCartId && !['pending_sync', 'financial_review', 'failed'].includes(urlStatus) && (data?.status === 'AwaitingTopUp' || data?.status === 'Ready') && data?.topUpStatus === 'Confirmed' && !isFinancialReview) {
                     if (!purchasingRef.current.has(resolvedCartId)) {
                         purchasingRef.current.add(resolvedCartId);
                         try {
@@ -159,9 +167,10 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 const phase = isFinancialReview && !paid ? 'financialReview'
                     : resolvedCartId && data.status !== 'Paid' && data.topUpStatus === 'Unresolved' ? 'unknown'
                     : resolvedCartId && data.status !== 'Paid' && data.topUpStatus === 'Pending' ? 'paymentPending'
-                    : resolvedCartId && data.status !== 'Paid' && data.topUpStatus === 'Rejected' ? 'paymentFailed'
+                    : resolvedCartId && data.status !== 'Paid' && ['Rejected', 'ManuallyRefunded'].includes(data.topUpStatus) ? 'paymentFailed'
                     : resolvedCartId && ['Failed', 'Expired'].includes(data.status) ? (data.topUpStatus === 'Confirmed' ? 'incomplete' : 'paymentFailed')
-                    : topUpId && data.topUpStatus === 'Rejected' ? 'paymentFailed'
+                    : topUpId && ['Rejected', 'ManuallyRefunded'].includes(data.topUpStatus) ? 'paymentFailed'
+                    : resolvedCartId && data.status !== 'Paid' && paid ? 'activating'
                     : courses.length === 0 ? (paid ? 'standalone' : 'paymentPending')
                     : courses.some(c => c.purchaseStatus === 'AccessMissing') ? 'accessMissing'
                     : (paid && (digitalCourses.length === 0 || digitalCourses.every(c => c.purchaseStatus === 'Completed'))) ? 'completed'
@@ -214,7 +223,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 const currentHydratedUserId = useCartStore.getState().hydratedUserId;
                 for (const course of courses.filter(c => {
                     if (!userId || (currentHydratedUserId != null && String(currentHydratedUserId) !== String(userId))) return false;
-                    if (isProductLineItem(c)) return paid;
+                    if (isProductLineItem(c)) return resolvedCartId ? data.status === 'Paid' : paid;
                     return ['Completed', 'Activating', 'DeliveryPending'].includes(c.purchaseStatus);
                 })) {
                     const matching = useCartStore.getState().items.filter(item => {
@@ -241,10 +250,10 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 };
             }
             checks += 1;
-            const keepChecking = urlStatus !== 'failed' &&
-                !['completed', 'standalone', 'paymentFailed', 'accessMissing', 'financialReview', 'pendingSync', 'idle', 'unknown'].includes(next.phase) &&
-                checks < 15;
-            setResult(next);
+            const needsChecking = !['completed', 'standalone', 'paymentFailed', 'accessMissing', 'financialReview', 'idle'].includes(next.phase) &&
+                (next.phase !== 'unknown' || Boolean(topUpId || cartId));
+            const keepChecking = needsChecking && checks < 15;
+            setResult({ ...next, pollingTimedOut: needsChecking && !keepChecking });
             if (keepChecking) timer = setTimeout(check, 2000);
         };
         check();

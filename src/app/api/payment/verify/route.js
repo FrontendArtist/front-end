@@ -70,7 +70,7 @@ export async function POST(request) {
     } catch (error) {
         console.error('[SEP Callback POST Fatal Error]:', error);
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             message: 'خطای سیستمی در پردازش پاسخ درگاه بانکی',
         }, request);
     }
@@ -120,7 +120,7 @@ export async function GET(request) {
                 return redirectToResult({
                     orderType: 'light_topup',
                     topUpId: topUpAttempt.topUpRequestId,
-                    status: 'failed',
+                    status: topUpAttempt.status === 'financial_review' ? 'financial_review' : 'pending_sync',
                     message: 'وضعیت پرداخت در حال بررسی است.',
                 }, request);
             }
@@ -135,7 +135,7 @@ export async function GET(request) {
     } catch (error) {
         console.error('[SEP Callback GET Fatal Error]:', error);
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             message: 'خطای سیستمی در پردازش اطلاعات پرداخت',
         }, request);
     }
@@ -182,13 +182,18 @@ async function handlePaymentVerification(params, request) {
     } catch (error) {
         if (resNum.startsWith('TR-')) {
             console.error('[SEP TopUp Attempt Lookup Error]:', error);
-            return redirectToResult({ status: 'failed', message: 'وضعیت شارژ در حال بررسی است.' }, request);
+            return redirectToResult({ status: 'pending_sync', message: 'وضعیت شارژ در حال بررسی است.' }, request);
         }
     }
     if (topUpAttempt) {
-        return processGatewayTopUpCallback({ attempt: topUpAttempt, state, status, refNum, traceNo, request,
-            terminalId, callbackParams: bankCallbackFields(params),
-            result: (query) => redirectToResult({ orderType: 'light_topup', topUpId: topUpAttempt.topUpRequestId, ...query }, request) });
+        try {
+            return await processGatewayTopUpCallback({ attempt: topUpAttempt, state, status, refNum, traceNo, request,
+                terminalId, callbackParams: bankCallbackFields(params),
+                result: (query) => redirectToResult({ orderType: 'light_topup', topUpId: topUpAttempt.topUpRequestId, ...query }, request) });
+        } catch (error) {
+            console.error('[SEP TopUp Callback Error]:', error);
+            return redirectToResult({ orderType: 'light_topup', topUpId: topUpAttempt.topUpRequestId, status: 'pending_sync' }, request);
+        }
     }
 
     // 2. واکشی سفارش از استراپی با توکن سیستمی STRAPI_TOKEN

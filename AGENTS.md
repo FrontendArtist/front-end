@@ -8,7 +8,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-برای تسک و هات‌فیکس از [روند مشترک اجرا](../CLAUDE.md#روند-اجرای-تسک) پیروی کن. پلن تأییدشده را دوباره تأیید نگیر. تست و خودبازبینی با مجری است و تغییر حساس به [بازبینی مستقل](../ByeMoney/docs/prompts/code-review-prompt.md) نیاز دارد.
+برای تسک و هات‌فیکس از [روند مشترک اجرا](../AGENTS.md#روند-اجرای-تسک) پیروی کن. پلن تأییدشده را دوباره تأیید نگیر. تست و خودبازبینی با مجری است و تغییر حساس به [بازبینی مستقل](../ByeMoney/docs/prompts/code-review-prompt.md) نیاز دارد.
 
 ## Deployment review scope
 

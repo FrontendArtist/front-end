@@ -4,17 +4,19 @@
  *
  * جزئیات سفارش با JWT ادمین از بای‌مانی خوانده می‌شود و رکورد تلاش‌های درگاه از استرپی با توکن سرور
  * (STRAPI_API_TOKEN) و فیلتر topUpRequestId. اگر استرپی در دسترس نباشد فقط وضعیت بای‌مانی با هشدار برمی‌گردد.
- * به مرورگر فقط فیلدهای لازم می‌رسد؛ refNum، rrn، securePan و hashedCardNumber حتی از استرپی خوانده نمی‌شوند.
+ * به مرورگر فقط فیلدهای لازم می‌رسد؛ refNum، securePan و hashedCardNumber حتی از استرپی خوانده نمی‌شوند.
  */
 
 import { getAdminCourseOrderDetails, getAdminCourseOrderReceipt } from '../byeMoneyApi';
 import { pickShippingOrigin } from '../shippingOrigin';
 import { STRAPI_API_URL } from '../api';
-import { buildTimeline, sanitizeAttempt, sanitizeTopUp, summarizeAttempts } from './orderTracking';
+import { buildTimeline, normalizePaymentBreakdown, sanitizeAttempt, sanitizeTopUp, summarizeAttempts } from './orderTracking';
 
 // topUpRequestId برای تطبیق با شارژ لازم است. retryCount عمداً خوانده نمی‌شود (همیشه ۰ است).
 const ATTEMPT_FIELDS = [
     'topUpRequestId',
+    'resNum',
+    'rrn',
     'status',
     'lastError',
     'createdAt',
@@ -192,7 +194,28 @@ export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
     if (!order) return { success: false, status: 502, error: 'پاسخ سامانه مالی نامعتبر است.' };
 
     const warnings = [];
-    const topUps = (order.topUps || []).map(sanitizeTopUp);
+    const gatewayTopUps = (res.data?.gatewayTopUps || []).map(sanitizeTopUp);
+    const gatewayById = new Map(gatewayTopUps.map(t => [t.topUpRequestId, t]));
+    const topUps = (order.topUps || []).map(t => {
+        const base = sanitizeTopUp(t);
+        const gw = gatewayById.get(t.topUpRequestId);
+        if (!gw) return base;
+        return {
+            ...base,
+            ...gw,
+            amountRial: gw.amountRial ?? base.amountRial,
+            rialPerNoorSnapshot: gw.rialPerNoorSnapshot ?? base.rialPerNoorSnapshot,
+        };
+    });
+    for (const t of gatewayTopUps) {
+        if (!topUps.some(existing => existing.topUpRequestId === t.topUpRequestId)) topUps.push(t);
+    }
+    const paymentBreakdown = normalizePaymentBreakdown(res.data?.paymentBreakdown);
+    const confirmed = gatewayTopUps.filter(t => t.status === 'Confirmed');
+    const paymentReference = order.financialStatus === 'Paid'
+        ? confirmed.find(t => t.topUpRequestId === order.currentTopUpRequestId)
+            || (confirmed.length === 1 && confirmed[0].isShared ? confirmed[0] : null)
+        : null;
     const ids = topUps.map((t) => t.topUpRequestId).filter(Boolean);
 
     // خواندن استرپی و رسید (فقط Paid) موازی؛ شکست هرکدام مانع نمایش بقیه نیست
@@ -263,6 +286,8 @@ export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
             },
             buyer: { externalUserId: buyerExternalUserId ?? null, displayName: buyerDisplayName ?? null },
             topUps,
+            paymentReference,
+            paymentBreakdown,
             timeline,
             attemptSummary: summarizeAttempts(timeline),
             attemptsAvailable: attempts !== null,
