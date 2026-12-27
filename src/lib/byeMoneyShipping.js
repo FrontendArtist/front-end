@@ -8,6 +8,7 @@
 import { BYEMONEY_API_URL } from './byeMoneySync.js';
 import {
     detectUnsafeAmountFieldsFromObject,
+    isNonEmptyUuid,
     parseRawSettingsJson,
     validateAndBuildOriginSettingPayload,
     validateAndBuildSenderProfilePayload,
@@ -401,6 +402,13 @@ export function listGeographyProvincesWithByeMoney({ jwt }) {
 
 export function listGeographyProvinceCitiesWithByeMoney({ jwt, provinceId }) {
     const normalized = typeof provinceId === 'string' ? provinceId.trim() : '';
+    if (!isNonEmptyUuid(normalized)) {
+        return Promise.resolve({
+            success: false,
+            status: 400,
+            error: 'شناسهٔ استان نامعتبر است.',
+        });
+    }
     return requestJson(`${GEOGRAPHY_PROVINCES_BASE}/${encodeURIComponent(normalized)}/cities`, {
         jwt,
         transform: (data) => (Array.isArray(data) ? data.map(pickGeographyCity).filter(Boolean) : []),

@@ -420,7 +420,7 @@ function parseOptionalCoordinate(raw, { min, max, label, strictTypes }) {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isNonEmptyUuid(value) {
+export function isNonEmptyUuid(value) {
     if (typeof value !== 'string') return false;
     const trimmed = value.trim();
     return UUID_PATTERN.test(trimmed) && trimmed !== '00000000-0000-0000-0000-000000000000';

@@ -5,6 +5,7 @@ import {
     createShippingOriginWithByeMoney,
     getShippingOriginSettingsWithByeMoney,
     getShippingOriginWithByeMoney,
+    listGeographyProvinceCitiesWithByeMoney,
     listShippingOriginsWithByeMoney,
     listShippingRegionsWithByeMoney,
     pickAdminShippingOrigin,
@@ -564,5 +565,13 @@ describe('byeMoneyShipping', () => {
         expect(res.success).toBe(false);
         expect(res.error).toContain('مهلت زمانی');
         consoleSpy.mockRestore();
+    });
+
+    test('listGeographyProvinceCitiesWithByeMoney rejects invalid provinceId without calling fetch', async () => {
+        global.fetch = jest.fn();
+        const result = await listGeographyProvinceCitiesWithByeMoney({ jwt: JWT, provinceId: '../cities' });
+        expect(result.success).toBe(false);
+        expect(result.status).toBe(400);
+        expect(global.fetch).not.toHaveBeenCalled();
     });
 });

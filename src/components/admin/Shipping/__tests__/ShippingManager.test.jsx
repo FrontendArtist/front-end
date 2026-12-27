@@ -394,7 +394,9 @@ describe('ShippingManager', () => {
         expect(client.upsertAdminShippingOriginSettings).not.toHaveBeenCalled();
 
         // 0 برای آستانه و 10000 برای بسته‌بندی؛ fixedAmount خالی (null)
+        expect(within(drawer).getByText(/خالی = بدون آستانهٔ ارسال رایگان؛ 0 = همهٔ سفارش‌های فیزیکی این مبدأ رایگان ارسال می‌شوند/)).toBeInTheDocument();
         fireEvent.change(within(drawer).getByLabelText(/آستانهٔ ارسال رایگان/), { target: { value: '0' } });
+        expect(within(drawer).getByText(/توجه: مقدار 0 یعنی همهٔ سفارش‌های فیزیکی این مبدأ رایگان ارسال می‌شوند/)).toBeInTheDocument();
         fireEvent.change(within(drawer).getByLabelText(/مبلغ بسته‌بندی/), { target: { value: '10000' } });
         fireEvent.click(within(drawer).getByRole('button', { name: 'ثبت تنظیمات ارسال' }));
 
