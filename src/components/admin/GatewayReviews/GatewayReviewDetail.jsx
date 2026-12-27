@@ -32,6 +32,7 @@ import {
     CASE_STATUS_CONFIG,
 } from '@/lib/client/admin/gatewayReviewsClient';
 import { validateGatewayReviewResolution } from '@/lib/gatewayReviewResolution';
+import { triggerAdminBadgesRefresh } from '@/lib/admin/adminBadgeEvents';
 import styles from './GatewayReviews.module.scss';
 
 // تاریخ و زمان با فرمت شمسی استاندارد (منطقه زمانی تهران)
@@ -301,6 +302,7 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
         await run(async () => {
             const current = await resolveGatewayReview(data.clientReferenceCode, payload);
             setData(current);
+            triggerAdminBadgesRefresh();
             operation.current = null;
             setUncertain(false);
             setMessage(

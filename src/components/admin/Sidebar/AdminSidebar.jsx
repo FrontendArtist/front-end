@@ -16,7 +16,7 @@
  *   - Responsive: collapses to icon-only on tablet/mobile
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -48,8 +48,18 @@ import { signOut } from 'next-auth/react';
 import { useCartStore } from '@/store/useCartStore';
 import { usePermissions } from '@/context/PermissionsContext';
 import { ROUTE_PERMISSIONS } from '@/config/adminPermissions';
+import { ADMIN_BADGES_REFRESH_EVENT } from '@/lib/admin/adminBadgeEvents';
 
 import styles from './AdminSidebar.module.scss';
+
+const BADGE_POLL_INTERVAL_MS = 60_000;
+const faNumberFormat = new Intl.NumberFormat('fa-IR');
+
+function formatBadgeCount(count) {
+    if (!count || count <= 0) return null;
+    if (count > 99) return '۹۹+';
+    return faNumberFormat.format(count);
+}
 
 function matchesPath(pathname, href) {
     return pathname === href || pathname.startsWith(`${href}/`);
@@ -136,6 +146,50 @@ export default function AdminSidebar({ user, financialOnly = false }) {
     const pathname = usePathname();
     const { hasAllPermissions, roles } = usePermissions();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
+    const [badgeCounts, setBadgeCounts] = useState({});
+
+    const fetchBadgeCounts = useCallback(async () => {
+        if (typeof fetch !== 'function') return;
+        try {
+            const res = await fetch('/api/admin/sidebar-badges', { cache: 'no-store' });
+            if (!res?.ok) return;
+            const json = await res.json().catch(() => null);
+            if (json?.counts && typeof json.counts === 'object') {
+                setBadgeCounts(json.counts);
+            }
+        } catch {
+            // خطای دریافت نشانگر نباید عملکرد سایدبار را مختل کند
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchBadgeCounts();
+    }, [fetchBadgeCounts, pathname]);
+
+    useEffect(() => {
+        const handleRefresh = () => {
+            fetchBadgeCounts();
+        };
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                fetchBadgeCounts();
+            }
+        };
+
+        window.addEventListener(ADMIN_BADGES_REFRESH_EVENT, handleRefresh);
+        document.addEventListener('visibilitychange', handleVisibility);
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                fetchBadgeCounts();
+            }
+        }, BADGE_POLL_INTERVAL_MS);
+
+        return () => {
+            window.removeEventListener(ADMIN_BADGES_REFRESH_EVENT, handleRefresh);
+            document.removeEventListener('visibilitychange', handleVisibility);
+            window.clearInterval(timer);
+        };
+    }, [fetchBadgeCounts]);
 
     const [openMenus, setOpenMenus] = useState(() => {
         const initial = {};
@@ -254,6 +308,11 @@ export default function AdminSidebar({ user, financialOnly = false }) {
                         const hasChildren = children.length > 0;
                         const isOpen = hasChildren && Boolean(openMenus[menuKey]);
                         const parentCurrent = isActive(menuKey);
+                        const ownCount = Number(badgeCounts[menuKey]) || 0;
+                        const childrenCount = hasChildren
+                            ? children.reduce((sum, child) => sum + (Number(badgeCounts[child.href]) || 0), 0)
+                            : 0;
+                        const parentBadgeText = formatBadgeCount(isOpen ? ownCount : ownCount + childrenCount);
 
                         return (
                             <li key={menuKey} className={styles.sidebar__nav_item}>
@@ -275,6 +334,14 @@ export default function AdminSidebar({ user, financialOnly = false }) {
                                 >
                                     <Icon className={styles.sidebar__nav_icon} size={20} />
                                     <span className={styles.sidebar__nav_label}>{label}</span>
+                                    {parentBadgeText && (
+                                        <span
+                                            className={styles.sidebar__nav_badge}
+                                            aria-label={`${parentBadgeText} مورد نیاز به بررسی`}
+                                        >
+                                            {parentBadgeText}
+                                        </span>
+                                    )}
                                     {hasChildren && (
                                         <ChevronDown
                                             size={16}
@@ -284,19 +351,30 @@ export default function AdminSidebar({ user, financialOnly = false }) {
                                 </Link>
                                 {isOpen && (
                                     <ul className={styles.sidebar__subnav} aria-label={`زیرمنوی ${label}`}>
-                                        {children.map(({ href: childHref, label: childLabel, icon: ChildIcon }) => (
-                                            <li key={childHref}>
-                                                <Link
-                                                    href={childHref}
-                                                    className={`${styles.sidebar__subnav_link} ${isActive(childHref) ? styles['sidebar__subnav_link--active'] : ''}`}
-                                                    aria-current={isActive(childHref) ? 'page' : undefined}
-                                                    title={childLabel}
-                                                >
-                                                    <ChildIcon className={styles.sidebar__nav_icon} size={16} />
-                                                    <span className={styles.sidebar__nav_label}>{childLabel}</span>
-                                                </Link>
-                                            </li>
-                                        ))}
+                                        {children.map(({ href: childHref, label: childLabel, icon: ChildIcon }) => {
+                                            const childBadgeText = formatBadgeCount(Number(badgeCounts[childHref]) || 0);
+                                            return (
+                                                <li key={childHref}>
+                                                    <Link
+                                                        href={childHref}
+                                                        className={`${styles.sidebar__subnav_link} ${isActive(childHref) ? styles['sidebar__subnav_link--active'] : ''}`}
+                                                        aria-current={isActive(childHref) ? 'page' : undefined}
+                                                        title={childLabel}
+                                                    >
+                                                        <ChildIcon className={styles.sidebar__nav_icon} size={16} />
+                                                        <span className={styles.sidebar__nav_label}>{childLabel}</span>
+                                                        {childBadgeText && (
+                                                            <span
+                                                                className={`${styles.sidebar__nav_badge} ${styles['sidebar__nav_badge--sub']}`}
+                                                                aria-label={`${childBadgeText} مورد نیاز به بررسی`}
+                                                            >
+                                                                {childBadgeText}
+                                                            </span>
+                                                        )}
+                                                    </Link>
+                                                </li>
+                                            );
+                                        })}
                                     </ul>
                                 )}
                             </li>

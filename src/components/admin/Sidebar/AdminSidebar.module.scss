@@ -134,12 +134,24 @@ $transition-speed: 0.2s;
         }
 
         .sidebar__nav_link {
+            position: relative;
             flex-direction: column;
             justify-content: center;
             align-items: center;
             gap: 4px;
             padding: 8px 4px;
             text-align: center;
+        }
+
+        .sidebar__nav_badge {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            margin-right: 0;
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
+            font-size: 9px;
         }
 
         .sidebar__nav_label {
@@ -320,6 +332,35 @@ $transition-speed: 0.2s;
             transform: rotate(180deg);
         }
     }
+
+    &_badge + &_chevron {
+        margin-right: 0;
+    }
+
+    &_badge {
+        margin-right: auto;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background-color: var(--color-error, #e5484d);
+        color: #fff;
+        font-size: 11px;
+        font-weight: var(--font-weight-bold, 700);
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+
+        &--sub {
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            font-size: 10px;
+        }
+    }
 }
 
 /* ─── Sub Navigation (زیرمنو) ─────────────────────────────────────────────── */
@@ -368,6 +409,7 @@ $transition-speed: 0.2s;
         border-right: none;
 
         .sidebar__subnav_link {
+            position: relative;
             flex-direction: column;
             justify-content: center;
             align-items: center;

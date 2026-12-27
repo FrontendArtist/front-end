@@ -12,6 +12,7 @@ import { AdminTabs } from '../Shared/AdminTabs';
 import AdminLazyLoad from '../Shared/AdminLazyLoad';
 import { useAdminLazyLoad } from '../Shared/useAdminLazyLoad';
 import { fetchAdminMessages, updateMessage, deleteMessage } from '@/lib/client/admin/messagesClient';
+import { triggerAdminBadgesRefresh } from '@/lib/admin/adminBadgeEvents';
 
 const TOAST_ICONS = {
     success: <CheckCircle2 size={16} aria-hidden="true" />,
@@ -76,6 +77,7 @@ export default function MessagesTable({ initialMessages = [], initialMeta = null
                     m.documentId === message.documentId ? { ...m, isRead: true } : m
                 )
             );
+            triggerAdminBadgesRefresh();
         } catch (error) {
             console.error('Failed to mark message as read:', error);
             // Non-blocking error, we still let user see the message
@@ -90,6 +92,7 @@ export default function MessagesTable({ initialMessages = [], initialMeta = null
 
             // Successfully deleted
             setMessages((prev) => prev.filter((m) => m.documentId !== documentId));
+            triggerAdminBadgesRefresh();
             addToast('پیام تماس با موفقیت حذف شد', 'success');
 
             // Close modal/confirm overlay if open

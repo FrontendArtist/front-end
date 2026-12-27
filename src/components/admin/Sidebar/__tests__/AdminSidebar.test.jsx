@@ -1,7 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { PermissionsProvider } from '@/context/PermissionsContext';
+import { triggerAdminBadgesRefresh } from '@/lib/admin/adminBadgeEvents';
 import AdminSidebar from '../AdminSidebar';
 
 let mockPath = '/admin/orders';
@@ -130,5 +131,93 @@ describe('AdminSidebar orders and finance menus', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'بستن منوی ادمین' }));
     expect(screen.getByRole('button', { name: 'باز کردن منوی ادمین' })).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('AdminSidebar review badges', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    mockPath = '/admin/orders';
+    global.fetch = originalFetch;
+    jest.clearAllMocks();
+  });
+
+  test('shows own counts when submenu is open and hides zero badges', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        counts: {
+          '/admin/orders': 2,
+          '/admin/gateway-reviews': 3,
+          '/admin/orders/legacy': 0,
+          '/admin/noor-withdrawals': 4,
+          '/admin/contact-messages': 1,
+          '/admin/comments': 120,
+        },
+      }),
+    });
+
+    mockPath = '/admin/orders';
+    renderWith(ALL_FINANCE);
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith('/api/admin/sidebar-badges', { cache: 'no-store' });
+    });
+
+    const ordersLink = screen.getAllByRole('link', { name: /سفارش‌ها/ })
+      .find((el) => el.getAttribute('href') === '/admin/orders');
+    expect(await within(ordersLink).findByText('۲')).toBeInTheDocument();
+
+    const ordersMenu = screen.getByRole('list', { name: 'زیرمنوی سفارش‌ها' });
+    expect(within(within(ordersMenu).getByRole('link', { name: /رسیدگی پرداخت‌ها/ })).getByText('۳')).toBeInTheDocument();
+    expect(within(within(ordersMenu).getByRole('link', { name: /سفارش‌های قدیمی/ })).queryByText('۰')).not.toBeInTheDocument();
+
+    // «مالی» بسته است پس عدد فرزندش (۴ خروج نور) روی والد نشان داده می‌شود
+    const financeLink = screen.getByRole('link', { name: /مالی/ });
+    expect(within(financeLink).getByText('۴')).toBeInTheDocument();
+
+    expect(within(screen.getByRole('link', { name: /پیام ها/ })).getByText('۱')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: /نظرات/ })).getByText('۹۹+')).toBeInTheDocument();
+  });
+
+  test('sums children badges onto collapsed parent and refreshes on event', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          counts: {
+            '/admin/orders': 2,
+            '/admin/gateway-reviews': 3,
+            '/admin/orders/legacy': 1,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          counts: {
+            '/admin/orders': 0,
+            '/admin/gateway-reviews': 0,
+            '/admin/orders/legacy': 0,
+          },
+        }),
+      });
+
+    mockPath = '/admin';
+    renderWith(ALL_FINANCE);
+
+    const ordersLink = screen.getByRole('link', { name: /سفارش‌ها/ });
+    expect(await within(ordersLink).findByText('۶')).toBeInTheDocument();
+
+    await act(async () => {
+      triggerAdminBadgesRefresh();
+    });
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(within(ordersLink).queryByText('۶')).not.toBeInTheDocument();
+    });
   });
 });
