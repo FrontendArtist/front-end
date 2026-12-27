@@ -307,4 +307,40 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         await waitFor(() => expect(fetchProfileCartData).toHaveBeenCalledTimes(1));
         expect(useCartStore.getState().cartRevision).toBe(4);
     });
+
+    it('keeps unknown/awaiting_topup (never failed) across a 20s transient error and delay before completing', async () => {
+        jest.useFakeTimers();
+        const awaitingBatch = {
+            ...paidBatch,
+            batchId: 'batch-delay-20s',
+            status: 'AwaitingTopUp',
+            topUpStatus: 'Pending',
+            syncStatus: 'NotStarted',
+            orders: [],
+        };
+        const completedBatch = { ...paidBatch, batchId: 'batch-delay-20s', syncStatus: 'Synced' };
+
+        getCheckoutBatch.mockRejectedValueOnce(new Error('temporary 502'));
+        for (let i = 0; i < 9; i += 1) {
+            getCheckoutBatch.mockResolvedValueOnce(awaitingBatch);
+        }
+        getCheckoutBatch.mockResolvedValueOnce(completedBatch);
+        fetchProfileCartData.mockResolvedValue({ cartData: { state: { items: [] }, revision: 5 } });
+
+        try {
+            const { result } = renderHook(() => useBatchCheckoutResult({ batchId: 'batch-delay-20s' }));
+            await act(async () => {});
+            expect(result.current.phase).toBe('unknown');
+
+            for (let i = 0; i < 9; i += 1) {
+                await act(async () => { jest.advanceTimersByTime(2000); });
+                expect(result.current.phase).toBe('awaiting_topup');
+            }
+
+            await act(async () => { jest.advanceTimersByTime(2000); });
+            expect(result.current.phase).toBe('completed');
+        } finally {
+            jest.useRealTimers();
+        }
+    });
 });

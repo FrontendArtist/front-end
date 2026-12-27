@@ -35,7 +35,7 @@ function CheckoutResultContent() {
     const [copiedKey, setCopiedKey] = useState(null);
     const [remoteCourseTitles, setRemoteCourseTitles] = useState({});
 
-    const status = searchParams.get('status') || 'failed';
+    const status = searchParams.get('status') || 'unknown';
     const orderId = searchParams.get('orderId') || '';
     const traceNo = searchParams.get('traceNo') || '';
     const message = searchParams.get('message') || '';
@@ -57,12 +57,15 @@ function CheckoutResultContent() {
         status,
     );
     const isCoursePurchase = Boolean(cartId) || isWalletPurchase || checkout.courses.length > 0;
+    const isTrackedCheckout = Boolean(topUpId || cartId || courseId);
+    const isAwaitingCheckoutResult = isTrackedCheckout && ['idle', 'checking', 'unknown', 'paymentPending', 'activating', 'pendingSync', 'financialReview'].includes(checkout.phase);
     const isOrderVerificationPending = status === 'order_verification_pending';
     const orderVerificationMessage = 'پرداخت شما تأیید شده است، اما تکمیل سفارش نیازمند بررسی است. لطفاً مجدداً پرداخت نکنید.';
     const hasKnownResult = ['completed', 'standalone', 'paymentFailed', 'accessMissing', 'activating', 'incomplete'].includes(checkout.phase);
-    const isFinancialReview = !isOrderVerificationPending && !hasKnownResult && (status === 'financial_review' || checkout.phase === 'financialReview' || Boolean(checkout.isUnderReview));
-    const isPendingSync = !isOrderVerificationPending && !hasKnownResult && (status === 'pending_sync' || checkout.phase === 'pendingSync' || checkout.pollingTimedOut);
-    const isReviewOrPending = !isOrderVerificationPending && !hasKnownResult && Boolean(
+    const isSinglePollingTimedOut = !isOrderVerificationPending && !hasKnownResult && Boolean(checkout.pollingTimedOut);
+    const isFinancialReview = !isOrderVerificationPending && !hasKnownResult && !checkout.paid && (status === 'financial_review' || checkout.phase === 'financialReview' || Boolean(checkout.isUnderReview));
+    const isPendingSync = !isOrderVerificationPending && !hasKnownResult && !checkout.paid && (status === 'pending_sync' || (status === 'unknown' && !isTrackedCheckout && !batchId) || checkout.phase === 'pendingSync' || isSinglePollingTimedOut);
+    const isReviewOrPending = !isOrderVerificationPending && !hasKnownResult && !checkout.paid && Boolean(
         isFinancialReview ||
         isPendingSync ||
         checkout.phase === 'financialReview' ||
@@ -77,7 +80,7 @@ function CheckoutResultContent() {
         ))
     );
     const isCheckingPurchase = isCoursePurchase && !isReviewOrPending && (
-        ['checking', 'activating', 'paymentPending', 'unknown'].includes(checkout.phase) ||
+        isAwaitingCheckoutResult || ['checking', 'activating', 'paymentPending', 'unknown'].includes(checkout.phase) ||
         (status === 'success' && ['incomplete', 'paymentPending', 'unknown'].includes(checkout.phase))
     );
     const isVerifiedCourse = isCoursePurchase && checkout.phase === 'completed';
@@ -112,15 +115,15 @@ function CheckoutResultContent() {
         : isTopUp && topUpId ? (checkout.paid === true && checkout.phase === 'standalone') : status === 'success';
     const isCancel = !isOrderVerificationPending && (status === 'cancel' || (checkout.phase === 'paymentFailed' && status === 'cancel'));
     const isPendingTopUp = !isOrderVerificationPending && isTopUp && topUpId && !isCoursePurchase &&
-        !['standalone', 'paymentFailed', 'financialReview', 'pendingSync'].includes(checkout.phase);
+        !['standalone', 'paymentFailed'].includes(checkout.phase) && (!['financialReview', 'pendingSync'].includes(checkout.phase) || checkout.paid === true);
     const isPending = !isOrderVerificationPending && !isSuccess && !isCancel && !isReviewOrPending && (
-        status === 'success'
+        isAwaitingCheckoutResult || (status === 'success'
             ? !['paymentFailed', 'accessMissing', 'financialReview', 'pendingSync', 'idle'].includes(checkout.phase)
             : (
                 isCheckingPurchase ||
                 isPendingTopUp ||
                 ['checking', 'activating', 'paymentPending'].includes(checkout.phase)
-            )
+            ))
     );
     const isFailed = !isOrderVerificationPending && !isSuccess && !isCancel && !isPending && !isReviewOrPending;
 
@@ -365,7 +368,7 @@ function CheckoutResultContent() {
         : checkout.phase === 'paymentFailed' ? (isCancel ? 'لغو شده توسط کاربر' : 'پرداخت تأیید نشد')
         : checkout.phase === 'activating' ? (hasPhysicalItem ? 'پرداخت ثبت شد؛ در حال تکمیل سفارش' : 'پرداخت ثبت شد؛ در حال فعال‌سازی')
         : checkout.paid ? 'پرداخت ثبت شد؛ خرید در حال پیگیری' : 'در حال پیگیری')
-        : isPendingTopUp ? (status === 'success' ? 'پرداخت موفق؛ در حال فعال‌سازی' : 'در حال پیگیری')
+        : isPendingTopUp ? (checkout.paid === true ? 'پرداخت موفق؛ در حال فعال‌سازی' : 'در حال پیگیری')
         : isFinancialReview ? 'در انتظار بررسی مالی'
         : isPendingSync ? 'در حال همگام‌سازی'
         : isReviewOrPending ? 'در انتظار بررسی مالی'
@@ -562,7 +565,8 @@ function CheckoutResultContent() {
                         {isOrderVerificationPending
                             ? 'پرداخت تأیید شده؛ نیازمند بررسی سفارش'
                             : isCoursePurchase
-                            ? isVerifiedCourse ? (hasPhysicalItem ? 'خرید شما با موفقیت ثبت شد' : 'خرید موفق؛ دوره‌ها فعال شدند') : isFinancialReview ? 'پرداخت در صف بررسی مالی قرار گرفت' : isPendingSync ? 'پرداخت در حال بررسی و همگام‌سازی است' : isReviewOrPending ? 'پرداخت در صف بررسی مالی قرار گرفت' : isCheckingPurchase ? (hasPhysicalItem ? 'در حال بررسی نتیجه خرید…' : 'در حال بررسی و فعال‌سازی دوره‌ها…') : (hasPhysicalItem ? 'وضعیت خرید' : 'وضعیت خرید دوره')
+                            ? isVerifiedCourse ? (hasPhysicalItem ? 'خرید شما با موفقیت ثبت شد' : 'خرید موفق؛ دوره‌ها فعال شدند') : isSinglePollingTimedOut ? 'وضعیت پرداخت نیازمند پیگیری است' : isFinancialReview ? 'پرداخت در صف بررسی مالی قرار گرفت' : isPendingSync ? 'پرداخت در حال بررسی و همگام‌سازی است' : isReviewOrPending ? 'پرداخت در صف بررسی مالی قرار گرفت' : isCheckingPurchase ? (hasPhysicalItem ? 'در حال بررسی نتیجه خرید…' : 'در حال بررسی و فعال‌سازی دوره‌ها…') : (hasPhysicalItem ? 'وضعیت خرید' : 'وضعیت خرید دوره')
+                            : isSinglePollingTimedOut ? 'وضعیت پرداخت نیازمند پیگیری است'
                             : isFinancialReview ? 'پرداخت در صف بررسی مالی قرار گرفت'
                             : isPendingSync ? 'پرداخت در حال بررسی و همگام‌سازی است'
                             : isReviewOrPending ? 'پرداخت در صف بررسی مالی قرار گرفت'
@@ -601,6 +605,19 @@ function CheckoutResultContent() {
                         <div className={styles.pendingProgress}>
                             <div className={styles.pendingProgressBar} />
                             <span>{hasPhysicalItem ? 'در حال استعلام پرداخت…' : 'در حال استعلام پرداخت و فعال‌سازی دوره…'}</span>
+                        </div>
+                    )}
+
+                    {isSinglePollingTimedOut && typeof checkout.refresh === 'function' && (
+                        <div className={styles.batchDecisionActions}>
+                            <button
+                                type="button"
+                                className={styles.secondaryButton}
+                                onClick={checkout.refresh}
+                            >
+                                <RotateCcw size={16} />
+                                به‌روزرسانی وضعیت
+                            </button>
                         </div>
                     )}
 

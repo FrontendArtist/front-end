@@ -96,6 +96,16 @@ beforeEach(() => {
 });
 
 describe('SEP TopUp Verification Flow', () => {
+  test.each(['missing', 'unavailable'])('top-up lookup %s remains pending without falling into legacy order verification', async (mode) => {
+    if (mode === 'missing') findAttempt.mockResolvedValueOnce(null);
+    else findAttempt.mockRejectedValueOnce(new Error('Strapi unavailable'));
+    const response = await callback();
+    expect(new URL(response.url).searchParams.get('status')).toBe('pending_sync');
+    expect(verifySepTransaction).not.toHaveBeenCalled();
+    expect(reverseSepTransaction).not.toHaveBeenCalled();
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
+  });
+
   test('transient bank verification keeps the top-up identifier and returns pending', async () => {
     verifySepTransaction.mockResolvedValue({ success: false, resultCode: -999 });
     const response = await callback();

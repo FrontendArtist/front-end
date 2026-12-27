@@ -171,7 +171,7 @@ async function handlePaymentVerification(params, request) {
     // اگر شناسه سفارش وجود نداشته باشد امکان پیگیری نیست
     if (!resNum) {
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             message: 'شناسه سفارش (ResNum) در اطلاعات دریافتی از بانک یافت نشد.',
         }, request);
     }
@@ -196,15 +196,20 @@ async function handlePaymentVerification(params, request) {
         }
     }
 
+    // مرجع شارژ بای‌مانی هرگز شناسه سفارش قدیمی استرپی نیست.
+    if (resNum.startsWith('TR-')) {
+        return redirectToResult({ status: 'pending_sync', message: 'وضعیت شارژ در حال بررسی است.' }, request);
+    }
+
     // 2. واکشی سفارش از استراپی با توکن سیستمی STRAPI_TOKEN
     const order = await fetchOrderFromStrapi(resNum);
 
     if (!order) {
         return redirectToResult({
-            status: 'failed',
+            status: 'pending_sync',
             orderId: resNum,
             refNum: refNum || traceNo,
-            message: 'سفارش متناظر در پایگاه داده فروشگاه یافت نشد.',
+            message: 'در حال حاضر بازیابی اطلاعات سفارش ممکن نیست. وضعیت پرداخت را پیگیری کنید.',
         }, request);
     }
 

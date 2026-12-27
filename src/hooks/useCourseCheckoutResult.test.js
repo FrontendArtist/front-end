@@ -59,6 +59,24 @@ test('خطای بررسی دسترسی فعلی، سابقه تحویل را ب�
     const { result } = renderHook(() => useCourseCheckoutResult('', '', 'old-cart'));
     await waitFor(() => expect(result.current.phase).toBe('unknown'));
     expect(useCartStore.getState().items).toEqual([course, otherCourse]);
+    expect(result.current.paid).toBe(true);
+});
+
+test('تأیید شارژ هنگام خطای استعلام سبد و به‌روزرسانی همان نتیجه حفظ می‌شود', async () => {
+    getTopUpCheckout.mockResolvedValue({ cartId: 'cart-1', topUpStatus: 'Confirmed', courses: [] });
+    getCourseCart.mockRejectedValue(new Error('قطع ارتباط'));
+    const { result, rerender } = renderHook(({ topUpId }) => useCourseCheckoutResult('', topUpId, null, 'pending_sync'), {
+        initialProps: { topUpId: 'first-topup' },
+    });
+    await waitFor(() => expect(result.current.phase).toBe('unknown'));
+    expect(result.current.paid).toBe(true);
+    getTopUpCheckout.mockRejectedValue(new Error('قطع ارتباط'));
+    await act(async () => { result.current.refresh(); });
+    expect(result.current.paid).toBe(true);
+    rerender({ topUpId: 'second-topup' });
+    await waitFor(() => expect(result.current.phase).toBe('unknown'));
+    expect(result.current.paid).toBe(false);
+    expect(purchaseCourseCart).not.toHaveBeenCalled();
 });
 
 test('شکست تحویل پس از برداشت، موفقیت دسترسی اعلام نمی‌کند و پرداخت تازه نمی‌سازد', async () => {
@@ -323,7 +341,7 @@ test('پرداخت قبلی تأییدشده، خرید جایگزین‌شده 
     expect(useCartStore.getState().items).toEqual([course, otherCourse]);
 });
 
-test('پایان مهلت استعلام پس از خطای موقت شکست قطعی نیست', async () => {
+test('پایان مهلت استعلام پس از خطای موقت شکست قطعی نیست و با refresh دوباره استعلام می‌زند', async () => {
     jest.useFakeTimers();
     getTopUpCheckout.mockRejectedValue(new Error('قطع ارتباط'));
     const { result } = renderHook(() => useCourseCheckoutResult('', 'topup-1', null, 'pending_sync'));
@@ -332,6 +350,12 @@ test('پایان مهلت استعلام پس از خطای موقت شکست ق
     expect(result.current.phase).toBe('unknown');
     expect(result.current.pollingTimedOut).toBe(true);
     expect(purchaseCourseCart).not.toHaveBeenCalled();
+
+    getTopUpCheckout.mockResolvedValue({ topUpStatus: 'Confirmed', courses: [] });
+    await act(async () => { result.current.refresh(); });
+    expect(result.current.phase).toBe('standalone');
+    expect(result.current.paid).toBe(true);
+    expect(result.current.pollingTimedOut).toBe(false);
 });
 
 test('سفارش عادی فاقد cartId و topUpId فاز idle می‌گیرد و استعلام یا Polling انجام نمی‌شود', async () => {

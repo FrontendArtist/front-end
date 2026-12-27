@@ -1,5 +1,5 @@
 import { getCourseCart, purchaseCourseCart } from '@/lib/courseCartApi';
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { getCourseCheckout, getTopUpCheckout, getCurrentCourseAccess } from '@/lib/courseCheckoutApi';
 import { getMyCoursePurchases, getCoursePurchaseReceipt } from '@/lib/byeMoneyApi';
@@ -32,11 +32,21 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
         reviewCaseId: null,
         reviewReasonCode: null
     });
+    const [reloadToken, setReloadToken] = useState(0);
+    const refresh = useCallback(() => {
+        setReloadToken(n => n + 1);
+    }, []);
     const purchasingRef = useRef(new Set());
+    const paidEvidenceRef = useRef(null);
     const jwt = session?.user?.jwt;
     const userId = session?.user?.id;
     const cartId = requestedCartId;
     useEffect(() => {
+        const evidenceKey = JSON.stringify([userId, topUpId, cartId, courseId]);
+        if (paidEvidenceRef.current?.key !== evidenceKey) {
+            paidEvidenceRef.current = { key: evidenceKey, paid: false };
+        }
+        const evidence = paidEvidenceRef.current;
         if (!courseId && !topUpId && !cartId) {
             setResult({
                 phase: 'idle',
@@ -51,6 +61,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
         if (urlStatus === 'financial_review') {
             setResult({
                 phase: 'financialReview',
+                paid: evidence.paid,
                 courses: [],
                 receipts: [],
                 isUnderReview: true,
@@ -61,6 +72,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
         if (urlStatus === 'pending_sync') {
             setResult({
                 phase: 'pendingSync',
+                paid: evidence.paid,
                 courses: [],
                 receipts: [],
                 isUnderReview: false,
@@ -82,6 +94,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
         if (!jwt) {
             if (status !== 'loading') setResult({
                 phase: 'unknown',
+                paid: evidence.paid,
                 courses: [],
                 receipts: [],
                 isUnderReview: false,
@@ -102,6 +115,8 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 let data;
                 if (topUpId) {
                     data = await getTopUpCheckout(topUpId, jwt, controller.signal);
+                    if (controller.signal.aborted) return;
+                    evidence.paid = data.topUpStatus === 'Confirmed';
                     resolvedCartId = data.cartId || null;
                     if (resolvedCartId) {
                         const currentCart = await getCourseCart(resolvedCartId, jwt, controller.signal);
@@ -128,7 +143,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 const reviewReasonCode = data?.reviewReasonCode || data?.ReviewReasonCode || null;
 
                 // نهایی‌سازی شارژ درگاهی با پردازشگر سرور و نسخهٔ رزرو انجام می‌شود.
-                if (!topUpId && resolvedCartId && !['pending_sync', 'financial_review', 'failed'].includes(urlStatus) && (data?.status === 'AwaitingTopUp' || data?.status === 'Ready') && data?.topUpStatus === 'Confirmed' && !isFinancialReview) {
+                if (!topUpId && resolvedCartId && !['pending_sync', 'financial_review', 'failed', 'unknown'].includes(urlStatus) && (data?.status === 'AwaitingTopUp' || data?.status === 'Ready') && data?.topUpStatus === 'Confirmed' && !isFinancialReview) {
                     if (!purchasingRef.current.has(resolvedCartId)) {
                         purchasingRef.current.add(resolvedCartId);
                         try {
@@ -146,6 +161,8 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                     : topUpId
                         ? (Array.isArray(data?.courses) ? data.courses.map(course => ({ ...course, externalItemId: course.externalCourseId })) : [])
                         : [{ externalItemId: courseId, purchaseStatus: data?.purchaseStatus }];
+                const paid = resolvedCartId ? data.status === 'Paid' || data.topUpStatus === 'Confirmed' : topUpId ? data.topUpStatus === 'Confirmed' : courses.some(c => ['Completed', 'AccessMissing', 'Activating', 'DeliveryPending'].includes(c.purchaseStatus));
+                evidence.paid = paid;
                 // سابقهٔ تحویل مالی، دسترسی فعلی پس از حذف دستی در استرپی را ثابت نمی‌کند.
                 if (courses.some(course => course.purchaseStatus === 'Completed' && !isProductLineItem(course))) {
                     const access = await getCurrentCourseAccess(userId, controller.signal);
@@ -162,7 +179,6 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                     });
                 }
                 knownCourses = courses;
-                const paid = resolvedCartId ? data.status === 'Paid' || data.topUpStatus === 'Confirmed' : topUpId ? data.topUpStatus === 'Confirmed' : courses.some(c => ['Completed', 'AccessMissing', 'Activating', 'DeliveryPending'].includes(c.purchaseStatus));
                 const digitalCourses = courses.filter(c => !isProductLineItem(c));
                 const phase = isFinancialReview && !paid ? 'financialReview'
                     : resolvedCartId && data.status !== 'Paid' && data.topUpStatus === 'Unresolved' ? 'unknown'
@@ -242,6 +258,7 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
                 if (controller.signal.aborted) return;
                 next = {
                     phase: 'unknown',
+                    paid: evidence.paid,
                     courses: knownCourses,
                     receipts: knownReceipts,
                     isUnderReview: false,
@@ -258,6 +275,6 @@ export default function useCourseCheckoutResult(courseId, topUpId, requestedCart
         };
         check();
         return () => { controller.abort(); clearTimeout(timer); };
-    }, [courseId, topUpId, cartId, jwt, status, userId, urlStatus]);
-    return result;
+    }, [courseId, topUpId, cartId, jwt, status, userId, urlStatus, reloadToken]);
+    return { ...result, refresh };
 }
