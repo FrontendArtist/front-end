@@ -35,7 +35,7 @@ export async function getAdminSidebarBadgeCounts(
 
     if (canGatewayReview) {
         tasks.push(
-            getGatewayReviews(jwt, { page: 1, pageSize: 1, status: 'open' })
+            getGatewayReviews(jwt, { page: 1, pageSize: 1, status: 'open', excludeReasonCode: 'NO_CALLBACK' })
                 .then((res) => {
                     counts['/admin/gateway-reviews'] = Math.max(0, Number(res?.pagination?.total) || 0);
                 })

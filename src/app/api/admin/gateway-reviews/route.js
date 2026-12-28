@@ -14,6 +14,7 @@ export async function GET(request) {
         const pageSize = parseInt(searchParams.get('pageSize') || '25', 10);
         const status = searchParams.get('status') || '';
         const reasonCode = searchParams.get('reasonCode') || '';
+        const excludeReasonCode = searchParams.get('excludeReasonCode') || '';
         const search = searchParams.get('search') || '';
 
         const result = await getGatewayReviews(session.user.jwt, {
@@ -21,6 +22,7 @@ export async function GET(request) {
             pageSize,
             status,
             reasonCode,
+            ...(excludeReasonCode ? { excludeReasonCode } : {}),
             ...(search ? { search } : {}),
         });
 

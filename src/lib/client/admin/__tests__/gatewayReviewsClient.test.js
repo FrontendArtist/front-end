@@ -109,6 +109,19 @@ describe('gatewayReviewsClient', () => {
             expect(url).toContain('reasonCode=NO_CALLBACK');
         });
 
+        it('passes excludeReasonCode when reasonCode is all', async () => {
+            global.fetch.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                json: async () => ({ data: [], pagination: { page: 1, pageSize: 25, total: 0 } }),
+            });
+
+            await fetchGatewayReviews({ page: 1, pageSize: 25, status: 'all', reasonCode: 'all', excludeReasonCode: 'NO_CALLBACK' });
+            const url = global.fetch.mock.calls[0][0];
+            expect(url).toContain('excludeReasonCode=NO_CALLBACK');
+            expect(url).not.toContain('reasonCode=');
+        });
+
         it('fetches single review from /api/admin/gateway-reviews/:clientReferenceCode', async () => {
             const mockCase = { caseId: 'c1', clientReferenceCode: 'REF-001' };
             global.fetch.mockResolvedValueOnce({
