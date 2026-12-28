@@ -38,6 +38,8 @@ export default function AdminModal({
     const titleId = useId();
     const modalRef = useRef(null);
     const previousFocusRef = useRef(null);
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
 
     useEffect(() => {
         if (!isOpen) return;
@@ -59,7 +61,7 @@ export default function AdminModal({
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
                 e.stopPropagation();
-                if (onClose) onClose();
+                onCloseRef.current?.();
                 return;
             }
 
@@ -92,7 +94,7 @@ export default function AdminModal({
                 previousFocusRef.current.focus();
             }
         };
-    }, [isOpen, onClose]);
+    }, [isOpen]);
 
     if (!isOpen) return null;
 

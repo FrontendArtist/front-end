@@ -8,12 +8,13 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe2, MapPin, Pencil, Plus, Power, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
+import { Globe2, MapPin, Pencil, Plus, Power, RefreshCw, SlidersHorizontal, Truck, X } from 'lucide-react';
 import Can from '@/components/admin/Permissions/Can';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
 import { usePermissions } from '@/context/PermissionsContext';
 import {
     createAdminShippingOrigin,
+    createAdminShippingRegion,
     listAdminShippingOrigins,
     listAdminShippingRegions,
     setAdminShippingOriginStatus,
@@ -23,6 +24,7 @@ import {
 import AdminBadge from '@/components/admin/Shared/AdminBadge';
 import AdminButton from '@/components/admin/Shared/AdminButton';
 import AdminConfirmDialog from '@/components/admin/Shared/AdminConfirmDialog';
+import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
 import AdminSearch from '@/components/admin/Shared/AdminSearch';
 import AdminSelect from '@/components/admin/Shared/AdminSelect';
 import { AdminEmptyState, AdminErrorState, AdminSkeleton } from '@/components/admin/Shared/AdminStates';
@@ -61,14 +63,28 @@ const STATUS_FILTER_OPTIONS = [
 
 const numberFormatter = new Intl.NumberFormat('fa-IR');
 
-function renderSenderProfileBadge(origin) {
+function renderSenderProfileCell(origin) {
     if (!origin.hasSenderProfile) {
-        return <AdminBadge text="ثبت نشده" variant="default" />;
+        return <span className={styles.statusTextMuted}>ثبت نشده</span>;
     }
+
+    const coordinatesText = origin.hasPickupCoordinates ? 'مختصات دارد' : 'بدون مختصات';
+
     if (origin.isSampleSenderProfile) {
-        return <AdminBadge text="پروفایل نمونه" variant="warning" />;
+        return (
+            <div className={styles.cellStack}>
+                <AdminBadge text="پروفایل نمونه" variant="warning" />
+                <span className={styles.metaText}>{coordinatesText}</span>
+            </div>
+        );
     }
-    return <AdminBadge text="ثبت شده" variant="success" />;
+
+    return (
+        <div className={styles.cellStack}>
+            <span className={styles.statusText}>ثبت شده</span>
+            <span className={styles.metaText}>{coordinatesText}</span>
+        </div>
+    );
 }
 
 export default function ShippingManager() {
@@ -87,7 +103,7 @@ export default function ShippingManager() {
     // وضعیت مودال‌ها و کشوی فرستنده/تنظیمات
     const [originModal, setOriginModal] = useState({ open: false, mode: 'create', origin: null });
     const [drawerOrigin, setDrawerOrigin] = useState(null);
-    const [editingRegion, setEditingRegion] = useState(null);
+    const [regionModal, setRegionModal] = useState({ open: false, mode: 'edit', region: null });
     const [statusTarget, setStatusTarget] = useState(null); // { origin, nextIsActive }
     const [statusSubmitting, setStatusSubmitting] = useState(false);
     const statusSubmittingRef = useRef(false);
@@ -233,20 +249,27 @@ export default function ShippingManager() {
         return res;
     };
 
-    const handleRegionSubmit = async ({ regionId, displayName, isActive }) => {
+    const handleRegionSubmit = async ({ regionId, code, displayName, isActive }) => {
         setActionError('');
-        const res = await updateAdminShippingRegion({
-            regionId,
-            displayName,
-            isActive,
-        });
+        const isCreate = regionModal.mode === 'create';
+        const res = isCreate
+            ? await createAdminShippingRegion({
+                code,
+                displayName,
+                isActive,
+            })
+            : await updateAdminShippingRegion({
+                regionId,
+                displayName,
+                isActive,
+            });
 
         if (!res.success) {
             return res;
         }
 
-        setEditingRegion(null);
-        toast('منطقهٔ ارسال با موفقیت ویرایش شد.', 'success');
+        setRegionModal({ open: false, mode: 'edit', region: null });
+        toast(isCreate ? 'منطقهٔ ارسال با موفقیت ایجاد شد.' : 'منطقهٔ ارسال با موفقیت ویرایش شد.', 'success');
         await loadData({ silent: true });
         return res;
     };
@@ -296,7 +319,56 @@ export default function ShippingManager() {
 
     return (
         <div className={styles.wrapper}>
-            <AdminToolbar>
+            <AdminPageHeader
+                icon={Truck}
+                title="مدیریت ارسال"
+                subtitle="مشاهده و مدیریت مناطق و مبدأهای ارسال متصل به سامانهٔ مالی"
+                count={
+                    !loading && !error
+                        ? activeTab === 'origins'
+                            ? `${numberFormatter.format(filteredOrigins.length)} مبدأ`
+                            : `${numberFormatter.format(filteredRegions.length)} منطقه`
+                        : undefined
+                }
+                actions={(
+                    <div className={styles.headerActions}>
+                        <AdminButton
+                            variant="secondary"
+                            size="sm"
+                            icon={RefreshCw}
+                            onClick={() => loadData()}
+                            disabled={loading}
+                        >
+                            بازخوانی
+                        </AdminButton>
+                        <Can permission={ADMIN_PERMISSIONS.COURSES_MANAGE}>
+                            {activeTab === 'regions' ? (
+                                <AdminButton
+                                    variant="primary"
+                                    size="sm"
+                                    icon={Plus}
+                                    onClick={() => setRegionModal({ open: true, mode: 'create', region: null })}
+                                    disabled={loading}
+                                >
+                                    ایجاد منطقه
+                                </AdminButton>
+                            ) : (
+                                <AdminButton
+                                    variant="primary"
+                                    size="sm"
+                                    icon={Plus}
+                                    onClick={() => setOriginModal({ open: true, mode: 'create', origin: null })}
+                                    disabled={loading || regions.length === 0}
+                                >
+                                    ایجاد مبدأ
+                                </AdminButton>
+                            )}
+                        </Can>
+                    </div>
+                )}
+            />
+
+            <AdminToolbar className={styles.toolbar}>
                 <AdminTabs
                     tabs={tabs}
                     activeTab={activeTab}
@@ -304,32 +376,7 @@ export default function ShippingManager() {
                     ariaLabel="بخش‌های مدیریت ارسال"
                 />
 
-                <div className={styles.headerActions}>
-                    <AdminButton
-                        variant="secondary"
-                        size="sm"
-                        icon={RefreshCw}
-                        onClick={() => loadData()}
-                        disabled={loading}
-                    >
-                        بازخوانی
-                    </AdminButton>
-                    <Can permission={ADMIN_PERMISSIONS.COURSES_MANAGE}>
-                        <AdminButton
-                            variant="primary"
-                            size="sm"
-                            icon={Plus}
-                            onClick={() => setOriginModal({ open: true, mode: 'create', origin: null })}
-                            disabled={loading || regions.length === 0}
-                        >
-                            ایجاد مبدأ
-                        </AdminButton>
-                    </Can>
-                </div>
-            </AdminToolbar>
-
-            <div className={styles.filtersRow}>
-                <div className={styles.filterSelects}>
+                <div className={styles.toolbarControls}>
                     {activeTab === 'origins' && (
                         <div className={styles.filterSelect}>
                             <AdminSelect
@@ -352,21 +399,20 @@ export default function ShippingManager() {
                             disabled={loading}
                         />
                     </div>
+                    <div className={styles.searchWrap}>
+                        <AdminSearch
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            onClear={() => setSearchQuery('')}
+                            placeholder={
+                                activeTab === 'origins'
+                                    ? 'جستجو در نام، شناسه یا منطقه...'
+                                    : 'جستجو در نام یا کد منطقه...'
+                            }
+                        />
+                    </div>
                 </div>
-
-                <div className={styles.searchWrap}>
-                    <AdminSearch
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        onClear={() => setSearchQuery('')}
-                        placeholder={
-                            activeTab === 'origins'
-                                ? 'جستجو در نام، شناسه یا منطقه...'
-                                : 'جستجو در نام یا کد منطقه...'
-                        }
-                    />
-                </div>
-            </div>
+            </AdminToolbar>
 
             {actionError && (
                 <div className={styles.statusRowError} role="alert">
@@ -434,27 +480,21 @@ export default function ShippingManager() {
                                             />
                                         </td>
                                         <td>
-                                            <AdminBadge
-                                                text={origin.isOperational ? 'عملیاتی' : 'غیرعملیاتی'}
-                                                variant={origin.isOperational ? 'success' : 'warning'}
-                                            />
+                                            {origin.isOperational ? (
+                                                <span className={styles.statusText}>عملیاتی</span>
+                                            ) : (
+                                                <AdminBadge text="غیرعملیاتی" variant="warning" />
+                                            )}
                                         </td>
                                         <td>
-                                            <div className={styles.badgesGroup}>
-                                                {renderSenderProfileBadge(origin)}
-                                                {origin.hasSenderProfile && (
-                                                    <AdminBadge
-                                                        text={origin.hasPickupCoordinates ? 'مختصات دارد' : 'بدون مختصات'}
-                                                        variant={origin.hasPickupCoordinates ? 'info' : 'default'}
-                                                    />
-                                                )}
-                                            </div>
+                                            {renderSenderProfileCell(origin)}
                                         </td>
                                         <td>
-                                            <AdminBadge
-                                                text={origin.hasSettings ? 'دارای تنظیمات' : 'بدون تنظیمات'}
-                                                variant={origin.hasSettings ? 'info' : 'warning'}
-                                            />
+                                            {origin.hasSettings ? (
+                                                <span className={styles.statusText}>دارای تنظیمات</span>
+                                            ) : (
+                                                <AdminBadge text="بدون تنظیمات" variant="warning" />
+                                            )}
                                         </td>
                                         <td>
                                             <Can permission={ADMIN_PERMISSIONS.COURSES_MANAGE}>
@@ -476,7 +516,7 @@ export default function ShippingManager() {
                                                         ویرایش
                                                     </AdminButton>
                                                     <AdminButton
-                                                        variant={origin.isActive ? 'danger' : 'success'}
+                                                        variant="ghost"
                                                         size="sm"
                                                         icon={Power}
                                                         onClick={() => setStatusTarget({
@@ -543,7 +583,7 @@ export default function ShippingManager() {
                                                     variant="secondary"
                                                     size="sm"
                                                     icon={Pencil}
-                                                    onClick={() => setEditingRegion(region)}
+                                                    onClick={() => setRegionModal({ open: true, mode: 'edit', region })}
                                                 >
                                                     ویرایش
                                                 </AdminButton>
@@ -576,9 +616,10 @@ export default function ShippingManager() {
             />
 
             <ShippingRegionModal
-                isOpen={Boolean(editingRegion)}
-                region={editingRegion}
-                onClose={() => setEditingRegion(null)}
+                isOpen={regionModal.open}
+                mode={regionModal.mode}
+                region={regionModal.region}
+                onClose={() => setRegionModal({ open: false, mode: 'edit', region: null })}
                 onSubmit={handleRegionSubmit}
             />
 

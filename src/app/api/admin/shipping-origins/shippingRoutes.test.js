@@ -3,7 +3,7 @@
  */
 import { getServerSession } from 'next-auth/next';
 import * as lib from '@/lib/byeMoneyShipping';
-import { GET as listRegionsRoute } from '../shipping-regions/route';
+import { GET as listRegionsRoute, POST as createRegionRoute } from '../shipping-regions/route';
 import { PUT as updateRegionRoute } from '../shipping-regions/[regionId]/route';
 import { GET as listOriginsRoute, POST as createOriginRoute } from './route';
 import { GET as getOriginRoute, PUT as updateOriginRoute } from './[originId]/route';
@@ -18,6 +18,7 @@ jest.mock('@/lib/auth', () => {
 });
 jest.mock('@/lib/byeMoneyShipping', () => ({
     listShippingRegionsWithByeMoney: jest.fn(),
+    createShippingRegionWithByeMoney: jest.fn(),
     updateShippingRegionWithByeMoney: jest.fn(),
     listShippingOriginsWithByeMoney: jest.fn(),
     getShippingOriginWithByeMoney: jest.fn(),
@@ -117,6 +118,48 @@ describe('shipping admin API routes', () => {
         const res = await createOriginRoute(jsonReq({ originId: 'rasht' }));
         expect(res.status).toBe(400);
         expect(lib.createShippingOriginWithByeMoney).not.toHaveBeenCalled();
+    });
+
+    test('POST region forwards allowed fields with default isActive false', async () => {
+        lib.createShippingRegionWithByeMoney.mockResolvedValue({
+            success: true,
+            data: { id: 'reg-new', code: 'central', displayName: 'مرکز', isActive: false },
+        });
+
+        const res = await createRegionRoute(jsonReq({
+            code: 'central',
+            displayName: 'مرکز',
+            extraField: 'ignored',
+        }));
+
+        expect(res.status).toBe(200);
+        expect(lib.createShippingRegionWithByeMoney).toHaveBeenCalledWith({
+            jwt: JWT,
+            payload: {
+                code: 'central',
+                displayName: 'مرکز',
+                isActive: false,
+            },
+        });
+    });
+
+    test('POST region rejects invalid body with 400 and passes through 409 duplicate', async () => {
+        const missingName = await createRegionRoute(jsonReq({ code: 'central' }));
+        expect(missingName.status).toBe(400);
+        const badActive = await createRegionRoute(jsonReq({ code: 'central', displayName: 'مرکز', isActive: 'yes' }));
+        expect(badActive.status).toBe(400);
+        expect(lib.createShippingRegionWithByeMoney).not.toHaveBeenCalled();
+
+        lib.createShippingRegionWithByeMoney.mockResolvedValueOnce({
+            success: false,
+            status: 409,
+            code: 'REGION_ALREADY_EXISTS',
+            errorCode: 'REGION_ALREADY_EXISTS',
+            error: 'منطقهٔ ارسال با این کد قبلاً ثبت شده است.',
+        });
+        const dup = await createRegionRoute(jsonReq({ code: 'north', displayName: 'شمال', isActive: true }));
+        expect(dup.status).toBe(409);
+        expect(dup.body.code).toBe('REGION_ALREADY_EXISTS');
     });
 
     test('PUT region forwards only displayName and isActive with regionId param', async () => {

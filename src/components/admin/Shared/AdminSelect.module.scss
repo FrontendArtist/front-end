@@ -88,13 +88,10 @@
 }
 
 .dropdown {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    min-width: 100%;
+    position: fixed;
     width: max-content;
     min-width: 175px;
-    max-width: 280px;
+    max-width: 360px;
     max-height: 260px;
     overflow-y: auto;
     background: fade(var(--color-bg-primary), 97%);
@@ -104,18 +101,34 @@
     border-radius: var(--admin-radius);
     box-shadow: 0 12px 32px fade(var(--color-black), 60%), 0 4px 12px fade(var(--color-black), 35%);
     padding: 6px;
-    z-index: 100;
+    z-index: 2600;
     display: flex;
     flex-direction: column;
     gap: 2px;
     animation: dropdownEnter 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     transform-origin: top right;
+
+    &--upward {
+        transform-origin: bottom right;
+        animation-name: dropdownEnterUp;
+    }
 }
 
 @keyframes dropdownEnter {
     from {
         opacity: 0;
         transform: translateY(-6px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes dropdownEnterUp {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.97);
     }
     to {
         opacity: 1;

@@ -253,8 +253,16 @@ export default function SenderProfileForm({
     );
 
     const cityOptions = useMemo(
-        () => cities.map((c) => ({ value: c.id, label: c.name })),
+        () => cities.map((c) => ({
+            value: c.id,
+            label: c.postexCode > 0 ? `${c.name} (کد پستکس: ${c.postexCode})` : c.name,
+        })),
         [cities],
+    );
+
+    const selectedCity = useMemo(
+        () => cities.find((c) => c.id === form.internalCityId) ?? null,
+        [cities, form.internalCityId],
     );
 
     const handleChange = (field) => (event) => {
@@ -576,7 +584,12 @@ export default function SenderProfileForm({
                         />
                     </AdminField>
 
-                    <AdminField label="شهر" required error={fieldErrors.internalCityId}>
+                    <AdminField
+                        label="شهر"
+                        required
+                        hint={selectedCity?.postexCode > 0 ? `لینک‌شده به کد پستکس: ${selectedCity.postexCode}` : undefined}
+                        error={fieldErrors.internalCityId}
+                    >
                         <AdminSelect
                             value={form.internalCityId}
                             onChange={handleCityChange}

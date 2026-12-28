@@ -111,6 +111,14 @@ export function listAdminShippingRegions() {
     return callAdminRoute('/api/admin/shipping-regions');
 }
 
+export function createAdminShippingRegion({ code, displayName, isActive = false }) {
+    return callAdminRoute('/api/admin/shipping-regions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, displayName, isActive: Boolean(isActive) }),
+    });
+}
+
 export function updateAdminShippingRegion({ regionId, displayName, isActive }) {
     const body = {};
     if (displayName !== undefined) body.displayName = displayName;

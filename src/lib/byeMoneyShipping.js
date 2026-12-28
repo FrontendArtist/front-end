@@ -251,6 +251,21 @@ export function listShippingRegionsWithByeMoney({ jwt }) {
     });
 }
 
+export function createShippingRegionWithByeMoney({ jwt, payload }) {
+    const body = {
+        code: typeof payload?.code === 'string' ? payload.code.trim() : '',
+        displayName: typeof payload?.displayName === 'string' ? payload.displayName.trim() : '',
+        isActive: Boolean(payload?.isActive),
+    };
+
+    return requestJson(REGIONS_BASE, {
+        jwt,
+        method: 'POST',
+        body,
+        transform: pickAdminShippingRegion,
+    });
+}
+
 export function updateShippingRegionWithByeMoney({ jwt, regionId, payload }) {
     const body = {};
     if (typeof payload?.displayName === 'string') body.displayName = payload.displayName.trim();

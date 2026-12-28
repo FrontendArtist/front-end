@@ -297,12 +297,12 @@ export default function ShippingOriginDrawer({
             {
                 key: 'operational',
                 label: isOperational ? 'عملیاتی' : 'غیرعملیاتی',
-                variant: isOperational ? 'success' : 'warning',
+                variant: isOperational ? 'default' : 'warning',
             },
             {
                 key: 'settings',
                 label: hasSettings ? 'دارای تنظیمات' : 'بدون تنظیمات',
-                variant: hasSettings ? 'info' : 'warning',
+                variant: hasSettings ? 'default' : 'warning',
             },
             isSample
                 ? {

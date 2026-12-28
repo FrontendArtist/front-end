@@ -10,6 +10,7 @@ jest.mock('@/lib/admin/adminByeMoneyClient', () => ({
     listAdminShippingOrigins: jest.fn(),
     getAdminShippingOrigin: jest.fn(),
     createAdminShippingOrigin: jest.fn(),
+    createAdminShippingRegion: jest.fn(),
     updateAdminShippingOrigin: jest.fn(),
     updateAdminShippingRegion: jest.fn(),
     setAdminShippingOriginStatus: jest.fn(),
@@ -333,6 +334,63 @@ describe('ShippingManager', () => {
             expect(client.listAdminShippingRegions).toHaveBeenCalledTimes(2);
             expect(client.listAdminShippingOrigins).toHaveBeenCalledTimes(2);
         });
+    });
+
+    test('validates slug, preserves input on 409 duplicate, and creates new region in regions tab', async () => {
+        client.createAdminShippingRegion.mockResolvedValueOnce({
+            success: false,
+            status: 409,
+            code: 'REGION_ALREADY_EXISTS',
+            error: 'منطقهٔ ارسال با این کد قبلاً ثبت شده است.',
+        });
+
+        renderManager();
+        await screen.findByText('مبدأ یک');
+
+        fireEvent.click(screen.getByRole('tab', { name: /مناطق ارسال/ }));
+        expect(await screen.findByText('منطقه الف')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'ایجاد منطقه' }));
+        const dialog = screen.getByRole('dialog');
+
+        fireEvent.change(within(dialog).getByLabelText(/کد منطقه/), { target: { value: 'BAD CODE' } });
+        fireEvent.change(within(dialog).getByLabelText(/عنوان نمایشی/), { target: { value: 'مرکز' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'ایجاد منطقه' }));
+        expect(within(dialog).getByRole('alert')).toHaveTextContent('حروف کوچک انگلیسی');
+        expect(client.createAdminShippingRegion).not.toHaveBeenCalled();
+
+        fireEvent.change(within(dialog).getByLabelText(/کد منطقه/), { target: { value: 'central' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'ایجاد منطقه' }));
+
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent('منطقهٔ ارسال با این کد قبلاً ثبت شده است.');
+        expect(within(dialog).getByLabelText(/کد منطقه/)).toHaveValue('central');
+        expect(within(dialog).getByLabelText(/عنوان نمایشی/)).toHaveValue('مرکز');
+
+        client.createAdminShippingRegion.mockResolvedValueOnce({
+            success: true,
+            data: { id: 'reg-c', code: 'central', displayName: 'مرکز', isActive: true, originCount: 0, activeOriginCount: 0 },
+        });
+        fireEvent.click(within(dialog).getByLabelText(/منطقه فعال باشد/));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'ایجاد منطقه' }));
+
+        await waitFor(() => {
+            expect(client.createAdminShippingRegion).toHaveBeenLastCalledWith({
+                code: 'central',
+                displayName: 'مرکز',
+                isActive: true,
+            });
+            expect(client.listAdminShippingRegions).toHaveBeenCalledTimes(2);
+            expect(client.listAdminShippingOrigins).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    test('hides create region button when admin lacks Courses.Manage', async () => {
+        renderManager([]);
+        await screen.findByText('مبدأ یک');
+
+        fireEvent.click(screen.getByRole('tab', { name: /مناطق ارسال/ }));
+        await screen.findByText('منطقه الف');
+        expect(screen.queryByRole('button', { name: 'ایجاد منطقه' })).not.toBeInTheDocument();
     });
 
     test('handles ORIGIN_SETTING_NOT_FOUND as create mode with no hidden defaults and updates hasSettings on save', async () => {
@@ -736,7 +794,7 @@ describe('ShippingManager', () => {
         fireEvent.click(screen.getByRole('option', { name: 'مازندران' }));
         await waitFor(() => expect(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' })).not.toBeDisabled());
         fireEvent.click(within(drawer).getByRole('button', { name: 'انتخاب شهر فرستنده' }));
-        fireEvent.click(screen.getByRole('option', { name: 'رامسر' }));
+        fireEvent.click(screen.getByRole('option', { name: 'رامسر (کد پستکس: 12)' }));
         fireEvent.change(within(drawer).getByLabelText(/نشانی کامل/), { target: { value: 'خیابان امام، پلاک ۱۰' } });
         fireEvent.click(within(drawer).getByRole('button', { name: 'ذخیرهٔ اطلاعات فرستنده' }));
         await waitFor(() => expect(client.updateAdminShippingOriginSenderProfile).toHaveBeenCalledTimes(1));
