@@ -13,6 +13,7 @@ import Can from '@/components/admin/Permissions/Can';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
 import { listAdminNoorWithdrawals } from '@/lib/admin/adminByeMoneyClient';
 import { WITHDRAWAL_KINDS, WITHDRAWAL_STATUSES, formatDateTime, formatNumber } from '@/lib/admin/noorWithdrawal';
+import { triggerAdminBadgesRefresh } from '@/lib/admin/adminBadgeEvents';
 import { AdminToastViewport, useAdminToast } from '@/components/admin/Shared/AdminToast';
 import AdminBadge from '@/components/admin/Shared/AdminBadge';
 import AdminButton from '@/components/admin/Shared/AdminButton';
@@ -53,6 +54,7 @@ export default function NoorWithdrawalsList() {
         setAction(null);
         toast(message, 'success');
         load();
+        triggerAdminBadgesRefresh();
     };
 
     return (

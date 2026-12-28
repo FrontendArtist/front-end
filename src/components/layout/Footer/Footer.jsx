@@ -43,7 +43,7 @@ const Footer = async () => {
               <a
                 referrerPolicy="origin"
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener"
                 href="https://trustseal.enamad.ir/?id=7461009&Code=Wc5jZTVcCetG63ZZrCS37nUpJzOv1K4u"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}

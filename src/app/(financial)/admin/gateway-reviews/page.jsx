@@ -21,7 +21,12 @@ export default async function AdminGatewayReviewsPage() {
 
     if (jwt) {
         try {
-            const reviewsRes = await getGatewayReviews(jwt, { page: 1, pageSize: 25 });
+            const reviewsRes = await getGatewayReviews(jwt, {
+                page: 1,
+                pageSize: 25,
+                status: 'open',
+                excludeReasonCode: 'NO_CALLBACK',
+            });
             initialData = reviewsRes;
         } catch (e) {
             console.error('[AdminGatewayReviewsPage] Failed to fetch initial data:', e.message);

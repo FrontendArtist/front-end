@@ -21,6 +21,7 @@ import { usePermissions } from '@/context/PermissionsContext';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
 import { getFinancialStatusConfig } from '@/lib/admin/orderTracking';
 import { getRowShippingBadge, getCarrierReturnBadge, getCarrierAlertBadge, getClosedParcelRefundRowBadge, RESTOCK_BADGE_TOOLTIP, shortOrderNumber, faNumber, splitDateTime } from '@/lib/admin/orderDisplay';
+import { triggerAdminBadgesRefresh } from '@/lib/admin/adminBadgeEvents';
 import { useAdminToast, AdminToastViewport } from '../../Shared/AdminToast';
 import AdminLazyLoad from '../../Shared/AdminLazyLoad';
 import AdminPage from '../../Shared/AdminPage';
@@ -633,9 +634,13 @@ export default function ByeMoneyOrders({ initialData, initialKey, shippingOrigin
                     shareUrl={shareUrl}
                     onClose={closeDrawer}
                     onToast={toast}
-                    onChanged={() => { drawerDirty.current = true; }}
+                    onChanged={() => {
+                        drawerDirty.current = true;
+                        triggerAdminBadgesRefresh();
+                    }}
                     onCarrierResolved={(status) => {
                         drawerDirty.current = true;
+                        triggerAdminBadgesRefresh();
                         const orderId = openRow?.orderId;
                         if (orderId && status) {
                             setData((prev) => ({

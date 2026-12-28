@@ -22,6 +22,7 @@ import { AdminTabs } from '../Shared/AdminTabs';
 import AdminLazyLoad from '../Shared/AdminLazyLoad';
 import { useAdminLazyLoad } from '../Shared/useAdminLazyLoad';
 import { fetchAdminComments, updateCommentStatus, deleteComment, replyToComment } from '@/lib/client/admin/commentsClient';
+import { triggerAdminBadgesRefresh } from '@/lib/admin/adminBadgeEvents';
 
 /**
  * فرمت‌کننده تاریخ شمسی نسبی / فشرده
@@ -147,6 +148,7 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
             : c
         )
       );
+      triggerAdminBadgesRefresh();
 
       showNotification(
         'success',
@@ -170,6 +172,7 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
       setComments((prev) =>
         prev.filter((c) => c.documentId !== deletingComment.documentId)
       );
+      triggerAdminBadgesRefresh();
 
       showNotification('success', 'نظر با موفقیت حذف شد.');
       setDeletingComment(null);

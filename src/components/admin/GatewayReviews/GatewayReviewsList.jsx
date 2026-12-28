@@ -11,7 +11,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
     RotateCw,
-    SlidersHorizontal,
     AlertCircle,
     Info,
     Inbox,
@@ -31,7 +30,25 @@ import AdminPage from '../Shared/AdminPage';
 import AdminPageHeader from '../Shared/AdminPageHeader';
 import AdminButton from '../Shared/AdminButton';
 import { AdminTabs } from '../Shared/AdminTabs';
+import AdminSelect from '../Shared/AdminSelect';
 import styles from './GatewayReviews.module.scss';
+
+const VIEW_TABS = [
+    { id: 'action', label: 'نیازمند اقدام' },
+    { id: 'resolved', label: 'رسیدگی‌شده' },
+    { id: 'all', label: 'همه' },
+];
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+const REASON_OPTIONS = [
+    { value: 'all', label: 'همه علت‌ها' },
+    { value: 'NO_CALLBACK', label: 'عدم دریافت کال‌بک (NO_CALLBACK)' },
+    { value: 'VERIFY_UNKNOWN', label: 'استعلام نامعلوم (VERIFY_UNKNOWN)' },
+    { value: 'REVERSE_UNKNOWN', label: 'برگشت نامعلوم (REVERSE_UNKNOWN)' },
+    { value: 'DELIVERY_UNKNOWN', label: 'تحویل نامعلوم (DELIVERY_UNKNOWN)' },
+    { value: 'BANK_CONFLICT', label: 'مغایرت بانکی (BANK_CONFLICT)' },
+];
 
 function formatDate(isoString) {
     if (!isoString) return '—';
@@ -85,9 +102,10 @@ export default function GatewayReviewsList({ initialData = null }) {
     const [pagination, setPagination] = useState(
         initialData?.pagination || { page: 1, pageSize: 25, total: 0 }
     );
+    const [counts, setCounts] = useState(initialData?.counts || null);
     const [page, setPage] = useState(initialData?.pagination?.page || 1);
     const [pageSize, setPageSize] = useState(initialData?.pagination?.pageSize || 25);
-    const [statusFilter, setStatusFilter] = useState('all');
+    const [activeTab, setActiveTab] = useState('action');
     const [reasonFilter, setReasonFilter] = useState('all');
     const [searchInput, setSearchInput] = useState('');
     const [search, setSearch] = useState('');
@@ -103,17 +121,26 @@ export default function GatewayReviewsList({ initialData = null }) {
         setLoading(true);
         setErrorMsg(null);
         try {
-            const res = await fetchGatewayReviews({
-                page,
-                pageSize,
-                status: statusFilter,
-                reasonCode: reasonFilter,
-                ...(search ? { search } : {}),
-            });
+            const query = search
+                ? { page, pageSize, search }
+                : {
+                    page,
+                    pageSize,
+                    status: activeTab === 'action' ? 'open' : activeTab === 'resolved' ? 'resolved' : 'all',
+                    ...(reasonFilter !== 'all'
+                        ? { reasonCode: reasonFilter }
+                        : activeTab === 'action'
+                        ? { excludeReasonCode: 'NO_CALLBACK' }
+                        : {}),
+                };
+            const res = await fetchGatewayReviews(query);
             if (id !== requestId.current) return;
             setCases(res.data || []);
             if (res.pagination) {
                 setPagination(res.pagination);
+            }
+            if (res.counts) {
+                setCounts(res.counts);
             }
         } catch (err) {
             if (id !== requestId.current) return;
@@ -122,7 +149,7 @@ export default function GatewayReviewsList({ initialData = null }) {
         } finally {
             if (id === requestId.current) setLoading(false);
         }
-    }, [page, pageSize, statusFilter, reasonFilter, search]);
+    }, [page, pageSize, activeTab, reasonFilter, search]);
 
     useEffect(() => {
         // اگر اولین رندر است و initialData داریم و هنوز فیلتر تغییر نکرده، مجدد فچ نکنیم
@@ -133,8 +160,29 @@ export default function GatewayReviewsList({ initialData = null }) {
         loadCases();
     }, [loadCases]);
 
-    const totalPages = Math.max(1, Math.ceil((pagination.total || 0) / pageSize));
+    const totalCount = pagination.total || 0;
+    const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+    const showPageSizeControl = totalCount > PAGE_SIZE_OPTIONS[0];
+    const visiblePageSizeOptions = showPageSizeControl
+        ? PAGE_SIZE_OPTIONS.filter(
+            (size, idx) => size < totalCount || (idx > 0 && PAGE_SIZE_OPTIONS[idx - 1] < totalCount)
+        )
+        : [];
+    const effectivePageSize = visiblePageSizeOptions.includes(pageSize)
+        ? pageSize
+        : visiblePageSizeOptions[visiblePageSizeOptions.length - 1];
     const isEmpty = !loading && cases.length === 0;
+
+    const faNumber = new Intl.NumberFormat('fa-IR');
+    const viewTabs = VIEW_TABS.map((tab) => {
+        const rawCount = counts?.[tab.id];
+        const hasCount = typeof rawCount === 'number' && Number.isFinite(rawCount);
+        return {
+            ...tab,
+            ...(hasCount ? { count: faNumber.format(rawCount) } : {}),
+            ...(tab.id === 'action' && hasCount && rawCount > 0 ? { hot: true } : {}),
+        };
+    });
 
     return (
         <AdminPage variant="list">
@@ -142,7 +190,7 @@ export default function GatewayReviewsList({ initialData = null }) {
                 icon={ShieldAlert}
                 title="رسیدگی به پرداخت‌های سپ"
                 subtitle="مدیریت، رهگیری و تعیین تکلیف تراکنش‌های معلق و مغایرت‌های درگاه پرداخت سامان‌کیش"
-                count={`${new Intl.NumberFormat('fa-IR').format(pagination.total || 0)} پرونده`}
+                count={`${faNumber.format(totalCount)} پرونده`}
                 actions={
                     <AdminButton
                         variant="secondary"
@@ -156,22 +204,16 @@ export default function GatewayReviewsList({ initialData = null }) {
                 }
             />
 
-            {/* نوار فیلترها */}
+            {/* نوار فیلتر یکپارچه */}
             <div className={styles.filters}>
-                <div className={styles.filters__heading}>
-                    <SlidersHorizontal size={15} aria-hidden="true" />
-                    <span>فیلترها:</span>
-                </div>
-
                 <AdminTabs
-                    tabs={[
-                        { id: 'all', label: 'همه وضعیت‌ها' },
-                        { id: 'open', label: 'باز (در انتظار رسیدگی)' },
-                        { id: 'resolved', label: 'رسیدگی‌شده' },
-                    ]}
-                    activeTab={statusFilter}
+                    tabs={viewTabs}
+                    activeTab={activeTab}
                     onChange={(val) => {
-                        setStatusFilter(val);
+                        setActiveTab(val);
+                        setReasonFilter('all');
+                        setSearchInput('');
+                        setSearch('');
                         setPage(1);
                     }}
                     ariaLabel="فیلتر وضعیت پرونده"
@@ -181,42 +223,41 @@ export default function GatewayReviewsList({ initialData = null }) {
                     <label htmlFor="reason-filter" className={styles.filters__label}>
                         علت پرونده:
                     </label>
-                    <select
+                    <AdminSelect
                         id="reason-filter"
+                        ariaLabel="علت پرونده"
                         value={reasonFilter}
-                        onChange={(e) => {
-                            setReasonFilter(e.target.value);
+                        options={REASON_OPTIONS}
+                        onChange={(val) => {
+                            setReasonFilter(val);
                             setPage(1);
                         }}
-                        className={styles.filters__select}
-                    >
-                        <option value="all">همه علت‌ها</option>
-                        <option value="NO_CALLBACK">عدم دریافت کال‌بک (NO_CALLBACK)</option>
-                        <option value="VERIFY_UNKNOWN">استعلام نامعلوم (VERIFY_UNKNOWN)</option>
-                        <option value="REVERSE_UNKNOWN">برگشت نامعلوم (REVERSE_UNKNOWN)</option>
-                        <option value="DELIVERY_UNKNOWN">تحویل نامعلوم (DELIVERY_UNKNOWN)</option>
-                        <option value="BANK_CONFLICT">مغایرت بانکی (BANK_CONFLICT)</option>
-                    </select>
+                        disabled={Boolean(search)}
+                    />
                 </div>
 
-                <div className={styles.filters__group}>
-                    <label htmlFor="pagesize-select" className={styles.filters__label}>
-                        تعداد در صفحه:
-                    </label>
-                    <select
-                        id="pagesize-select"
-                        value={pageSize}
-                        onChange={(e) => {
-                            setPageSize(Number(e.target.value));
-                            setPage(1);
-                        }}
-                        className={styles.filters__select}
-                    >
-                        <option value={10}>۱۰</option>
-                        <option value={25}>۲۵</option>
-                        <option value={50}>۵۰</option>
-                    </select>
-                </div>
+                {showPageSizeControl && (
+                    <div className={styles.filters__group}>
+                        <label htmlFor="pagesize-select" className={styles.filters__label}>
+                            تعداد در صفحه:
+                        </label>
+                        <select
+                            id="pagesize-select"
+                            value={effectivePageSize}
+                            onChange={(e) => {
+                                setPageSize(Number(e.target.value));
+                                setPage(1);
+                            }}
+                            className={styles.filters__select}
+                        >
+                            {visiblePageSizeOptions.map((size) => (
+                                <option key={size} value={size}>
+                                    {new Intl.NumberFormat('fa-IR').format(size)}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                )}
                 <AdminSearch
                     className={styles.filters__search}
                     value={searchInput}
@@ -226,6 +267,13 @@ export default function GatewayReviewsList({ initialData = null }) {
                     placeholder="جستجو با شناسه پرداخت"
                 />
             </div>
+
+            {search && (
+                <div className={styles.alert} role="status">
+                    <Info size={16} aria-hidden="true" />
+                    <span>نتایج جستجو از میان کل پرونده‌ها نمایش داده می‌شوند.</span>
+                </div>
+            )}
 
             {errorMsg && (
                 <div className={`${styles.alert} ${styles['alert--error']}`} role="alert">

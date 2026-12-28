@@ -160,12 +160,16 @@ export function formatGatewayReviewError(err, context = {}) {
 /**
  * دریافت لیست پرونده‌ها
  */
-export async function fetchGatewayReviews({ page = 1, pageSize = 25, status, reasonCode, search } = {}) {
+export async function fetchGatewayReviews({ page = 1, pageSize = 25, status, reasonCode, excludeReasonCode, search } = {}) {
     const params = new URLSearchParams();
     if (page) params.set('page', String(page));
     if (pageSize) params.set('pageSize', String(pageSize));
     if (status && status !== 'all') params.set('status', status);
-    if (reasonCode && reasonCode !== 'all') params.set('reasonCode', reasonCode);
+    if (reasonCode && reasonCode !== 'all') {
+        params.set('reasonCode', reasonCode);
+    } else if (excludeReasonCode && excludeReasonCode !== 'all') {
+        params.set('excludeReasonCode', excludeReasonCode);
+    }
     if (search) params.set('search', search);
 
     try {
