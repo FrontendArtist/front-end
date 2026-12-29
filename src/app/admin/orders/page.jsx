@@ -9,7 +9,7 @@
 
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
-import { getByeMoneyAdminOrders, getByeMoneyOrderCounts, readOrderFilters } from '@/lib/admin/byeMoneyAdminOrders';
+import { getByeMoneyAdminOrders, getByeMoneyOrderCounts, getByeMoneyOrderAccessScope, readOrderFilters } from '@/lib/admin/byeMoneyAdminOrders';
 import { getAdminShippingOrigins } from '@/lib/admin/adminProductsApi';
 import ByeMoneyOrders from '@/components/admin/Orders/ByeMoney/ByeMoneyOrders';
 
@@ -23,10 +23,15 @@ export default async function AdminOrdersPage({ searchParams }) {
     const jwt = session?.user?.jwt;
     const filters = readOrderFilters(await searchParams);
 
-    const [list, shippingOrigins] = await Promise.all([
+    const [list, allShippingOrigins, accessScope] = await Promise.all([
         getByeMoneyAdminOrders(jwt, filters),
         getAdminShippingOrigins(jwt).catch(() => []),
+        getByeMoneyOrderAccessScope(jwt).catch(() => null),
     ]);
+    const shippingOrigins = accessScope?.isRestricted
+        ? allShippingOrigins.filter((origin) =>
+            origin?.regionCode && accessScope.allowedRegionCodes.includes(origin.regionCode))
+        : allShippingOrigins;
     const counts = await getByeMoneyOrderCounts(jwt, {
         q: filters.q,
         origin: filters.origin,

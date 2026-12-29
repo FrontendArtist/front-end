@@ -19,6 +19,7 @@ import {
     getPendingPhysicalRestocks,
     CourseOrderId,
 } from '../byeMoneyApi';
+import { BYEMONEY_API_URL } from '../byeMoneySync';
 import { lookupPeople } from '../courseOrderSettlementRoute';
 import { mapByeMoneyOrderRow } from './orderTracking';
 import { carrierReturnStatusOf, carrierAlertStatusOf, closedParcelRefundStatusOf, shortOrderNumber } from './orderDisplay';
@@ -445,4 +446,27 @@ export async function getByeMoneyOrderCounts(jwt, { q, orderSearch: explicitOrde
         pending: d.pending ?? null,
         canceled: d.canceled ?? null,
     };
+}
+
+/**
+ * محدودهٔ دسترسی منطقه‌ای کاربر جاری در صفحهٔ سفارش‌ها (REGION-04).
+ * اگر خطا رخ دهد یا کاربر نامحدود باشد، null برمی‌گرداند تا مدیر کل دچار مسدودی کاذب نشود.
+ */
+export async function getByeMoneyOrderAccessScope(jwt) {
+    if (!jwt || !BYEMONEY_API_URL) return null;
+    try {
+        const res = await fetch(`${BYEMONEY_API_URL}/api/admin/orders/access-scope`, {
+            headers: { Authorization: `Bearer ${jwt}` },
+            cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return {
+            isRestricted: Boolean(data?.isRestricted),
+            allowedRegionIds: Array.isArray(data?.allowedRegionIds) ? data.allowedRegionIds : [],
+            allowedRegionCodes: Array.isArray(data?.allowedRegionCodes) ? data.allowedRegionCodes : [],
+        };
+    } catch {
+        return null;
+    }
 }

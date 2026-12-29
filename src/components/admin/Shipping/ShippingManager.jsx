@@ -246,7 +246,11 @@ export default function ShippingManager() {
         }
 
         setOriginModal({ open: false, mode: 'create', origin: null });
-        toast(isEdit ? 'مبدأ ارسال با موفقیت ویرایش شد.' : 'مبدأ ارسال با وضعیت غیرفعال ایجاد شد.', 'success');
+        if (res.data?.catalogSyncSucceeded === false) {
+            setActionError('مبدأ در بای‌مانی ذخیره شد، اما همگام‌سازی با فروشگاه انجام نشد. پس از رفع اختلال، دوباره مبدأ را ویرایش و ذخیره کنید.');
+        } else {
+            toast(isEdit ? 'مبدأ ارسال با موفقیت ویرایش شد.' : 'مبدأ ارسال با وضعیت غیرفعال ایجاد شد.', 'success');
+        }
         await loadData({ silent: true });
         return res;
     };
@@ -298,12 +302,16 @@ export default function ShippingManager() {
             }
 
             setStatusTarget(null);
-            toast(
-                nextIsActive
-                    ? `مبدأ «${origin.displayName}» فعال شد.`
-                    : `مبدأ «${origin.displayName}» غیرفعال شد.`,
-                'success',
-            );
+            if (res.data?.catalogSyncSucceeded === false) {
+                setActionError('مبدأ فعال شد، اما همگام‌سازی با فروشگاه انجام نشد. پس از رفع اختلال، دوباره مبدأ را ویرایش و ذخیره کنید.');
+            } else {
+                toast(
+                    nextIsActive
+                        ? `مبدأ «${origin.displayName}» فعال شد.`
+                        : `مبدأ «${origin.displayName}» غیرفعال شد.`,
+                    'success',
+                );
+            }
             await loadData({ silent: true });
         } finally {
             statusSubmittingRef.current = false;

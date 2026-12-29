@@ -350,7 +350,11 @@ export default function SenderProfileForm({
                 internalCityId: savedProfile.internalCityId ?? null,
                 cityMatchStatus: savedProfile.cityMatchStatus ?? 'Unmapped',
             } : null);
-            onToast?.('اطلاعات فرستنده با موفقیت ذخیره شد.', 'success');
+            if (res.data?.catalogSyncSucceeded === false) {
+                setSubmitError('اطلاعات فرستنده ذخیره شد، اما همگام‌سازی با فروشگاه انجام نشد. پس از رفع اختلال، مبدأ را دوباره ویرایش و ذخیره کنید.');
+            } else {
+                onToast?.('اطلاعات فرستنده با موفقیت ذخیره شد.', 'success');
+            }
             onSaved?.(res.data, requestedOriginId);
         } finally {
             if (

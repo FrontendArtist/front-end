@@ -35,6 +35,13 @@ describe('byeMoneyShipping', () => {
         delete global.fetch;
     });
 
+    test('preserves failed catalog synchronization in origin mutations', () => {
+        expect(pickAdminShippingOrigin({ originId: 'ramsar', catalogSyncSucceeded: false }))
+            .toHaveProperty('catalogSyncSucceeded', false);
+        expect(pickAdminShippingOriginDetail({ originId: 'ramsar', catalogSyncSucceeded: true }))
+            .toHaveProperty('catalogSyncSucceeded', true);
+    });
+
     test('pickAdminShippingOrigin strips senderProfile and keeps server readiness flags', () => {
         const picked = pickAdminShippingOrigin({
             id: 'orig-guid-1',

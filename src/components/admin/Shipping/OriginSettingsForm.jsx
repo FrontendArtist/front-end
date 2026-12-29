@@ -371,7 +371,7 @@ export default function OriginSettingsForm({
                     <AdminField
                         label="مبلغ ثابت ارسال (نور)"
                         htmlFor={fixedAmountId}
-                        required={isFixed}
+                        required
                         hint={fixedAmountHint}
                         error={fieldErrors.fixedAmountInNoor}
                     >

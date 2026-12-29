@@ -57,6 +57,7 @@ export function pickAdminShippingOrigin(raw) {
         hasPickupCoordinates: Boolean(raw.hasPickupCoordinates),
         hasSettings: Boolean(raw.hasSettings),
         isOperational: Boolean(raw.isOperational),
+        ...(typeof raw.catalogSyncSucceeded === 'boolean' ? { catalogSyncSucceeded: raw.catalogSyncSucceeded } : {}),
         createdAtUtc: raw.createdAtUtc ?? null,
         updatedAtUtc: raw.updatedAtUtc ?? null,
     };

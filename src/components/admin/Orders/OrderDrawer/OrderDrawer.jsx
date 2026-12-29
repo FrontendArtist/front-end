@@ -240,7 +240,12 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                 <div className={styles.amounts} data-testid="order-receipt">
                     {summary && <AmountRow label="جمع قیمت اقلام" value={`${fa(summary.originalTotalInNoor)} نور`} />}
                     {discount > 0 && <AmountRow label="تخفیف" value={`− ${fa(discount)} نور`} tone="muted" />}
-                    {summary?.shippingAmountInNoor > 0 && <AmountRow label="هزینهٔ ارسال و بسته‌بندی" value={`${fa(summary.shippingAmountInNoor)} نور`} />}
+                    {summary && (
+                        <AmountRow
+                            label="هزینهٔ ارسال و بسته‌بندی"
+                            value={summary.shippingAmountInNoor > 0 ? `${fa(summary.shippingAmountInNoor)} نور` : 'رایگان'}
+                        />
+                    )}
                     <AmountRow label={isPaid ? 'مبلغ پرداختی' : 'مبلغ نهایی'} value={`${fa(paid)} نور`} tone="strong" />
                     <PaymentBreakdownSection isPaid={isPaid} paidAmount={paid} breakdown={data.paymentBreakdown} />
                     {refunded > 0 && (

@@ -306,6 +306,21 @@ describe('ShippingManager', () => {
         expect(alerts.some((el) => el.textContent.includes('امکان فعال‌سازی مبدأ با پروفایل نمونه وجود ندارد.'))).toBe(true);
     });
 
+    test('reports a saved activation with failed catalog synchronization', async () => {
+        client.setAdminShippingOriginStatus.mockResolvedValueOnce({
+            success: true,
+            data: { ...sampleOrigins[1], isActive: true, catalogSyncSucceeded: false },
+        });
+        renderManager();
+        const row = (await screen.findByText('مبدأ دو')).closest('tr');
+        fireEvent.click(within(row).getByRole('button', { name: 'فعال‌سازی' }));
+        const dialog = screen.getByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'فعال‌سازی' }));
+
+        expect(await screen.findByText(/مبدأ فعال شد، اما همگام‌سازی با فروشگاه انجام نشد/)).toBeInTheDocument();
+        expect(screen.queryByText('مبدأ «مبدأ دو» فعال شد.')).not.toBeInTheDocument();
+    });
+
     test('switches to regions tab and edits region using UUID id', async () => {
         client.updateAdminShippingRegion.mockResolvedValueOnce({
             success: true,
