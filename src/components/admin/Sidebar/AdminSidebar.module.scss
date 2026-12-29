@@ -114,8 +114,15 @@ $transition-speed: 0.2s;
                 border-color $transition-speed ease,
                 transform $transition-speed ease;
 
-            &:hover {
-                background-color: $sidebar-hover-bg;
+            @media (hover: hover) and (pointer: fine) {
+                &:hover {
+                    background-color: color-mix(in srgb, var(--color-primary) 12%, $sidebar-bg);
+                    border-color: $sidebar-accent;
+                }
+            }
+
+            &:active {
+                background-color: color-mix(in srgb, var(--color-primary) 15%, $sidebar-bg);
                 border-color: $sidebar-accent;
             }
         }
