@@ -28,6 +28,7 @@ const ProductGrid = ({
 }) => {
   const [products, setProducts] = useState(initialProducts || []);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [isOriginMenuOpen, setIsOriginMenuOpen] = useState(false);
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const [page, setPage] = useState(initialMeta?.pagination?.page || 1);
@@ -108,6 +109,7 @@ const ProductGrid = ({
     const controller = new AbortController();
     const refetch = async () => {
       setIsLoading(true);
+      setErrorMessage('');
       setProducts([]); // Clear old products to show skeletons
       try {
         const params = new URLSearchParams(queryBase.toString());
@@ -117,6 +119,13 @@ const ProductGrid = ({
         const res = await fetch(`/api/products?${params.toString()}`, { signal: controller.signal });
         const result = await res.json();
         if (controller.signal.aborted) return;
+        if (!res.ok) {
+          setProducts([]);
+          setHasMore(false);
+          setTotalCount(0);
+          setErrorMessage(result?.error || 'دریافت محصولات در حال حاضر ممکن نیست.');
+          return;
+        }
         setProducts(Array.isArray(result?.data) ? result.data : []);
         const p = result?.meta?.pagination;
         setPage(p?.page || 1);
@@ -152,6 +161,11 @@ const ProductGrid = ({
       params.set('sort', sort);
       const response = await fetch(`/api/products?${params.toString()}`);
       const result = await response.json();
+      if (!response.ok) {
+        setErrorMessage(result?.error || 'بارگذاری محصولات بیشتر ممکن نیست.');
+        return;
+      }
+      setErrorMessage('');
       setProducts(prev => [...prev, ...result.data]);
       const p = result?.meta?.pagination;
       setPage(p?.page || nextPage);
@@ -358,7 +372,23 @@ const ProductGrid = ({
         </div>
       )}
 
-      {(!isLoading && products.length === 0) ? (
+      {(!isLoading && errorMessage && products.length === 0) ? (
+        <StatusMessage
+          variant="error"
+          icon="products"
+          title="خطا در دریافت محصولات"
+          description={errorMessage}
+          action={
+            activeRegionCode && typeof onRegionChange === 'function'
+              ? {
+                label: 'حذف فیلتر منطقه',
+                onClick: () => onRegionChange(''),
+                variant: 'secondary',
+              }
+              : undefined
+          }
+        />
+      ) : (!isLoading && products.length === 0) ? (
         <StatusMessage
           variant={activeRegionCode ? 'search' : 'empty'}
           icon="products"

@@ -70,11 +70,23 @@ export async function GET(req) {
       subCategorySlug: sub || undefined,
       subSlugs,
       regionCode: regionCode || undefined,
+      throwOnError: true,
     });
 
     return Response.json(result);
   } catch (e) {
     console.error('API /products error:', e?.message);
+    if (e?.message === 'API_ERROR_503') {
+      return Response.json(
+        {
+          error: 'فیلتر یا سرویس محصولات در حال حاضر در دسترس نیست.',
+          code: 'PRODUCTS_UNAVAILABLE',
+          data: [],
+          meta: { pagination: { page: 1, pageSize: PRODUCTS_PAGE_SIZE, pageCount: 0, total: 0 } },
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
     return Response.json(
       { data: [], meta: { pagination: { page: 1, pageSize: PRODUCTS_PAGE_SIZE, pageCount: 0, total: 0 } } },
       { status: 200 }

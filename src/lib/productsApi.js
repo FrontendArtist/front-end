@@ -247,49 +247,55 @@ export async function getProductsPaginated(
   page = 1,
   pageSize = PRODUCTS_PAGE_SIZE,
   sort = DEFAULT_PRODUCT_SORT,
-  { categorySlug, subCategorySlug, subSlugs = [], regionCode } = {}
+  { categorySlug, subCategorySlug, subSlugs = [], regionCode, throwOnError = false } = {}
 ) {
+  const fetchPaginated = async () => {
+    const params = new URLSearchParams({
+      status: 'published',
+      ...PRODUCT_CARD_PARAMS,
+      'pagination[page]': String(page),
+      'pagination[pageSize]': String(pageSize),
+    });
+    appendStrapiSortParams(params, sort);
+
+    if (subCategorySlug) {
+      params.set('filters[categories][slug][$eq]', subCategorySlug);
+    }
+    else if (categorySlug) {
+      const validSubSlugs = Array.isArray(subSlugs) ? subSlugs.filter(Boolean) : [];
+
+      if (validSubSlugs.length === 0) {
+        params.set('filters[categories][slug][$eq]', categorySlug);
+      } else {
+        const allSlugs = [categorySlug, ...validSubSlugs];
+        allSlugs.forEach((slug, idx) => {
+          params.set(`filters[categories][slug][$in][${idx}]`, slug);
+        });
+      }
+    }
+
+    if (regionCode && typeof regionCode === 'string' && regionCode.trim()) {
+      params.set('regionCode', regionCode.trim());
+    }
+
+    if (process.env.NODE_ENV === 'development') {
+      console.log('🔍 Products Query URL:', decodeURIComponent(params.toString()));
+    }
+
+    const res = await apiClient(`/api/products?${params.toString()}`, PRODUCT_CACHE_OPTIONS);
+
+    return {
+      data: formatStrapiProducts(res),
+      meta: res?.meta || {},
+    };
+  };
+
+  if (throwOnError) {
+    return fetchPaginated();
+  }
+
   return withErrorHandling(
-    async () => {
-      const params = new URLSearchParams({
-        status: 'published',
-        ...PRODUCT_CARD_PARAMS,
-        'pagination[page]': String(page),
-        'pagination[pageSize]': String(pageSize),
-      });
-      appendStrapiSortParams(params, sort);
-
-      if (subCategorySlug) {
-        params.set('filters[categories][slug][$eq]', subCategorySlug);
-      }
-      else if (categorySlug) {
-        const validSubSlugs = Array.isArray(subSlugs) ? subSlugs.filter(Boolean) : [];
-
-        if (validSubSlugs.length === 0) {
-          params.set('filters[categories][slug][$eq]', categorySlug);
-        } else {
-          const allSlugs = [categorySlug, ...validSubSlugs];
-          allSlugs.forEach((slug, idx) => {
-            params.set(`filters[categories][slug][$in][${idx}]`, slug);
-          });
-        }
-      }
-
-      if (regionCode && typeof regionCode === 'string' && regionCode.trim()) {
-        params.set('regionCode', regionCode.trim());
-      }
-
-      if (process.env.NODE_ENV === 'development') {
-        console.log('🔍 Products Query URL:', decodeURIComponent(params.toString()));
-      }
-
-      const res = await apiClient(`/api/products?${params.toString()}`, PRODUCT_CACHE_OPTIONS);
-
-      return {
-        data: formatStrapiProducts(res),
-        meta: res?.meta || {},
-      };
-    },
+    fetchPaginated,
     'واکشی محصولات صفحه‌بندی‌شده',
     {
       data: [],

@@ -66,4 +66,12 @@ describe('productsApi region support (REGION-03)', () => {
     expect(calledUrl).not.toContain('filters%5BshippingOrigin%5D');
     expect(result.data[0].shippingOrigin.displayName).toBe('مشهد');
   });
+
+  it('rethrows API_ERROR_503 when throwOnError is true so API routes do not mask Strapi unavailability', async () => {
+    apiClient.mockRejectedValue(new Error('API_ERROR_503'));
+
+    await expect(
+      getProductsPaginated(1, 12, 'createdAt:desc', { regionCode: 'east', throwOnError: true }),
+    ).rejects.toThrow('API_ERROR_503');
+  });
 });
