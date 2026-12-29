@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe2, MapPin, Pencil, Plus, Power, RefreshCw, SlidersHorizontal, Truck, X } from 'lucide-react';
+import { Globe2, MapPin, Pencil, Plus, Power, RefreshCw, SlidersHorizontal, Truck, Users, X } from 'lucide-react';
 import Can from '@/components/admin/Permissions/Can';
 import { ADMIN_PERMISSIONS } from '@/config/adminPermissions';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -34,6 +34,7 @@ import { AdminToastViewport, useAdminToast } from '@/components/admin/Shared/Adm
 import ShippingOriginDrawer from './ShippingOriginDrawer';
 import ShippingOriginModal from './ShippingOriginModal';
 import ShippingRegionModal from './ShippingRegionModal';
+import ShippingRegionOperatorsModal from './ShippingRegionOperatorsModal';
 import styles from './Shipping.module.scss';
 
 const ORIGIN_HEADERS = [
@@ -104,6 +105,7 @@ export default function ShippingManager() {
     const [originModal, setOriginModal] = useState({ open: false, mode: 'create', origin: null });
     const [drawerOrigin, setDrawerOrigin] = useState(null);
     const [regionModal, setRegionModal] = useState({ open: false, mode: 'edit', region: null });
+    const [operatorsRegion, setOperatorsRegion] = useState(null);
     const [statusTarget, setStatusTarget] = useState(null); // { origin, nextIsActive }
     const [statusSubmitting, setStatusSubmitting] = useState(false);
     const statusSubmittingRef = useRef(false);
@@ -582,6 +584,14 @@ export default function ShippingManager() {
                                                 <AdminButton
                                                     variant="secondary"
                                                     size="sm"
+                                                    icon={Users}
+                                                    onClick={() => setOperatorsRegion(region)}
+                                                >
+                                                    مسئولان
+                                                </AdminButton>
+                                                <AdminButton
+                                                    variant="secondary"
+                                                    size="sm"
                                                     icon={Pencil}
                                                     onClick={() => setRegionModal({ open: true, mode: 'edit', region })}
                                                 >
@@ -621,6 +631,13 @@ export default function ShippingManager() {
                 region={regionModal.region}
                 onClose={() => setRegionModal({ open: false, mode: 'edit', region: null })}
                 onSubmit={handleRegionSubmit}
+            />
+
+            <ShippingRegionOperatorsModal
+                isOpen={Boolean(operatorsRegion)}
+                region={operatorsRegion}
+                onClose={() => setOperatorsRegion(null)}
+                onToast={toast}
             />
 
             <AdminConfirmDialog

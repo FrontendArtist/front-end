@@ -130,6 +130,32 @@ export function updateAdminShippingRegion({ regionId, displayName, isActive }) {
     });
 }
 
+export function listAdminShippingRegionOperators(regionId) {
+    return callAdminRoute(`/api/admin/shipping-regions/${encodeURIComponent(regionId)}/operators`);
+}
+
+export function listAdminShippingRegionOperatorCandidates(search = '') {
+    const query = typeof search === 'string' && search.trim()
+        ? `?search=${encodeURIComponent(search.trim())}`
+        : '';
+    return callAdminRoute(`/api/admin/shipping-regions/operator-candidates${query}`);
+}
+
+export function assignAdminShippingRegionOperator({ regionId, userId }) {
+    return callAdminRoute(`/api/admin/shipping-regions/${encodeURIComponent(regionId)}/operators`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+    });
+}
+
+export function removeAdminShippingRegionOperator({ regionId, userId }) {
+    return callAdminRoute(
+        `/api/admin/shipping-regions/${encodeURIComponent(regionId)}/operators/${encodeURIComponent(userId)}`,
+        { method: 'DELETE' },
+    );
+}
+
 export function listAdminShippingOrigins({ regionId, isActive } = {}) {
     const params = new URLSearchParams();
     if (regionId) params.set('regionId', regionId);

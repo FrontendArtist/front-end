@@ -216,6 +216,10 @@ async function requestJson(
         const response = await fetch(url, init);
         if (!response.ok) return await readError(response);
 
+        if (response.status === 204) {
+            return { success: true, data: null };
+        }
+
         let json;
         let settingsMeta;
         if (safeSettingsJson && typeof response.text === 'function') {
@@ -428,4 +432,94 @@ export function listGeographyProvinceCitiesWithByeMoney({ jwt, provinceId }) {
         jwt,
         transform: (data) => (Array.isArray(data) ? data.map(pickGeographyCity).filter(Boolean) : []),
     });
+}
+
+// ── مسئولان منطقهٔ ارسال (REGION-04) ───────────────────────────────────────
+
+export function pickShippingRegionOperator(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.userId !== 'string' || !raw.userId.trim()) return null;
+    return {
+        regionId: typeof raw.regionId === 'string' ? raw.regionId : '',
+        userId: raw.userId,
+        externalUserId: typeof raw.externalUserId === 'string' ? raw.externalUserId : '',
+        displayName: typeof raw.displayName === 'string' ? raw.displayName : null,
+        phone: typeof raw.phone === 'string' ? raw.phone : null,
+        isActive: Boolean(raw.isActive),
+        assignedAtUtc: raw.assignedAtUtc ?? null,
+    };
+}
+
+export function pickShippingRegionOperatorCandidate(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.userId !== 'string' || !raw.userId.trim()) return null;
+    return {
+        userId: raw.userId,
+        externalUserId: typeof raw.externalUserId === 'string' ? raw.externalUserId : '',
+        displayName: typeof raw.displayName === 'string' ? raw.displayName : null,
+        phone: typeof raw.phone === 'string' ? raw.phone : null,
+        roles: Array.isArray(raw.roles) ? raw.roles.filter((r) => typeof r === 'string') : [],
+    };
+}
+
+export function listShippingRegionOperatorsWithByeMoney({ jwt, regionId }) {
+    const normalized = typeof regionId === 'string' ? regionId.trim() : '';
+    if (!isNonEmptyUuid(normalized)) {
+        return Promise.resolve({
+            success: false,
+            status: 400,
+            error: 'شناسهٔ منطقه نامعتبر است.',
+        });
+    }
+    return requestJson(`${REGIONS_BASE}/${encodeURIComponent(normalized)}/operators`, {
+        jwt,
+        transform: (data) => (Array.isArray(data) ? data.map(pickShippingRegionOperator).filter(Boolean) : []),
+    });
+}
+
+export function listShippingRegionOperatorCandidatesWithByeMoney({ jwt, search = '' }) {
+    const query = typeof search === 'string' && search.trim()
+        ? `?search=${encodeURIComponent(search.trim())}`
+        : '';
+    return requestJson(`${REGIONS_BASE}/operator-candidates${query}`, {
+        jwt,
+        transform: (data) => (Array.isArray(data) ? data.map(pickShippingRegionOperatorCandidate).filter(Boolean) : []),
+    });
+}
+
+export function assignShippingRegionOperatorWithByeMoney({ jwt, regionId, userId }) {
+    const normalizedRegionId = typeof regionId === 'string' ? regionId.trim() : '';
+    const normalizedUserId = typeof userId === 'string' ? userId.trim() : '';
+    if (!isNonEmptyUuid(normalizedRegionId) || !isNonEmptyUuid(normalizedUserId)) {
+        return Promise.resolve({
+            success: false,
+            status: 400,
+            error: 'شناسهٔ منطقه یا کاربر نامعتبر است.',
+        });
+    }
+    return requestJson(`${REGIONS_BASE}/${encodeURIComponent(normalizedRegionId)}/operators`, {
+        jwt,
+        method: 'POST',
+        body: { userId: normalizedUserId },
+        transform: pickShippingRegionOperator,
+    });
+}
+
+export function removeShippingRegionOperatorWithByeMoney({ jwt, regionId, userId }) {
+    const normalizedRegionId = typeof regionId === 'string' ? regionId.trim() : '';
+    const normalizedUserId = typeof userId === 'string' ? userId.trim() : '';
+    if (!isNonEmptyUuid(normalizedRegionId) || !isNonEmptyUuid(normalizedUserId)) {
+        return Promise.resolve({
+            success: false,
+            status: 400,
+            error: 'شناسهٔ منطقه یا کاربر نامعتبر است.',
+        });
+    }
+    return requestJson(
+        `${REGIONS_BASE}/${encodeURIComponent(normalizedRegionId)}/operators/${encodeURIComponent(normalizedUserId)}`,
+        {
+            jwt,
+            method: 'DELETE',
+        },
+    );
 }
