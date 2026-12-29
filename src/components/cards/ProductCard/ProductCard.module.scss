@@ -44,6 +44,17 @@
   @include card-image;
 }
 
+.cropCanvas {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+}
+
+.croppedProductImage {
+  object-fit: fill;
+  @include hover-transition;
+}
+
 .cardContent {
   @include card-content;
   padding: 16px;

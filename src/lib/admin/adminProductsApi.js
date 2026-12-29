@@ -181,6 +181,7 @@ export async function getAdminProductById(documentId, jwt) {
         specifications: Array.isArray(attrs.specifications) ? attrs.specifications : [],
         publishedAt: actualPublishedAt,
         images,
+        coverCrop: attrs.coverCrop || null,
         categories,
         tags,
         comments,

@@ -226,4 +226,64 @@ describe('ProductForm', () => {
         expect(payload.price).toBe(250000);
         expect(payload.purchasePrice).toBe(1500000);
     });
+
+    it('renders single high-quality WebP compression toggle and submits existing valid coverCrop', async () => {
+        const crop = { x: 0, y: 21.88, width: 100, height: 56.25, imageId: 99 };
+        render(
+            <ProductForm
+                product={{ ...EXISTING_PRODUCT, coverCrop: crop }}
+                categories={CATEGORIES}
+                tags={TAGS}
+                shippingOrigins={SHIPPING_ORIGINS}
+            />
+        );
+
+        const compressToggle = screen.getByLabelText(/کاهش حجم خودکار تصاویر/);
+        expect(compressToggle).toBeChecked();
+        expect(screen.getByText('کادر اختصاصی فعال')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره پیش‌نویس' }));
+        await waitFor(() => {
+            expect(updateProduct).toHaveBeenCalledTimes(1);
+        });
+
+        const [, payload] = updateProduct.mock.calls[0];
+        expect(payload.coverCrop).toEqual(crop);
+    });
+
+    it('sets clicked image as cover, updates image order, and resets stale coverCrop', async () => {
+        const productWithTwoImages = {
+            ...EXISTING_PRODUCT,
+            images: [
+                { id: 99, documentId: 'img-99', url: '/uploads/first.jpg', name: 'first.jpg' },
+                { id: 100, documentId: 'img-100', url: '/uploads/second.jpg', name: 'second.jpg' },
+            ],
+            coverCrop: { x: 0, y: 20, width: 100, height: 56.25, imageId: 99 },
+        };
+
+        render(
+            <ProductForm
+                product={productWithTwoImages}
+                categories={CATEGORIES}
+                tags={TAGS}
+                shippingOrigins={SHIPPING_ORIGINS}
+            />
+        );
+
+        expect(screen.getByText('کادر اختصاصی فعال')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'انتخاب second.jpg به عنوان تصویر کاور اصلی' }));
+
+        await waitFor(() => {
+            expect(screen.queryByText('کادر اختصاصی فعال')).not.toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'ذخیره پیش‌نویس' }));
+        await waitFor(() => {
+            expect(updateProduct).toHaveBeenCalledTimes(1);
+        });
+
+        const [, payload] = updateProduct.mock.calls[0];
+        expect(payload.images).toEqual([100, 99]);
+        expect(payload.coverCrop).toBeNull();
+    });
 });

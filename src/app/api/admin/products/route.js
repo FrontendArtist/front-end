@@ -32,7 +32,7 @@ export async function POST(request) {
         weight, boxTypeId, isFragile, shippingOrigin, stock, isAvailable,
         hasVariants, variantOptionLabel, variants, displayOrder,
         description, shortDescription, specifications,
-        images, categories, tags, publishedAt,
+        images, coverCrop, categories, tags, publishedAt,
     } = body;
 
     const strapiPayload = {
@@ -57,6 +57,7 @@ export async function POST(request) {
             shortDescription: shortDescription || null,
             specifications: Array.isArray(specifications) ? specifications : [],
             images,      // array of media ids
+            coverCrop: coverCrop ?? null,
             categories,  // array of documentIds
             tags,        // array of documentIds
             publishedAt: publishedAt || null,

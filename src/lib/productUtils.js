@@ -1,6 +1,7 @@
 import { getDiscountedCoursePrice } from './coursePricing';
 import { formatSingleImage } from './strapiUtils';
 import { pickShippingOrigin } from './shippingOrigin';
+import { normalizeCoverCrop } from './coverCrop';
 
 function formatProductVariants(rawVariants, attrs, parentIsAvailable, discountUntil) {
   if (!Array.isArray(rawVariants) || rawVariants.length === 0) return [];
@@ -78,6 +79,8 @@ export function formatStrapiProducts(apiResponse) {
         null;
       const imagesList = Array.isArray(rawImages) ? rawImages : (rawImages ? [rawImages] : []);
       const images = imagesList.map(img => formatSingleImage(img));
+      const coverImageId = imagesList[0]?.id ?? null;
+      const coverCrop = normalizeCoverCrop(attrs.coverCrop);
       const mainImage = images.length > 0
         ? images[0]
         : formatSingleImage(attrs.image || attrs.cover || attrs.images || null);
@@ -167,6 +170,8 @@ export function formatStrapiProducts(apiResponse) {
         variants: formattedVariants,
         images: images,
         image: mainImage,
+        coverImageId: coverImageId,
+        coverCrop: coverCrop,
         categories: categories,
         shippingOrigin: pickShippingOrigin(attrs.shippingOrigin),
       };
