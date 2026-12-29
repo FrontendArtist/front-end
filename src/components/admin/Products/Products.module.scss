@@ -1251,6 +1251,16 @@
 
 .responsiveSection {
     @include admin-responsive-section;
+    overflow: visible;
+}
+
+.tableScrollWrap {
+    width: 100%;
+    overflow-x: auto;
+
+    @include respond(md) {
+        overflow-x: visible;
+    }
 }
 
 .responsiveToolbar {
@@ -1457,6 +1467,16 @@
 
 .responsiveSection {
     @include admin-responsive-section;
+    overflow: visible;
+}
+
+.tableScrollWrap {
+    width: 100%;
+    overflow-x: auto;
+
+    @include respond(md) {
+        overflow-x: visible;
+    }
 }
 
 .responsiveToolbar {
@@ -1844,4 +1864,225 @@
         border-color: var(--color-error);
         color: var(--color-error);
     }
+}
+
+/* ── Origin Filter Dropdown in Admin Products Toolbar ──────────────────────── */
+.toolbarControls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+
+    @include respond(md) {
+        width: 100%;
+        justify-content: stretch;
+    }
+}
+
+.originDropdown {
+    position: relative;
+    flex-shrink: 0;
+
+    @include respond(md) {
+        width: 100%;
+    }
+}
+
+.originGroup {
+    display: inline-flex;
+    align-items: stretch;
+    min-height: var(--admin-control-h);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+    background-color: var(--admin-surface);
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+
+    @include respond(md) {
+        width: 100%;
+    }
+
+    &:hover {
+        border-color: var(--admin-line-strong);
+        background-color: var(--admin-surface-hover);
+    }
+}
+
+.originGroupActive {
+    border-color: var(--admin-accent);
+    background-color: var(--admin-accent-soft);
+}
+
+.originGroupOpen {
+    border-color: var(--admin-accent);
+    box-shadow: 0 0 0 3px fade(var(--admin-accent), 14%);
+}
+
+.originTrigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-height: calc(var(--admin-control-h) - 2px);
+    padding: 0 0.85rem;
+    border: none;
+    background: transparent;
+    color: var(--color-card-text);
+    font-family: inherit;
+    font-size: var(--font-sm);
+    cursor: pointer;
+    white-space: nowrap;
+
+    @include respond(md) {
+        flex: 1;
+        width: 100%;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+}
+
+.originTriggerInner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.originIcon {
+    color: var(--admin-accent);
+    flex-shrink: 0;
+}
+
+.originPrefix {
+    color: var(--admin-muted);
+    font-size: var(--font-xs);
+}
+
+.originValue {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+}
+
+.originChevron {
+    color: var(--admin-muted);
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+
+.originChevronOpen {
+    transform: rotate(180deg);
+}
+
+.originClearBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.55rem;
+    border: none;
+    border-right: 1px solid var(--admin-line);
+    background: transparent;
+    color: var(--admin-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+        color: var(--color-error);
+        background-color: fade(var(--color-error), 10%);
+    }
+}
+
+.originMenu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 220px;
+    max-height: 280px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.35rem;
+    list-style: none;
+    background-color: var(--color-bg-primary);
+    border: 1px solid var(--admin-line-strong);
+    border-radius: var(--admin-radius);
+    box-shadow: 0 12px 28px fade(var(--color-black), 45%);
+    z-index: 60;
+
+    @include respond(md) {
+        right: 0;
+        left: 0;
+        min-width: 0;
+    }
+}
+
+.originOption {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    border-radius: var(--admin-radius-sm);
+    background: transparent;
+    color: var(--color-card-text);
+    font-family: inherit;
+    font-size: var(--font-sm);
+    text-align: right;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        background-color: var(--admin-surface-hover);
+    }
+}
+
+.originOptionActive {
+    background-color: var(--admin-accent-soft);
+    color: var(--admin-accent);
+    font-weight: var(--font-weight-bold);
+}
+
+.originCheck {
+    color: var(--admin-accent);
+    flex-shrink: 0;
+}
+
+.productMetaRow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.originTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: var(--font-xs);
+    color: var(--admin-accent);
+    background-color: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line);
+    padding: 1px 6px;
+    border-radius: var(--admin-radius-pill);
+    white-space: nowrap;
+}
+
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 3rem 1rem;
+    color: var(--admin-muted);
+    text-align: center;
+}
+
+.emptyIcon {
+    opacity: 0.55;
 }

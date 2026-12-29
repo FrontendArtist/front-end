@@ -6,13 +6,17 @@ export async function getTotalProductsCount(jwt) {
     return data?.meta?.pagination?.total ?? null;
 }
 
-export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, limit } = {}) {
+export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, limit, origin } = {}) {
     const paginationQuery = (start !== undefined && limit !== undefined)
         ? `pagination[start]=${start}&pagination[limit]=${limit}`
         : `pagination[page]=${page}&pagination[pageSize]=${pageSize}`;
 
+    const originFilter = (typeof origin === 'string' && origin.trim())
+        ? `&filters[shippingOrigin][originId][$eq]=${encodeURIComponent(origin.trim())}`
+        : '';
+
     const endpointDraft =
-        `/api/products?populate[images][fields][0]=url&populate[images][fields][1]=name&populate[images][fields][2]=id&populate[images][fields][3]=documentId&populate[categories][fields][0]=name&populate[categories][fields][1]=documentId&populate[tags][fields][0]=name&populate[tags][fields][1]=documentId&populate[variants][fields][0]=integrationId&populate[variants][fields][1]=title&populate[variants][fields][2]=price&populate[variants][fields][3]=stock&sort=createdAt:desc&${paginationQuery}&status=draft`;
+        `/api/products?populate[images][fields][0]=url&populate[images][fields][1]=name&populate[images][fields][2]=id&populate[images][fields][3]=documentId&populate[categories][fields][0]=name&populate[categories][fields][1]=documentId&populate[tags][fields][0]=name&populate[tags][fields][1]=documentId&populate[variants][fields][0]=integrationId&populate[variants][fields][1]=title&populate[variants][fields][2]=price&populate[variants][fields][3]=stock&populate[shippingOrigin][fields][0]=originId&populate[shippingOrigin][fields][1]=displayName&sort=createdAt:desc&${paginationQuery}${originFilter}&status=draft`;
 
     const data = await adminFetch(endpointDraft, jwt);
 
@@ -56,6 +60,19 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
             };
         });
 
+        const rawShippingOrigin = attrs.shippingOrigin?.data || attrs.shippingOrigin || null;
+        const shippingOrigin = rawShippingOrigin
+            ? (() => {
+                const soAttrs = rawShippingOrigin.attributes || rawShippingOrigin;
+                return {
+                    id: rawShippingOrigin.id,
+                    documentId: rawShippingOrigin.documentId || String(rawShippingOrigin.id),
+                    originId: soAttrs.originId || '',
+                    displayName: soAttrs.displayName || soAttrs.originId || '',
+                };
+            })()
+            : null;
+
         return {
             id: item.id,
             documentId: docId,
@@ -67,6 +84,7 @@ export async function getAdminProducts(jwt, { page = 1, pageSize = 50, start, li
             isAvailable: attrs.isAvailable ?? false,
             hasVariants: Boolean(attrs.hasVariants),
             variants: Array.isArray(attrs.variants) ? attrs.variants : [],
+            shippingOrigin,
             displayOrder: attrs.displayOrder ?? null,
             viewCount: attrs.viewCount ?? 0,
             inStock: attrs.inStock ?? true,
