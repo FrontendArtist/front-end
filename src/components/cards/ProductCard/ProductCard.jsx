@@ -9,6 +9,7 @@ import { useCartStore } from '@/store/useCartStore';
 import DiscountCountdown from '@/components/ui/DiscountCountdown/DiscountCountdown';
 import GradientBorderCard from '@/components/ui/GradientBorderCard/GradientBorderCard';
 import PriceWithHint from '@/components/ui/PriceWithHint/PriceWithHint';
+import { getCoverCropCanvasStyle } from '@/lib/coverCrop';
 import styles from './ProductCard.module.scss';
 
 /**
@@ -22,6 +23,8 @@ const ProductCard = ({ product }) => {
     documentId,
     slug,
     image,
+    coverImageId,
+    coverCrop,
     title,
     price,
     originalPrice: rawOriginalPrice,
@@ -192,6 +195,7 @@ const ProductCard = ({ product }) => {
   };
 
   const productUrl = constructProductUrl();
+  const cropCanvasStyle = getCoverCropCanvasStyle(coverCrop, coverImageId ?? image?.id ?? null);
 
   const CartIcon = () => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -229,13 +233,25 @@ const ProductCard = ({ product }) => {
       contentClassName={`${styles.productCard} card vertical-gradient`}
     >
       <div className={styles.imageWrapper}>
-        <Image
-          src={image?.url || '/images/placeholder.png'}
-          alt={image?.alt || title}
-          fill
-          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-          className={styles.productImage}
-        />
+        {cropCanvasStyle ? (
+          <div className={styles.cropCanvas} style={cropCanvasStyle} data-testid="product-cover-crop">
+            <Image
+              src={image?.url || '/images/placeholder.png'}
+              alt={image?.alt || title}
+              fill
+              sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+              className={styles.croppedProductImage}
+            />
+          </div>
+        ) : (
+          <Image
+            src={image?.url || '/images/placeholder.png'}
+            alt={image?.alt || title}
+            fill
+            sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+            className={styles.productImage}
+          />
+        )}
         {hasDiscount && (
           <div className={styles.topBadges}>
             <span className={styles.discountBadge}>

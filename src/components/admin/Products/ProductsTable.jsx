@@ -12,10 +12,22 @@
  *   - اعلان Toast برای هر عملیات
  */
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, XCircle, Info, Package, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
+import {
+    CheckCircle2,
+    XCircle,
+    Info,
+    Package,
+    Image as ImageIcon,
+    Pencil,
+    Trash2,
+    MapPin,
+    ChevronDown,
+    Check,
+    X,
+} from 'lucide-react';
 import styles from './Products.module.scss';
 import AdminSearch from '../Shared/AdminSearch';
 import { AdminTableContainer, AdminTable, AdminToolbar } from '../Shared/AdminTable';
@@ -56,16 +68,29 @@ const TOAST_ICONS = {
 // ProductsTable
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function ProductsTable({ initialProducts = [], initialMeta = null }) {
+export default function ProductsTable({ initialProducts = [], initialMeta = null, origins = [] }) {
     const router = useRouter();
     const { toasts, addToast } = useToast();
+
+    const [activeOrigin, setActiveOrigin] = useState('');
+    const [isOriginMenuOpen, setIsOriginMenuOpen] = useState(false);
+    const [isOriginLoading, setIsOriginLoading] = useState(false);
+    const originDropdownRef = useRef(null);
+    const originAbortRef = useRef(null);
+
+    const fetchMoreProducts = useCallback(
+        ({ start, limit }) => fetchAdminProducts({ start, limit, origin: activeOrigin }),
+        [activeOrigin]
+    );
 
     // ── Lazy Loading State ───────────────────────────────────────────────────
     const {
         items: products,
         setItems: setProducts,
         total: totalProducts,
+        setTotal,
         hasMore,
+        setHasMore,
         isLoading: isLoadingMore,
         loadError,
         loadMore: loadMoreProducts,
@@ -73,7 +98,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
     } = useAdminLazyLoad({
         initialItems: initialProducts,
         initialMeta,
-        fetchFn: fetchAdminProducts,
+        fetchFn: fetchMoreProducts,
         chunkSize: 20,
         idKey: 'documentId',
     });
@@ -82,6 +107,75 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
     const [loadingToggle, setLoadingToggle] = useState({}); // { [documentId]: boolean }
     const [deleteTarget, setDeleteTarget] = useState(null); // product to confirm delete
     const [deleteLoading, setDeleteLoading] = useState(false);
+
+    // بستن منوی منطقه با کلیک بیرون یا Escape
+    useEffect(() => {
+        if (!isOriginMenuOpen) return;
+        const handleOutsideClick = (event) => {
+            if (originDropdownRef.current && !originDropdownRef.current.contains(event.target)) {
+                setIsOriginMenuOpen(false);
+            }
+        };
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setIsOriginMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutsideClick);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleOutsideClick);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOriginMenuOpen]);
+
+    useEffect(() => {
+        return () => {
+            originAbortRef.current?.abort();
+        };
+    }, []);
+
+    const showOriginFilter = Array.isArray(origins) && origins.length > 0;
+    const activeOriginLabel = useMemo(() => {
+        if (!activeOrigin) return 'همه مناطق';
+        const match = origins.find((o) => o.originId === activeOrigin);
+        return match?.displayName || activeOrigin;
+    }, [origins, activeOrigin]);
+
+    const handleSelectOrigin = useCallback(async (nextOrigin) => {
+        setIsOriginMenuOpen(false);
+        if (nextOrigin === activeOrigin) return;
+
+        originAbortRef.current?.abort();
+        const controller = new AbortController();
+        originAbortRef.current = controller;
+
+        setActiveOrigin(nextOrigin);
+        setIsOriginLoading(true);
+
+        try {
+            const res = await fetchAdminProducts(
+                { page: 1, pageSize: 50, origin: nextOrigin },
+                { signal: controller.signal }
+            );
+            if (controller.signal.aborted) return;
+
+            const nextProducts = res?.products || res?.items || [];
+            const pagination = res?.meta?.pagination;
+            const nextTotal = typeof pagination?.total === 'number' ? pagination.total : nextProducts.length;
+
+            setProducts(nextProducts);
+            setTotal(nextTotal);
+            setHasMore(nextProducts.length < nextTotal);
+        } catch (err) {
+            if (controller.signal.aborted || err?.name === 'AbortError') return;
+            addToast('خطا در فیلتر محصولات بر اساس منطقه ارسال', 'error');
+        } finally {
+            if (!controller.signal.aborted) {
+                setIsOriginLoading(false);
+            }
+        }
+    }, [activeOrigin, setProducts, setTotal, setHasMore, addToast]);
 
     // ── Filtered products ────────────────────────────────────────────────────
     const filtered = useMemo(() => {
@@ -140,6 +234,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
             setProducts((prev) =>
                 prev.filter((p) => p.documentId !== deleteTarget.documentId)
             );
+            setTotal((prev) => Math.max(0, (prev || 0) - 1));
             addToast(`محصول «${deleteTarget.title}» حذف شد`, 'success');
             setDeleteTarget(null);
         } catch {
@@ -158,22 +253,112 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                 {/* ── Toolbar ───────────────────────────────────────────── */}
                 <AdminToolbar className={styles.responsiveToolbar}>
                     <span className={styles.toolbar__count}>
-                        نمایش {new Intl.NumberFormat('fa-IR').format(filtered.length)} از {new Intl.NumberFormat('fa-IR').format(totalProducts || filtered.length)} محصول
+                        {isOriginLoading
+                            ? 'در حال بارگذاری...'
+                            : `نمایش ${new Intl.NumberFormat('fa-IR').format(filtered.length)} از ${new Intl.NumberFormat('fa-IR').format(totalProducts || filtered.length)} محصول`}
                     </span>
-                    <AdminSearch
-                        placeholder="جستجو (نام، اسلاگ)..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+                    <div className={styles.toolbarControls}>
+                        {showOriginFilter && (
+                            <div className={styles.originDropdown} ref={originDropdownRef}>
+                                <div
+                                    className={`${styles.originGroup} ${activeOrigin ? styles.originGroupActive : ''} ${isOriginMenuOpen ? styles.originGroupOpen : ''}`}
+                                >
+                                    <button
+                                        type="button"
+                                        className={styles.originTrigger}
+                                        onClick={() => setIsOriginMenuOpen((prev) => !prev)}
+                                        disabled={isOriginLoading}
+                                        aria-haspopup="listbox"
+                                        aria-expanded={isOriginMenuOpen}
+                                        aria-label="فیلتر بر اساس منطقه ارسال"
+                                    >
+                                        <span className={styles.originTriggerInner}>
+                                            <MapPin size={15} className={styles.originIcon} aria-hidden="true" />
+                                            <span className={styles.originPrefix}>منطقه ارسال:</span>
+                                            <span className={styles.originValue}>{activeOriginLabel}</span>
+                                        </span>
+                                        <ChevronDown
+                                            size={15}
+                                            className={`${styles.originChevron} ${isOriginMenuOpen ? styles.originChevronOpen : ''}`}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                    {activeOrigin && (
+                                        <button
+                                            type="button"
+                                            className={styles.originClearBtn}
+                                            onClick={() => handleSelectOrigin('')}
+                                            disabled={isOriginLoading}
+                                            aria-label="حذف فیلتر منطقه"
+                                            title="حذف فیلتر منطقه"
+                                        >
+                                            <X size={14} aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {isOriginMenuOpen && (
+                                    <ul
+                                        className={styles.originMenu}
+                                        role="listbox"
+                                        aria-label="انتخاب منطقه مبدأ ارسال"
+                                    >
+                                        <li role="option" aria-selected={!activeOrigin}>
+                                            <button
+                                                type="button"
+                                                className={`${styles.originOption} ${!activeOrigin ? styles.originOptionActive : ''}`}
+                                                onClick={() => handleSelectOrigin('')}
+                                            >
+                                                <span>همه مناطق</span>
+                                                {!activeOrigin && <Check size={14} className={styles.originCheck} aria-hidden="true" />}
+                                            </button>
+                                        </li>
+                                        {origins.map((origin) => {
+                                            const isSelected = activeOrigin === origin.originId;
+                                            return (
+                                                <li key={origin.originId || origin.documentId} role="option" aria-selected={isSelected}>
+                                                    <button
+                                                        type="button"
+                                                        className={`${styles.originOption} ${isSelected ? styles.originOptionActive : ''}`}
+                                                        onClick={() => handleSelectOrigin(origin.originId)}
+                                                    >
+                                                        <span>{origin.displayName}</span>
+                                                        {isSelected && <Check size={14} className={styles.originCheck} aria-hidden="true" />}
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
+                        <AdminSearch
+                            placeholder="جستجو (نام، اسلاگ)..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
                 </AdminToolbar>
 
                 {/* ── Table ─────────────────────────────────────────────── */}
                 {filtered.length === 0 ? (
                     <div className={styles.emptyState}>
                         <Package size={32} className={styles.emptyIcon} aria-hidden="true" />
-                        <p>محصولی یافت نشد.</p>
+                        <p>
+                            {isOriginLoading
+                                ? 'در حال دریافت محصولات...'
+                                : activeOrigin
+                                    ? 'برای منطقه انتخاب‌شده محصولی یافت نشد.'
+                                    : 'محصولی یافت نشد.'}
+                        </p>
+                        {activeOrigin && !isOriginLoading && (
+                            <AdminButton variant="default" onClick={() => handleSelectOrigin('')}>
+                                حذف فیلتر منطقه
+                            </AdminButton>
+                        )}
                     </div>
                 ) : (
+                    <div className={styles.tableScrollWrap}>
                     <AdminTable headers={headers} className={styles.responsiveTable}>
                         {filtered.map((product) => {
                             const imgUrl = product.images?.[0]?.url
@@ -208,8 +393,16 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                                 </span>
                                             )}
                                         </div>
-                                        <div style={{ fontSize: 'var(--font-xs)', opacity: 0.55, direction: 'ltr', textAlign: 'right' }}>
-                                            {product.slug}
+                                        <div className={styles.productMetaRow}>
+                                            {product.shippingOrigin?.displayName && (
+                                                <span className={styles.originTag}>
+                                                    <MapPin size={11} aria-hidden="true" />
+                                                    {product.shippingOrigin.displayName}
+                                                </span>
+                                            )}
+                                            <span style={{ fontSize: 'var(--font-xs)', opacity: 0.55, direction: 'ltr', textAlign: 'right' }}>
+                                                {product.slug}
+                                            </span>
                                         </div>
                                     </td>
 
@@ -289,6 +482,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                             );
                         })}
                     </AdminTable>
+                    </div>
                 )}
 
                 {/* ── Lazy Load Sentinel & Load More Button ───────────────── */}

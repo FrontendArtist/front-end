@@ -28,6 +28,7 @@ const PRODUCT_CARD_PARAMS = {
   'fields[12]': 'viewCount',
   'fields[13]': 'inStock',
   'fields[14]': 'effectivePrice',
+  'fields[15]': 'coverCrop',
   'populate[variants][fields][0]': 'integrationId',
   'populate[variants][fields][1]': 'title',
   'populate[variants][fields][2]': 'price',

@@ -75,6 +75,8 @@ export default function SearchResults({ data, query, initialType = 'all' }) {
             discountPrice,
             discountUntil,
             image: imageObj,
+            coverImageId: imagesList[0]?.id ?? null,
+            coverCrop: data.coverCrop || null,
             categories: data.categories || [],
             stock: data.stock,
             isAvailable: data.isAvailable !== false,

@@ -40,17 +40,19 @@ export async function updateProduct(documentId, payload) {
     return data;
 }
 
-export async function fetchAdminProducts({ start, limit = 20, page, pageSize } = {}) {
+export async function fetchAdminProducts({ start, limit = 20, page, pageSize, origin } = {}, { signal } = {}) {
     const params = new URLSearchParams();
     if (start !== undefined) params.set('start', String(start));
     if (limit !== undefined) params.set('limit', String(limit));
     if (page !== undefined && start === undefined) params.set('page', String(page));
     if (pageSize !== undefined && limit === undefined) params.set('pageSize', String(pageSize));
+    if (typeof origin === 'string' && origin.trim()) params.set('origin', origin.trim());
 
-    const res = await fetch(`/api/admin/products?${params.toString()}`);
+    const res = await fetch(`/api/admin/products?${params.toString()}`, signal ? { signal } : undefined);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'خطا در دریافت محصولات');
-    return data; // { products, meta }
+    const products = Array.isArray(data.products) ? data.products : (Array.isArray(data.items) ? data.items : []);
+    return { ...data, products, items: products }; // { products, items, meta }
 }
 
 export async function saveProductOrder(items) {

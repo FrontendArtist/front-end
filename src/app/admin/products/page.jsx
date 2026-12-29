@@ -6,7 +6,7 @@
 import { getServerSession } from 'next-auth/next';
 import { Package, Plus } from 'lucide-react';
 import { authOptions } from '@/lib/auth';
-import { getAdminProducts } from '@/lib/admin/adminProductsApi';
+import { getAdminProducts, getAdminShippingOrigins } from '@/lib/admin/adminProductsApi';
 import ProductsTable from '@/components/admin/Products/ProductsTable';
 import AdminPage from '@/components/admin/Shared/AdminPage';
 import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
@@ -23,7 +23,10 @@ export default async function AdminProductsPage() {
     const session = await getServerSession(authOptions);
     const jwt = session?.user?.jwt;
 
-    const { products, meta, error } = await getAdminProducts(jwt, { page: 1, pageSize: 50 });
+    const [{ products, meta, error }, origins] = await Promise.all([
+        getAdminProducts(jwt, { page: 1, pageSize: 50 }),
+        getAdminShippingOrigins(jwt),
+    ]);
 
     const countText = meta?.pagination
         ? `${new Intl.NumberFormat('fa-IR').format(meta.pagination.total)} محصول`
@@ -46,7 +49,7 @@ export default async function AdminProductsPage() {
                 <AdminErrorState message="اتصال به سرور ناموفق بود. لطفاً مطمئن شوید Strapi در حال اجراست." />
             )}
 
-            {!error && <ProductsTable initialProducts={products} initialMeta={meta} />}
+            {!error && <ProductsTable initialProducts={products} initialMeta={meta} origins={origins} />}
         </AdminPage>
     );
 }

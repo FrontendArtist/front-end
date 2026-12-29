@@ -32,7 +32,7 @@ export async function POST(request) {
         weight, boxTypeId, isFragile, shippingOrigin, stock, isAvailable,
         hasVariants, variantOptionLabel, variants, displayOrder,
         description, shortDescription, specifications,
-        images, categories, tags, publishedAt,
+        images, coverCrop, categories, tags, publishedAt,
     } = body;
 
     const strapiPayload = {
@@ -57,6 +57,7 @@ export async function POST(request) {
             shortDescription: shortDescription || null,
             specifications: Array.isArray(specifications) ? specifications : [],
             images,      // array of media ids
+            coverCrop: coverCrop ?? null,
             categories,  // array of documentIds
             tags,        // array of documentIds
             publishedAt: publishedAt || null,
@@ -106,10 +107,11 @@ export async function GET(request) {
     const limitParam = searchParams.get('limit');
     const page = parseInt(searchParams.get('page') || '1', 10);
     const pageSize = parseInt(searchParams.get('pageSize') || '50', 10);
+    const origin = (searchParams.get('origin') || '').trim();
 
     const options = (startParam !== null && limitParam !== null)
-        ? { start: parseInt(startParam, 10), limit: parseInt(limitParam, 10) }
-        : { page, pageSize };
+        ? { start: parseInt(startParam, 10), limit: parseInt(limitParam, 10), ...(origin ? { origin } : {}) }
+        : { page, pageSize, ...(origin ? { origin } : {}) };
 
     try {
         const { products, meta, error } = await getAdminProducts(session.user.jwt, options);
@@ -118,7 +120,7 @@ export async function GET(request) {
             return NextResponse.json({ error: 'Failed to fetch products' }, { status: 500 });
         }
 
-        return NextResponse.json({ products, meta });
+        return NextResponse.json({ products, items: products, meta });
     } catch (error) {
         return NextResponse.json({ error: 'Server error' }, { status: 500 });
     }

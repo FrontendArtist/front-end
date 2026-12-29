@@ -327,3 +327,37 @@ describe('ProductAddToCart', () => {
     }
   });
 });
+
+describe('ProductCard coverCrop', () => {
+  test('renders non-destructive crop canvas when coverCrop matches coverImageId and falls back on mismatch or null', () => {
+    const baseProduct = {
+      id: 30,
+      documentId: 'doc-30',
+      slug: 'cropped-product',
+      title: 'محصول کراپ شده',
+      price: 120,
+      stock: 5,
+      isAvailable: true,
+      image: { url: 'https://cdn.example.com/square.jpg', alt: 'تصویر مربعی' },
+      coverImageId: 55,
+      coverCrop: { x: 10, y: 20, width: 80, height: 45, imageId: 55 },
+    };
+
+    const { rerender } = render(<ProductCard product={baseProduct} />);
+    const cropEl = screen.getByTestId('product-cover-crop');
+    expect(cropEl).toHaveStyle({
+      width: '125.0000%',
+      height: '222.2222%',
+      left: '-12.5000%',
+      top: '-44.4444%',
+    });
+
+    // Mismatched coverImageId falls back to uncropped image
+    rerender(<ProductCard product={{ ...baseProduct, coverImageId: 99 }} />);
+    expect(screen.queryByTestId('product-cover-crop')).not.toBeInTheDocument();
+
+    // Null coverCrop falls back to uncropped image
+    rerender(<ProductCard product={{ ...baseProduct, coverCrop: null }} />);
+    expect(screen.queryByTestId('product-cover-crop')).not.toBeInTheDocument();
+  });
+});

@@ -1,0 +1,390 @@
+@use '@/styles/base/mixins' as *;
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background-color: fade(var(--color-black), 72%);
+    backdrop-filter: blur(6px);
+}
+
+.dialog {
+    width: min(940px, 100%);
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--color-bg-primary);
+    border: 1px solid var(--admin-line-strong);
+    border-radius: var(--admin-radius-lg);
+    box-shadow: var(--shadow-card-strong);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--admin-line);
+    background-color: var(--admin-surface-subtle);
+}
+
+.headerTitleGroup {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.headerIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: var(--admin-radius-sm);
+    background-color: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line-strong);
+    color: var(--admin-accent);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--font-md);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-card-text);
+}
+
+.subtitle {
+    margin: 0.2rem 0 0;
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+    line-height: var(--line-height-sm);
+}
+
+.closeBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface);
+    color: var(--color-card-text);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+        border-color: var(--admin-accent);
+        background-color: var(--admin-surface-hover);
+    }
+}
+
+.body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(240px, 0.9fr);
+    gap: 1.25rem;
+    padding: 1.25rem;
+    overflow-y: auto;
+
+    @include respond(md) {
+        grid-template-columns: 1fr;
+    }
+}
+
+.stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 320px;
+    padding: 2rem;
+    overflow: hidden;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line-strong);
+    background-color: fade(var(--color-black), 48%);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+
+    @include respond(sm) {
+        min-height: 240px;
+        padding: 1.25rem;
+    }
+
+    &--dragging {
+        cursor: grabbing;
+    }
+}
+
+.cropFrame {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    aspect-ratio: 16 / 9;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.stageImage {
+    position: absolute;
+    max-width: none;
+    max-height: none;
+    pointer-events: none;
+    user-select: none;
+
+    &--loading {
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.maskOverlay {
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--admin-accent);
+    border-radius: var(--admin-radius-sm);
+    box-shadow: 0 0 0 9999px fade(var(--color-black), 64%);
+    pointer-events: none;
+}
+
+.gridOverlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.gridLineH1,
+.gridLineH2 {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background-color: fade(var(--color-white), 28%);
+}
+
+.gridLineH1 {
+    top: 33.3333%;
+}
+
+.gridLineH2 {
+    top: 66.6666%;
+}
+
+.gridLineV1,
+.gridLineV2 {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: fade(var(--color-white), 28%);
+}
+
+.gridLineV1 {
+    left: 33.3333%;
+}
+
+.gridLineV2 {
+    left: 66.6666%;
+}
+
+.sidePanel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.previewCard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.85rem;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface-subtle);
+}
+
+.previewLabel {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+}
+
+.previewFrame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line-strong);
+    background-color: var(--color-overlay);
+}
+
+.previewCanvas {
+    position: absolute;
+    max-width: none;
+    max-height: none;
+}
+
+.previewCanvasImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+}
+
+.previewDefaultImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.zoomControl {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.85rem;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface-subtle);
+}
+
+.zoomHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.zoomLabel {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+}
+
+.zoomValue {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-bold);
+    color: var(--admin-accent);
+}
+
+.zoomRow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.zoomBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line-strong);
+    background-color: var(--admin-surface);
+    color: var(--color-card-text);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        border-color: var(--admin-accent);
+        background-color: var(--admin-accent-soft);
+    }
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+}
+
+.zoomSlider {
+    flex: 1;
+    accent-color: var(--admin-accent);
+    cursor: pointer;
+}
+
+.helpText {
+    margin: 0;
+    font-size: var(--font-xs);
+    line-height: var(--line-height-md);
+    color: var(--admin-muted);
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.9rem 1.25rem;
+    border-top: 1px solid var(--admin-line);
+    background-color: var(--admin-surface-subtle);
+}
+
+.footerActions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.btnReset,
+.btnCancel,
+.btnApply {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: var(--admin-control-h-sm);
+    padding: 0.5rem 1rem;
+    border-radius: var(--admin-radius-sm);
+    font-family: inherit;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btnReset {
+    border: 1px solid var(--admin-line-strong);
+    background-color: transparent;
+    color: var(--color-card-text);
+
+    &:hover {
+        border-color: var(--admin-accent);
+        background-color: var(--admin-accent-soft);
+    }
+}
+
+.btnCancel {
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface);
+    color: var(--admin-muted);
+
+    &:hover {
+        color: var(--color-card-text);
+        border-color: var(--admin-line-strong);
+    }
+}
+
+.btnApply {
+    border: 1px solid var(--admin-accent);
+    background-color: var(--admin-accent);
+    color: var(--color-bg-primary);
+    font-weight: var(--font-weight-bold);
+
+    &:hover {
+        opacity: 0.92;
+    }
+}

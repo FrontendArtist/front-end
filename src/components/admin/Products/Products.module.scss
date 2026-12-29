@@ -1251,6 +1251,16 @@
 
 .responsiveSection {
     @include admin-responsive-section;
+    overflow: visible;
+}
+
+.tableScrollWrap {
+    width: 100%;
+    overflow-x: auto;
+
+    @include respond(md) {
+        overflow-x: visible;
+    }
 }
 
 .responsiveToolbar {
@@ -1457,6 +1467,16 @@
 
 .responsiveSection {
     @include admin-responsive-section;
+    overflow: visible;
+}
+
+.tableScrollWrap {
+    width: 100%;
+    overflow-x: auto;
+
+    @include respond(md) {
+        overflow-x: visible;
+    }
 }
 
 .responsiveToolbar {
@@ -1561,4 +1581,508 @@
     margin: 0;
     font-size: var(--font-xs);
     color: var(--admin-muted);
+}
+
+/* ── Client-side Image Compression Controls ─────────────────────────────────── */
+.compressionCard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.85rem;
+    margin-bottom: 0.65rem;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface-subtle);
+}
+
+.compressionPresets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+
+    @include respond(md) {
+        grid-template-columns: 1fr;
+    }
+}
+
+.compressionPresetBtn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background-color: var(--admin-surface);
+    color: var(--color-card-text);
+    font-family: inherit;
+    text-align: right;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    &:hover:not(:disabled) {
+        border-color: var(--admin-line-strong);
+        background-color: var(--admin-surface-hover);
+    }
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    &--active {
+        border-color: var(--admin-accent);
+        background-color: var(--admin-accent-soft);
+    }
+}
+
+.compressionPresetTitle {
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-card-text);
+}
+
+.compressionPresetDesc {
+    font-size: var(--font-xs);
+    color: var(--admin-muted);
+}
+
+.compressionPresetEstimate {
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+    width: 100%;
+    border-top: 1px dashed var(--admin-line);
+    font-size: var(--font-xs);
+    color: var(--color-card-text);
+}
+
+.compressionHint {
+    margin: 0;
+    font-size: var(--font-xs);
+    line-height: var(--line-height-sm);
+    color: var(--admin-muted);
+}
+
+.compressionSummary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-top: 0.6rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line-strong);
+    background-color: var(--admin-surface-subtle);
+    font-size: var(--font-xs);
+    color: var(--color-card-text);
+}
+
+.compressionSavingsBadge {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-success-light);
+}
+
+.imagePreviewItem__size {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 0.08rem 0.35rem;
+    border-radius: var(--admin-radius-pill);
+    background-color: fade(var(--color-bg-primary), 85%);
+    border: 1px solid var(--admin-line);
+    color: var(--color-card-text);
+    font-size: var(--font-xs);
+    line-height: var(--line-height-sm);
+}
+
+.imagePreviewItem--cover {
+    border: 2px solid var(--admin-accent);
+    box-shadow: 0 0 0 2px fade(var(--color-title-hover), 22%);
+}
+
+.imagePreviewItem--selectable {
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+
+    &:hover {
+        border-color: var(--admin-accent);
+        transform: translateY(-2px);
+
+        .imagePreviewItem__coverHint {
+            opacity: 1;
+        }
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--admin-accent);
+        outline-offset: 2px;
+    }
+}
+
+.imagePreviewItem__coverHint {
+    position: absolute;
+    inset-inline: 4px;
+    bottom: 4px;
+    padding: 0.1rem 0.3rem;
+    border-radius: var(--admin-radius-pill);
+    background-color: fade(var(--color-bg-primary), 86%);
+    border: 1px solid var(--admin-line-strong);
+    color: var(--color-card-text);
+    font-size: var(--font-xs);
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+}
+
+/* ── Cover Crop Preview Card (16:9) ─────────────────────────────────────────── */
+.coverCropCard {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.85rem;
+    padding: 0.85rem;
+    border-radius: var(--admin-radius);
+    border: 1px solid var(--admin-line-strong);
+    background-color: var(--admin-surface-subtle);
+
+    @include respond(sm) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+.coverCropPreview {
+    position: relative;
+    width: 176px;
+    aspect-ratio: 16 / 9;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line-strong);
+    background-color: var(--color-overlay);
+
+    @include respond(sm) {
+        width: 100%;
+    }
+}
+
+.coverCropCanvas {
+    position: absolute;
+    max-width: none;
+    max-height: none;
+}
+
+.coverCropCanvasImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+}
+
+.coverCropDefaultImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.coverCropMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex: 1;
+    min-width: 0;
+}
+
+.coverCropHeading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.coverCropTitle {
+    margin: 0;
+    font-size: var(--font-sm);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-card-text);
+}
+
+.coverCropDesc {
+    margin: 0;
+    font-size: var(--font-xs);
+    line-height: var(--line-height-sm);
+    color: var(--admin-muted);
+}
+
+.coverCropActions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.2rem;
+}
+
+.coverCropBtn,
+.coverCropResetBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: var(--admin-control-h-sm);
+    padding: 0.4rem 0.85rem;
+    border-radius: var(--admin-radius-sm);
+    font-family: inherit;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}
+
+.coverCropBtn {
+    border: 1px solid var(--admin-accent);
+    background-color: var(--admin-accent-soft);
+    color: var(--admin-accent);
+
+    &:hover:not(:disabled) {
+        background-color: var(--admin-accent);
+        color: var(--color-bg-primary);
+    }
+}
+
+.coverCropResetBtn {
+    border: 1px solid var(--admin-line-strong);
+    background-color: transparent;
+    color: var(--color-card-text);
+
+    &:hover:not(:disabled) {
+        border-color: var(--color-error);
+        color: var(--color-error);
+    }
+}
+
+/* ── Origin Filter Dropdown in Admin Products Toolbar ──────────────────────── */
+.toolbarControls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+
+    @include respond(md) {
+        width: 100%;
+        justify-content: stretch;
+    }
+}
+
+.originDropdown {
+    position: relative;
+    flex-shrink: 0;
+
+    @include respond(md) {
+        width: 100%;
+    }
+}
+
+.originGroup {
+    display: inline-flex;
+    align-items: stretch;
+    min-height: var(--admin-control-h);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius);
+    background-color: var(--admin-surface);
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+
+    @include respond(md) {
+        width: 100%;
+    }
+
+    &:hover {
+        border-color: var(--admin-line-strong);
+        background-color: var(--admin-surface-hover);
+    }
+}
+
+.originGroupActive {
+    border-color: var(--admin-accent);
+    background-color: var(--admin-accent-soft);
+}
+
+.originGroupOpen {
+    border-color: var(--admin-accent);
+    box-shadow: 0 0 0 3px fade(var(--admin-accent), 14%);
+}
+
+.originTrigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-height: calc(var(--admin-control-h) - 2px);
+    padding: 0 0.85rem;
+    border: none;
+    background: transparent;
+    color: var(--color-card-text);
+    font-family: inherit;
+    font-size: var(--font-sm);
+    cursor: pointer;
+    white-space: nowrap;
+
+    @include respond(md) {
+        flex: 1;
+        width: 100%;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+}
+
+.originTriggerInner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.originIcon {
+    color: var(--admin-accent);
+    flex-shrink: 0;
+}
+
+.originPrefix {
+    color: var(--admin-muted);
+    font-size: var(--font-xs);
+}
+
+.originValue {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-card-text);
+}
+
+.originChevron {
+    color: var(--admin-muted);
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+
+.originChevronOpen {
+    transform: rotate(180deg);
+}
+
+.originClearBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.55rem;
+    border: none;
+    border-right: 1px solid var(--admin-line);
+    background: transparent;
+    color: var(--admin-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+        color: var(--color-error);
+        background-color: fade(var(--color-error), 10%);
+    }
+}
+
+.originMenu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 220px;
+    max-height: 280px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.35rem;
+    list-style: none;
+    background-color: var(--color-bg-primary);
+    border: 1px solid var(--admin-line-strong);
+    border-radius: var(--admin-radius);
+    box-shadow: 0 12px 28px fade(var(--color-black), 45%);
+    z-index: 60;
+
+    @include respond(md) {
+        right: 0;
+        left: 0;
+        min-width: 0;
+    }
+}
+
+.originOption {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    border-radius: var(--admin-radius-sm);
+    background: transparent;
+    color: var(--color-card-text);
+    font-family: inherit;
+    font-size: var(--font-sm);
+    text-align: right;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        background-color: var(--admin-surface-hover);
+    }
+}
+
+.originOptionActive {
+    background-color: var(--admin-accent-soft);
+    color: var(--admin-accent);
+    font-weight: var(--font-weight-bold);
+}
+
+.originCheck {
+    color: var(--admin-accent);
+    flex-shrink: 0;
+}
+
+.productMetaRow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.originTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: var(--font-xs);
+    color: var(--admin-accent);
+    background-color: var(--admin-accent-soft);
+    border: 1px solid var(--admin-line);
+    padding: 1px 6px;
+    border-radius: var(--admin-radius-pill);
+    white-space: nowrap;
+}
+
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 3rem 1rem;
+    color: var(--admin-muted);
+    text-align: center;
+}
+
+.emptyIcon {
+    opacity: 0.55;
 }

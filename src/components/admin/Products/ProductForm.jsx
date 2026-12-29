@@ -36,11 +36,23 @@ import {
     MessageSquare,
     Star,
     ArrowUp,
+    Crop,
+    RotateCcw,
 } from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
 import AdminBadge from '../Shared/AdminBadge';
+import CoverCropModal from './CoverCropModal';
 import { uploadMedia } from '@/lib/client/admin/mediaClient';
 import { createProduct, updateProduct, deleteProduct } from '@/lib/client/admin/productsClient';
+import {
+    compressImageFile,
+    formatFileSize,
+} from '@/lib/client/imageCompressor';
+import {
+    normalizeCoverCrop,
+    isCoverCropApplicable,
+    getCoverCropCanvasStyle,
+} from '@/lib/coverCrop';
 import { STRAPI_API_URL } from '@/lib/api';
 import styles from './Products.module.scss';
 
@@ -349,19 +361,54 @@ export default function ProductForm({ product = null, categories = [], tags = []
         });
     };
 
-    // ── Images state ──────────────────────────────────────────────────────────
-    // existingImages: already saved in Strapi (have a documentId / url)
-    // newFiles: File objects selected by user (not yet uploaded)
-    const [existingImages, setExistingImages] = useState(
-        (product?.images || []).map((img) => ({
-            id: img.id,
-            documentId: img.documentId,
-            url: img.url?.startsWith('http') ? img.url : `${STRAPI_URL}${img.url}`,
-            name: img.name,
-        }))
+    // ── Images state (unified ordered list: index 0 is always the cover image) ─
+    const [galleryImages, setGalleryImages] = useState(() =>
+        (product?.images || []).map((img) => {
+            const key = `existing:${img.documentId || img.id}`;
+            return {
+                kind: 'existing',
+                key,
+                id: img.id,
+                documentId: img.documentId,
+                url: img.url?.startsWith('http') ? img.url : `${STRAPI_URL}${img.url}`,
+                name: img.name,
+            };
+        })
     );
-    const [newFiles, setNewFiles] = useState([]); // { file, preview }[]
     const [isDragging, setIsDragging] = useState(false);
+
+    // ── Client-side WebP compression state (single high-quality WebP mode) ────
+    const [compressImages, setCompressImages] = useState(true);
+    const [compressingCount, setCompressingCount] = useState(0);
+    const newFileIdRef = useRef(0);
+
+    // ── Non-destructive 16:9 cover crop state ─────────────────────────────────
+    const [coverCrop, setCoverCrop] = useState(() => {
+        const firstExistingId = product?.images?.[0]?.id ?? null;
+        if (firstExistingId != null && isCoverCropApplicable(product?.coverCrop, firstExistingId)) {
+            return normalizeCoverCrop(product.coverCrop);
+        }
+        return null;
+    });
+    const [isCropModalOpen, setIsCropModalOpen] = useState(false);
+
+    const activeCover = galleryImages.length > 0
+        ? {
+            key: galleryImages[0].key,
+            url: galleryImages[0].kind === 'existing' ? galleryImages[0].url : galleryImages[0].preview,
+            imageId: galleryImages[0].kind === 'existing' ? (galleryImages[0].id ?? null) : null,
+        }
+        : null;
+    const activeCoverKey = activeCover?.key ?? null;
+    const prevCoverKeyRef = useRef(activeCoverKey);
+
+    useEffect(() => {
+        if (prevCoverKeyRef.current !== activeCoverKey) {
+            prevCoverKeyRef.current = activeCoverKey;
+            setCoverCrop(null);
+            setIsCropModalOpen(false);
+        }
+    }, [activeCoverKey]);
 
     // ── Loading state ─────────────────────────────────────────────────────────
     const [saving, setSaving] = useState(false);
@@ -384,12 +431,43 @@ export default function ProductForm({ product = null, categories = [], tags = []
         const validFiles = Array.from(files).filter((f) =>
             f.type.startsWith('image/')
         );
-        validFiles.forEach((file) => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                setNewFiles((prev) => [...prev, { file, preview: e.target.result }]);
-            };
-            reader.readAsDataURL(file);
+        if (validFiles.length === 0) return;
+
+        setCompressingCount((c) => c + validFiles.length);
+
+        validFiles.forEach((originalFile) => {
+            const localId = `nf-${++newFileIdRef.current}`;
+            const previewPromise = new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target?.result || '');
+                reader.onerror = () => resolve('');
+                reader.readAsDataURL(originalFile);
+            });
+            const compressPromise = compressImageFile(originalFile, {
+                enabled: true,
+                preset: 'high',
+            });
+
+            Promise.all([previewPromise, compressPromise])
+                .then(([preview, res]) => {
+                    setGalleryImages((prev) => [
+                        ...prev,
+                        {
+                            kind: 'new',
+                            key: `new:${localId}`,
+                            localId,
+                            originalFile,
+                            compressedFile: res.file,
+                            preview,
+                            originalSize: res.originalSize,
+                            compressedSize: res.compressedSize,
+                            wasCompressed: res.wasCompressed,
+                        },
+                    ]);
+                })
+                .finally(() => {
+                    setCompressingCount((c) => Math.max(0, c - 1));
+                });
         });
     }, []);
 
@@ -401,28 +479,13 @@ export default function ProductForm({ product = null, categories = [], tags = []
         addFiles(e.dataTransfer.files);
     };
 
-    const removeExistingImage = (imgKey) => {
-        setExistingImages((prev) =>
-            prev.filter((img) => (img.documentId || String(img.id)) !== imgKey)
-        );
+    const removeGalleryImage = (itemKey) => {
+        setGalleryImages((prev) => prev.filter((item) => item.key !== itemKey));
     };
 
-    const promoteExistingImage = (index) => {
+    const selectCoverImage = (index) => {
         if (index <= 0) return;
-        setExistingImages((prev) => {
-            const target = prev[index];
-            if (!target) return prev;
-            return [target, ...prev.filter((_, i) => i !== index)];
-        });
-    };
-
-    const removeNewFile = (index) => {
-        setNewFiles((prev) => prev.filter((_, i) => i !== index));
-    };
-
-    const promoteNewFile = (index) => {
-        if (index <= 0) return;
-        setNewFiles((prev) => {
+        setGalleryImages((prev) => {
             const target = prev[index];
             if (!target) return prev;
             return [target, ...prev.filter((_, i) => i !== index)];
@@ -430,11 +493,16 @@ export default function ProductForm({ product = null, categories = [], tags = []
     };
 
     // ── Upload images to Strapi ───────────────────────────────────────────────
-    async function uploadImages(files) {
-        if (!files.length) return [];
+    async function uploadImages(items) {
+        if (!items.length) return [];
         const formData = new FormData();
         formData.append('path', 'media/products');
-        files.forEach(({ file }) => formData.append('files', file));
+        items.forEach((item) => {
+            const selectedFile = compressImages
+                ? (item.compressedFile || item.originalFile)
+                : item.originalFile;
+            formData.append('files', selectedFile);
+        });
 
         const data = await uploadMedia(formData);
         // Return array of ids
@@ -451,7 +519,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
             addToast('اسلاگ محصول الزامی است', 'error');
             return;
         }
-        if (existingImages.length === 0 && newFiles.length === 0) {
+        if (galleryImages.length === 0) {
             addToast('حداقل یک تصویر الزامی است', 'error');
             return;
         }
@@ -518,16 +586,32 @@ export default function ProductForm({ product = null, categories = [], tags = []
 
         setSaving(true);
         try {
-            // 1. Upload new images
+            // 1. Upload new images in their current gallery order
+            const pendingNewItems = galleryImages.filter((item) => item.kind === 'new');
             let uploadedIds = [];
-            if (newFiles.length > 0) {
+            if (pendingNewItems.length > 0) {
                 addToast('در حال آپلود تصاویر...', 'info');
-                uploadedIds = await uploadImages(newFiles);
+                uploadedIds = await uploadImages(pendingNewItems);
             }
 
-            // 2. Combine image ids (existing + newly uploaded)
-            const existingIds = existingImages.map((img) => img.id).filter(Boolean);
-            const allImageIds = [...existingIds, ...uploadedIds];
+            // 2. Combine image ids preserving exact gallery order (index 0 = cover)
+            let uploadCursor = 0;
+            const allImageIds = galleryImages
+                .map((item) => {
+                    if (item.kind === 'existing') return item.id;
+                    const uploadedId = uploadedIds[uploadCursor++];
+                    return uploadedId ?? null;
+                })
+                .filter(Boolean);
+            const finalCoverCrop = coverCrop
+                ? {
+                    x: coverCrop.x,
+                    y: coverCrop.y,
+                    width: coverCrop.width,
+                    height: coverCrop.height,
+                    imageId: allImageIds[0] ?? null,
+                }
+                : null;
 
             // 3. Build payload
             // ⚠️ Strapi Blocks field requires a specific array-of-objects format.
@@ -594,6 +678,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                 specifications: cleanSpecs,
                 description: descriptionBlocks,
                 images: allImageIds,
+                coverCrop: finalCoverCrop,
                 categories: selectedCategories.map((c) => c.documentId),
                 tags: selectedTags.map((t) => t.documentId),
                 publishedAt: publish ? new Date().toISOString() : null,
@@ -658,6 +743,16 @@ export default function ProductForm({ product = null, categories = [], tags = []
     const productComments = Array.isArray(product?.comments) ? product.comments : [];
     const approvedCommentsCount = productComments.filter((c) => c.isApproved).length;
     const pendingCommentsCount = productComments.length - approvedCommentsCount;
+
+    const pendingNewImages = galleryImages.filter((item) => item.kind === 'new');
+    const totalOriginalBytes = pendingNewImages.reduce((sum, nf) => sum + (nf.originalSize || 0), 0);
+    const totalCompressedBytes = compressImages
+        ? pendingNewImages.reduce((sum, nf) => sum + (nf.compressedSize ?? nf.originalSize ?? 0), 0)
+        : totalOriginalBytes;
+    const totalSavedBytes = Math.max(0, totalOriginalBytes - totalCompressedBytes);
+    const savedPercent = totalOriginalBytes > 0 ? Math.round((totalSavedBytes / totalOriginalBytes) * 100) : 0;
+    const coverCropPreviewStyle = coverCrop ? getCoverCropCanvasStyle(coverCrop, null) : null;
+    const isBusy = saving || compressingCount > 0;
 
     return (
         <>
@@ -1270,6 +1365,31 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     تصاویر محصول <span className={styles.required}>*</span>
                                 </label>
 
+                                <div className={styles.compressionCard}>
+                                    <label
+                                        htmlFor="pf-compress-images"
+                                        className={`${styles.toggleRow} ${styles['toggleRow--accent']} ${saving ? styles['toggleRow--disabled'] : ''}`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            className={styles.toggleInput}
+                                            id="pf-compress-images"
+                                            checked={compressImages}
+                                            onChange={(e) => !saving && setCompressImages(e.target.checked)}
+                                            disabled={saving}
+                                        />
+                                        <span className={styles.toggleTrack} />
+                                        <span className={styles.toggleLabelText}>
+                                            <Sparkles size={15} aria-hidden="true" />
+                                            کاهش حجم خودکار تصاویر قبل از آپلود (WebP با کیفیت بالا)
+                                        </span>
+                                    </label>
+
+                                    <p className={styles.compressionHint}>
+                                        تصاویر در مرورگر با حداکثر ابعاد ۱۲۰۰ پیکسل و کیفیت ۸۶٪ به WebP تبدیل می‌شوند (حجم بسیار کم بدون افت کیفیت محسوس و بدون فشار روی رم سرور).
+                                    </p>
+                                </div>
+
                                 <div
                                     className={`${styles.imageUploadZone} ${isDragging ? styles['imageUploadZone--drag'] : ''}`}
                                     onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -1292,35 +1412,79 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                     <p className={styles.uploadHint}>فرمت‌های پشتیبانی‌شده: JPG, PNG, WebP</p>
                                 </div>
 
-                                {(existingImages.length > 0 || newFiles.length > 0) && (
-                                    <div className={styles.imagePreviewGrid}>
-                                        {existingImages.map((img, idx) => {
-                                            const imgKey = img.documentId || String(img.id);
-                                            const productComments = Array.isArray(product?.comments) ? product.comments : [];
-    const approvedCommentsCount = productComments.filter((c) => c.isApproved).length;
-    const pendingCommentsCount = productComments.length - approvedCommentsCount;
+                                {pendingNewImages.length > 0 && (
+                                    <div className={styles.compressionSummary}>
+                                        {compressingCount > 0 ? (
+                                            <span>در حال بهینه‌سازی {compressingCount.toLocaleString('fa-IR')} تصویر...</span>
+                                        ) : compressImages && totalSavedBytes > 0 ? (
+                                            <span>
+                                                حجم تصاویر جدید:{' '}
+                                                <strong dir="ltr">{formatFileSize(totalOriginalBytes)}</strong>
+                                                {' ← '}
+                                                <strong dir="ltr">{formatFileSize(totalCompressedBytes)}</strong>
+                                                {' '}
+                                                <span className={styles.compressionSavingsBadge}>
+                                                    ({savedPercent.toLocaleString('fa-IR')}٪ کاهش حجم)
+                                                </span>
+                                            </span>
+                                        ) : compressImages ? (
+                                            <span>
+                                                تصاویر جدید در بهینه‌ترین حالت هستند (<span dir="ltr">{formatFileSize(totalCompressedBytes)}</span>).
+                                            </span>
+                                        ) : (
+                                            <span>
+                                                بدون فشرده‌سازی — حجم کل تصاویر جدید: <strong dir="ltr">{formatFileSize(totalOriginalBytes)}</strong>
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
 
-    return (
-                                                <div key={imgKey} className={styles.imagePreviewItem}>
-                                                    <img src={img.url} alt={img.name} />
-                                                    {idx === 0 ? (
-                                                        <span className={styles.imagePreviewItem__badge}>اصلی</span>
+                                {galleryImages.length > 0 && (
+                                    <div className={styles.imagePreviewGrid}>
+                                        {galleryImages.map((item, idx) => {
+                                            const isCover = idx === 0;
+                                            const imgSrc = item.kind === 'existing' ? item.url : item.preview;
+                                            const imgAlt = item.kind === 'existing'
+                                                ? item.name
+                                                : (compressImages ? (item.compressedFile?.name || item.originalFile.name) : item.originalFile.name);
+                                            const activeSize = item.kind === 'new'
+                                                ? (compressImages ? item.compressedSize : item.originalSize)
+                                                : null;
+
+                                            return (
+                                                <div
+                                                    key={item.key}
+                                                    role="button"
+                                                    tabIndex={saving ? -1 : 0}
+                                                    className={`${styles.imagePreviewItem} ${isCover ? styles['imagePreviewItem--cover'] : styles['imagePreviewItem--selectable']}`}
+                                                    onClick={() => !saving && !isCover && selectCoverImage(idx)}
+                                                    onKeyDown={(e) => {
+                                                        if (!saving && !isCover && (e.key === 'Enter' || e.key === ' ')) {
+                                                            e.preventDefault();
+                                                            selectCoverImage(idx);
+                                                        }
+                                                    }}
+                                                    title={isCover ? 'تصویر کاور اصلی محصول' : 'کلیک کنید تا به عنوان تصویر کاور انتخاب شود'}
+                                                    aria-label={isCover ? `تصویر کاور اصلی: ${imgAlt}` : `انتخاب ${imgAlt} به عنوان تصویر کاور اصلی`}
+                                                >
+                                                    <img src={imgSrc} alt={imgAlt} />
+                                                    {activeSize != null && (
+                                                        <span className={styles.imagePreviewItem__size} dir="ltr">
+                                                            {formatFileSize(activeSize)}
+                                                        </span>
+                                                    )}
+                                                    {isCover ? (
+                                                        <span className={styles.imagePreviewItem__badge}>کاور اصلی</span>
                                                     ) : (
-                                                        <button
-                                                            type="button"
-                                                            className={styles.imagePreviewItem__promote}
-                                                            onClick={() => promoteExistingImage(idx)}
-                                                            title="تنظیم به عنوان تصویر اصلی"
-                                                            aria-label="تنظیم به عنوان تصویر اصلی"
-                                                            disabled={saving}
-                                                        >
-                                                            <ArrowUp size={11} aria-hidden="true" />
-                                                        </button>
+                                                        <span className={styles.imagePreviewItem__coverHint}>انتخاب کاور</span>
                                                     )}
                                                     <button
                                                         type="button"
                                                         className={styles.imagePreviewItem__remove}
-                                                        onClick={() => removeExistingImage(imgKey)}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            removeGalleryImage(item.key);
+                                                        }}
                                                         title="حذف تصویر"
                                                         aria-label="حذف تصویر"
                                                         disabled={saving}
@@ -1330,40 +1494,67 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                                 </div>
                                             );
                                         })}
-
-                                        {newFiles.map((nf, idx) => (
-                                            <div key={idx} className={styles.imagePreviewItem}>
-                                                <img src={nf.preview} alt={nf.file.name} />
-                                                {existingImages.length === 0 && idx === 0 ? (
-                                                    <span className={styles.imagePreviewItem__badge}>اصلی</span>
-                                                ) : existingImages.length === 0 && idx > 0 ? (
-                                                    <button
-                                                        type="button"
-                                                        className={styles.imagePreviewItem__promote}
-                                                        onClick={() => promoteNewFile(idx)}
-                                                        title="تنظیم به عنوان تصویر اصلی"
-                                                        aria-label="تنظیم به عنوان تصویر اصلی"
-                                                        disabled={saving}
-                                                    >
-                                                        <ArrowUp size={11} aria-hidden="true" />
-                                                    </button>
-                                                ) : null}
-                                                <button
-                                                    type="button"
-                                                    className={styles.imagePreviewItem__remove}
-                                                    onClick={() => removeNewFile(idx)}
-                                                    title="حذف تصویر"
-                                                    aria-label="حذف تصویر"
-                                                    disabled={saving}
-                                                >
-                                                    <X size={12} aria-hidden="true" />
-                                                </button>
-                                            </div>
-                                        ))}
                                     </div>
                                 )}
+
+                                {activeCover && (
+                                    <div className={styles.coverCropCard}>
+                                        <div className={styles.coverCropPreview}>
+                                            {coverCropPreviewStyle ? (
+                                                <div className={styles.coverCropCanvas} style={coverCropPreviewStyle}>
+                                                    <img
+                                                        src={activeCover.url}
+                                                        alt="پیش‌نمایش کادر کاور"
+                                                        className={styles.coverCropCanvasImage}
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <img
+                                                    src={activeCover.url}
+                                                    alt="پیش‌نمایش کادر کاور"
+                                                    className={styles.coverCropDefaultImage}
+                                                />
+                                            )}
+                                        </div>
+
+                                        <div className={styles.coverCropMeta}>
+                                            <div className={styles.coverCropHeading}>
+                                                <h3 className={styles.coverCropTitle}>کادر کاور کارت محصول (16:9)</h3>
+                                                {coverCrop && (
+                                                    <AdminBadge status="کادر اختصاصی فعال" variant="success" />
+                                                )}
+                                            </div>
+                                            <p className={styles.coverCropDesc}>
+                                                فقط نمایش کارت‌های محصول برش می‌خورد؛ تصویر کامل در گالری محفوظ می‌ماند.
+                                            </p>
+                                            <div className={styles.coverCropActions}>
+                                                <button
+                                                    type="button"
+                                                    className={styles.coverCropBtn}
+                                                    onClick={() => setIsCropModalOpen(true)}
+                                                    disabled={isBusy}
+                                                >
+                                                    <Crop size={14} aria-hidden="true" />
+                                                    تنظیم کادر کاور (16:9)
+                                                </button>
+                                                {coverCrop && (
+                                                    <button
+                                                        type="button"
+                                                        className={styles.coverCropResetBtn}
+                                                        onClick={() => setCoverCrop(null)}
+                                                        disabled={isBusy}
+                                                    >
+                                                        <RotateCcw size={14} aria-hidden="true" />
+                                                        بازنشانی
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
                                 <span className={styles.hint}>
-                                    تصویر اول به عنوان تصویر اصلی محصول در فروشگاه نمایش داده می‌شود.
+                                    روی هر تصویر کلیک کنید تا به عنوان تصویر کاور اصلی محصول در فروشگاه انتخاب شود.
                                 </span>
                             </div>
                         </div>
@@ -1562,7 +1753,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 icon={Send}
                                 loading={saving}
                                 onClick={() => handleSubmit(true)}
-                                disabled={saving}
+                                disabled={isBusy}
                             >
                                 {saving ? 'در حال انتشار...' : 'انتشار محصول'}
                             </AdminButton>
@@ -1573,7 +1764,7 @@ export default function ProductForm({ product = null, categories = [], tags = []
                                 icon={Save}
                                 loading={saving}
                                 onClick={() => handleSubmit(false)}
-                                disabled={saving}
+                                disabled={isBusy}
                             >
                                 {saving ? 'در حال ذخیره...' : 'ذخیره پیش‌نویس'}
                             </AdminButton>
@@ -1595,6 +1786,22 @@ export default function ProductForm({ product = null, categories = [], tags = []
                     </div>
                 </form>
             </div>
+
+            {/* ─── Cover Crop Modal (16:9) ──────────────────────────────── */}
+            <CoverCropModal
+                isOpen={isCropModalOpen && !!activeCover}
+                imageUrl={activeCover?.url || ''}
+                initialCrop={coverCrop}
+                onApply={(nextCrop) => {
+                    setCoverCrop({ ...nextCrop, imageId: activeCover?.imageId ?? null });
+                    setIsCropModalOpen(false);
+                }}
+                onReset={() => {
+                    setCoverCrop(null);
+                    setIsCropModalOpen(false);
+                }}
+                onClose={() => setIsCropModalOpen(false)}
+            />
 
             {/* ─── Delete Confirmation ───────────────────────────────────── */}
             {confirmDelete && (
