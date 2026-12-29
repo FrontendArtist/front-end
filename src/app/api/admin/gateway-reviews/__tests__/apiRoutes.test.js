@@ -32,8 +32,12 @@ test.each([401, 403, 500, 503])('all read and write routes preserve access failu
 
 test('list passes pagination and filters for financially authorized non-admin staff', async () => {
     api.getGatewayReviews.mockResolvedValue({ data: [], pagination: { total: 0 } });
-    expect((await list(new Request('http://localhost/api/admin/gateway-reviews?page=2&status=open'))).status).toBe(200);
-    expect(api.getGatewayReviews).toHaveBeenCalledWith('staff-jwt', expect.objectContaining({ page: 2, status: 'open' }));
+    expect((await list(new Request('http://localhost/api/admin/gateway-reviews?page=2&status=open&excludeReasonCode=NO_CALLBACK'))).status).toBe(200);
+    expect(api.getGatewayReviews).toHaveBeenCalledWith('staff-jwt', expect.objectContaining({
+        page: 2,
+        status: 'open',
+        excludeReasonCode: 'NO_CALLBACK',
+    }));
 });
 test('detail passes history pagination', async () => {
     api.getGatewayReviewByReference.mockResolvedValue({ data: { caseId: 'case' } });

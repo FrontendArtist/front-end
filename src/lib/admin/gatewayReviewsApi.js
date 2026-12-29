@@ -9,20 +9,24 @@ function getCleanBaseUrl() {
 
 /**
  * دریافت لیست پرونده‌های رسیدگی با صفحه‌بندی و فیلتر
- * GET /api/admin/gateway-reviews?status=&reasonCode=&page=&pageSize=
+ * GET /api/admin/gateway-reviews?status=&reasonCode=&excludeReasonCode=&page=&pageSize=
  *
  * @param {string} jwt - توکن JWT ادمین Strapi
  * @param {object} options - پارامترهای فیلتر و صفحه‌بندی
  * @returns {Promise<{ data: object[], pagination: object }>}
  */
-export async function getGatewayReviews(jwt, { page = 1, pageSize = 25, status, reasonCode, search } = {}) {
+export async function getGatewayReviews(jwt, { page = 1, pageSize = 25, status, reasonCode, excludeReasonCode, search } = {}) {
     const cleanBase = getCleanBaseUrl();
     const params = new URLSearchParams();
 
     if (page) params.set('page', String(page));
     if (pageSize) params.set('pageSize', String(pageSize));
     if (status && status !== 'all') params.set('status', status);
-    if (reasonCode && reasonCode !== 'all') params.set('reasonCode', reasonCode);
+    if (reasonCode && reasonCode !== 'all') {
+        params.set('reasonCode', reasonCode);
+    } else if (excludeReasonCode && excludeReasonCode !== 'all') {
+        params.set('excludeReasonCode', excludeReasonCode);
+    }
     if (search) params.set('search', search);
 
     const url = `${cleanBase}/api/admin/gateway-reviews?${params.toString()}`;
@@ -49,6 +53,7 @@ export async function getGatewayReviews(jwt, { page = 1, pageSize = 25, status, 
     return {
         data: Array.isArray(data?.data) ? data.data : [],
         pagination: data?.pagination || { page: Number(page), pageSize: Number(pageSize), total: 0 },
+        ...(data?.counts ? { counts: data.counts } : {}),
     };
 }
 

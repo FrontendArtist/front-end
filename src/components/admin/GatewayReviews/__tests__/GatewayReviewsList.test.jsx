@@ -69,29 +69,60 @@ describe('GatewayReviewsList Component', () => {
         expect(screen.getByText(`۱۱:۳۰ — ${dateText}`)).toHaveAttribute('dir', 'ltr');
     });
 
-    it('submits a reference search and refetches when cleared', async () => {
+    it('submits a global reference search and restores active tab filters when cleared', async () => {
         render(<GatewayReviewsList initialData={initialData} />);
         const input = screen.getByPlaceholderText('جستجو با شناسه پرداخت');
         fireEvent.change(input, { target: { value: '001234567890' } });
         fireEvent.submit(input.closest('form'));
-        await waitFor(() => expect(clientApi.fetchGatewayReviews).toHaveBeenCalledWith(expect.objectContaining({ search: '001234567890', page: 1 })));
+        await waitFor(() => expect(clientApi.fetchGatewayReviews).toHaveBeenCalledWith({
+            page: 1,
+            pageSize: 25,
+            search: '001234567890',
+        }));
+        expect(screen.getByText('نتایج جستجو از میان کل پرونده‌ها نمایش داده می‌شوند.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'علت پرونده' })).toBeDisabled();
+
         fireEvent.click(screen.getByRole('button', { name: 'پاک‌کردن جستجو' }));
-        await waitFor(() => expect(clientApi.fetchGatewayReviews).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, status: 'all', reasonCode: 'all' }));
+        await waitFor(() => expect(clientApi.fetchGatewayReviews).toHaveBeenLastCalledWith({
+            page: 1,
+            pageSize: 25,
+            status: 'open',
+            excludeReasonCode: 'NO_CALLBACK',
+        }));
     });
 
-    it('triggers refetch when status filter is changed', async () => {
+    it('uses a single tab bar for action, resolved, and all views without a no-callback filter', async () => {
         render(<GatewayReviewsList initialData={initialData} />);
 
-        const openTab = screen.getByRole('tab', { name: 'باز (در انتظار رسیدگی)' });
-        fireEvent.click(openTab);
+        expect(screen.getByRole('tab', { name: 'نیازمند اقدام' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.queryByRole('tab', { name: /بدون کال‌بک/ })).not.toBeInTheDocument();
 
+        fireEvent.click(screen.getByRole('tab', { name: 'رسیدگی‌شده' }));
         await waitFor(() => {
-            expect(clientApi.fetchGatewayReviews).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    status: 'open',
-                    page: 1,
-                })
-            );
+            expect(clientApi.fetchGatewayReviews).toHaveBeenLastCalledWith({
+                page: 1,
+                pageSize: 25,
+                status: 'resolved',
+            });
+        });
+
+        fireEvent.click(screen.getByRole('tab', { name: 'همه' }));
+        await waitFor(() => {
+            expect(clientApi.fetchGatewayReviews).toHaveBeenLastCalledWith({
+                page: 1,
+                pageSize: 25,
+                status: 'all',
+            });
+        });
+
+        fireEvent.click(screen.getByRole('tab', { name: 'نیازمند اقدام' }));
+        await waitFor(() => {
+            expect(clientApi.fetchGatewayReviews).toHaveBeenLastCalledWith({
+                page: 1,
+                pageSize: 25,
+                status: 'open',
+                excludeReasonCode: 'NO_CALLBACK',
+            });
         });
     });
 
@@ -140,19 +171,79 @@ describe('GatewayReviewsList Component', () => {
         expect(screen.getByText('تأیید استثنایی و شارژ نور')).toBeInTheDocument();
     });
 
-    it('triggers refetch when reason filter is changed', async () => {
+    it('filters by reason via AdminSelect including explicit NO_CALLBACK selection', async () => {
         render(<GatewayReviewsList initialData={initialData} />);
 
-        const reasonSelect = screen.getByLabelText('علت پرونده:');
-        fireEvent.change(reasonSelect, { target: { value: 'BANK_CONFLICT' } });
+        fireEvent.click(screen.getByRole('button', { name: 'علت پرونده' }));
+        fireEvent.click(screen.getByRole('option', { name: 'عدم دریافت کال‌بک (NO_CALLBACK)' }));
 
         await waitFor(() => {
-            expect(clientApi.fetchGatewayReviews).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    reasonCode: 'BANK_CONFLICT',
-                    page: 1,
-                })
-            );
+            expect(clientApi.fetchGatewayReviews).toHaveBeenCalledWith({
+                page: 1,
+                pageSize: 25,
+                status: 'open',
+                reasonCode: 'NO_CALLBACK',
+            });
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'علت پرونده' }));
+        fireEvent.click(screen.getByRole('option', { name: 'مغایرت بانکی (BANK_CONFLICT)' }));
+
+        await waitFor(() => {
+            expect(clientApi.fetchGatewayReviews).toHaveBeenLastCalledWith({
+                page: 1,
+                pageSize: 25,
+                status: 'open',
+                reasonCode: 'BANK_CONFLICT',
+            });
+        });
+    });
+
+    it('shows page size control and options based on filtered total', async () => {
+        render(<GatewayReviewsList initialData={{
+            data: mockCases,
+            pagination: { page: 1, pageSize: 25, total: 10 },
+        }} />);
+        expect(screen.queryByLabelText('تعداد در صفحه:')).not.toBeInTheDocument();
+
+        clientApi.fetchGatewayReviews.mockResolvedValueOnce({
+            data: mockCases,
+            pagination: { page: 1, pageSize: 25, total: 18 },
+        });
+        fireEvent.click(screen.getByRole('tab', { name: 'رسیدگی‌شده' }));
+        await waitFor(() => expect(screen.getByLabelText('تعداد در صفحه:')).toBeInTheDocument());
+        expect(Array.from(screen.getByLabelText('تعداد در صفحه:').options).map(o => o.value)).toEqual(['10', '25']);
+
+        clientApi.fetchGatewayReviews.mockResolvedValueOnce({
+            data: mockCases,
+            pagination: { page: 1, pageSize: 25, total: 42 },
+        });
+        fireEvent.click(screen.getByRole('tab', { name: 'همه' }));
+        await waitFor(() => {
+            expect(Array.from(screen.getByLabelText('تعداد در صفحه:').options).map(o => o.value)).toEqual(['10', '25', '50']);
+        });
+    });
+
+    it('displays formatted per-tab counts and refreshes them from API responses', async () => {
+        render(<GatewayReviewsList initialData={{
+            data: mockCases,
+            pagination: { page: 1, pageSize: 25, total: 3 },
+            counts: { action: 3, resolved: 12, all: 25 },
+        }} />);
+
+        expect(screen.getByRole('tab', { name: /نیازمند اقدام\s*۳/ })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /رسیدگی‌شده\s*۱۲/ })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /همه\s*۲۵/ })).toBeInTheDocument();
+
+        clientApi.fetchGatewayReviews.mockResolvedValueOnce({
+            data: mockCases,
+            pagination: { page: 1, pageSize: 25, total: 10 },
+            counts: { action: 2, resolved: 13, all: 25 },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'به‌روزرسانی' }));
+        await waitFor(() => {
+            expect(screen.getByRole('tab', { name: /نیازمند اقدام\s*۲/ })).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: /رسیدگی‌شده\s*۱۳/ })).toBeInTheDocument();
         });
     });
 

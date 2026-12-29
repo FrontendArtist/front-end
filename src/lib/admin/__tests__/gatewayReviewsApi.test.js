@@ -58,6 +58,40 @@ describe('gatewayReviewsApi (Server-side Strapi Client)', () => {
             expect(result).toEqual(mockResponse);
         });
 
+        it('forwards excludeReasonCode when reasonCode is omitted or all', async () => {
+            global.fetch.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                json: async () => ({ data: [], pagination: { page: 1, pageSize: 25, total: 0 } }),
+            });
+
+            await getGatewayReviews(mockJwt, {
+                page: 1,
+                pageSize: 1,
+                status: 'open',
+                excludeReasonCode: 'NO_CALLBACK',
+            });
+
+            const [url] = global.fetch.mock.calls[0];
+            expect(url).toContain('excludeReasonCode=NO_CALLBACK');
+            expect(url).not.toContain('reasonCode=');
+        });
+
+        it('forwards section counts when returned by backend', async () => {
+            global.fetch.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    data: [],
+                    pagination: { page: 1, pageSize: 25, total: 3 },
+                    counts: { action: 3, resolved: 12, all: 25 },
+                }),
+            });
+
+            const result = await getGatewayReviews(mockJwt, { page: 1, pageSize: 25, status: 'open', excludeReasonCode: 'NO_CALLBACK' });
+            expect(result.counts).toEqual({ action: 3, resolved: 12, all: 25 });
+        });
+
         it('throws an error with status and code when Strapi returns non-ok response', async () => {
             global.fetch.mockResolvedValueOnce({
                 ok: false,
