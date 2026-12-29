@@ -210,19 +210,9 @@
 
 .subArea {
   direction: rtl;
-  padding-top: 10px;
+  padding: 10px 0;
   animation: subAreaIn 0.25s ease-out;
   border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 10%, transparent);
-
-  @include respond(md) {
-    margin-top: 14px;
-    padding-top: 12px;
-  }
-
-  @include respond(sm) {
-    margin-top: 12px;
-    padding-top: 10px;
-  }
 }
 
 @keyframes subAreaIn {
@@ -379,7 +369,6 @@
   background: fade(var(--color-bg-primary-overlay), 85%);
   color: var(--color-title-hover);
   font-weight: var(--font-weight-bold);
-  box-shadow: 0 0 18px fade(var(--color-primary), 18%);
 
   &::before {
     opacity: 1;

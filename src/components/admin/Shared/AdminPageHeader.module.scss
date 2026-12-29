@@ -44,14 +44,12 @@
 h1.title,
 .title {
     margin: 0;
-    font-size: var(--font-xl);
+    font-size: var(--font-lg);
     font-weight: var(--font-weight-bold);
     color: var(--color-text-primary);
     line-height: var(--line-height-sm);
 
-    @include respond(lg) {
-        font-size: var(--font-lg);
-    }
+
 }
 
 .count {
