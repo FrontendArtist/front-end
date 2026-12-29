@@ -256,6 +256,14 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                     )}
                 </div>
             </AdminDrawerCard>
+
+            <AdminDrawerCard title="آخرین ویرایش" ariaLabel="آخرین ویرایش">
+                <AdminDrawerFields>
+                    <AdminDrawerField label="آخرین ویرایش توسط" fullWidth>
+                        {data.lastEditedBy?.adminName || data.lastEditedBy?.adminExternalUserId || 'ثبت نشده'}
+                    </AdminDrawerField>
+                </AdminDrawerFields>
+            </AdminDrawerCard>
         </div>
     );
 }

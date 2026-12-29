@@ -47,6 +47,7 @@ export default async function AdminEditProductPage({ params }) {
             <AdminPageHeader
                 icon={Package}
                 title={`ویرایش: ${product.title}`}
+                subtitle={`آخرین ویرایش توسط: ${product.lastEditedBy || 'ثبت نشده'}`}
                 backHref="/admin/products"
                 backLabel="بازگشت به لیست"
                 actions={

@@ -203,6 +203,7 @@ export async function getAdminProductById(documentId, jwt) {
         categories,
         tags,
         comments,
+        lastEditedBy: attrs.lastEditedBy || null,
     };
 
     return { product, error: false };
