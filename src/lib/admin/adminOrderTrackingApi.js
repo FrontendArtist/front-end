@@ -254,11 +254,13 @@ export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
     const shippingAddress = sanitizeAddress(res.data?.shippingAddress);
     const shippingOrigin = pickShippingOrigin(res.data?.shippingOrigin);
 
-    // سفارش دستی ادمین (I11-AO) + نام ادمین‌های رسیدگی‌کننده به برگشتی/هشدار
+    // سفارش دستی ادمین (I11-AO) + نام ادمین‌های رسیدگی‌کننده به برگشتی/هشدار/آخرین ویرایش
     const adminId = res.data?.createdByAdminExternalUserId ?? null;
+    const lastEditedByAdminId = res.data?.lastEditedByAdminExternalUserId ?? null;
     const uniqueAdminIds = new Set(
         [
             adminId,
+            lastEditedByAdminId,
             ...(order.items || []).flatMap((item) => [
                 item?.carrierReturnResolvedByExternalUserId,
                 item?.carrierAlertResolvedByExternalUserId,
@@ -274,6 +276,13 @@ export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
             adminExternalUserId: adminId,
             adminName: adminNames.get(adminId) ?? null,
             freeReason: res.data?.adminFreeReason ?? null,
+        }
+        : null;
+
+    const lastEditedBy = lastEditedByAdminId
+        ? {
+            adminExternalUserId: lastEditedByAdminId,
+            adminName: adminNames.get(lastEditedByAdminId) ?? null,
         }
         : null;
 
@@ -317,6 +326,7 @@ export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
             shippingAddress,
             shippingOrigin,
             adminOrigin,
+            lastEditedBy,
             warnings,
         },
     };

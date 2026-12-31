@@ -348,4 +348,28 @@ describe('getOrderTracking', () => {
         const legacyRes = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID, now: NOW });
         expect(legacyRes.data.paymentBreakdown).toBeNull();
     });
+
+    test('آخرین ویرایش توسط ادمین با نام نمایشی از استرپی برگردانده می‌شود', async () => {
+        const d = detail('Paid');
+        d.data.lastEditedByAdminExternalUserId = 'admin-doc-1';
+        getAdminCourseOrderDetails.mockResolvedValue(d);
+        getAdminCourseOrderReceipt.mockResolvedValue({ success: false });
+        global.fetch.mockImplementation(async (url) => {
+            if (String(url).includes('/api/users?')) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ([{ firstName: 'محمد', lastName: 'رضایی', username: 'mrezaei' }]),
+                };
+            }
+            return { ok: true, status: 200, json: async () => ({ data: [] }) };
+        });
+
+        const res = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID, now: NOW });
+
+        expect(res.data.lastEditedBy).toEqual({
+            adminExternalUserId: 'admin-doc-1',
+            adminName: 'محمد رضایی',
+        });
+    });
 });
