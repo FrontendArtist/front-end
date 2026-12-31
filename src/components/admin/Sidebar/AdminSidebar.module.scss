@@ -162,7 +162,7 @@ $transition-speed: 0.2s;
         }
 
         .sidebar__nav_label {
-            font-size: var(--font-xs);
+            font-size: 8px;
             line-height: 1.2;
             white-space: normal;
             text-align: center;
@@ -180,8 +180,8 @@ $transition-speed: 0.2s;
             padding: 8px 4px;
 
             span {
-                font-size: var(--font-xs);
-                line-height: 1.2;
+                font-size: 8px;
+
             }
         }
     }
@@ -340,7 +340,7 @@ $transition-speed: 0.2s;
         }
     }
 
-    &_badge + &_chevron {
+    &_badge+&_chevron {
         margin-right: 0;
     }
 

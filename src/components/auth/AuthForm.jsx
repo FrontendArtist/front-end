@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { signIn, useSession, getSession } from 'next-auth/react';
 import { getStrapiBaseUrl } from '@/lib/api';
 import { validatePhoneNumber, normalizeDigits } from '@/lib/phoneUtils';
 import styles from './AuthForm.module.scss';
+
+const OTP_LENGTH = 4;
 
 /**
  * کامپوننت مشترک و مستقل فرم احراز هویت
@@ -19,16 +21,45 @@ export default function AuthForm({
 }) {
     const [authStep, setAuthStep] = useState('phone'); // 'phone' | 'otp' | 'password' | 'register' | 'profile'
     const [phone, setPhone] = useState('');
-    const [otp, setOtp] = useState('');
+    const [otpDigits, setOtpDigits] = useState(() => Array(OTP_LENGTH).fill(''));
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [resending, setResending] = useState(false);
+    const [resendCooldown, setResendCooldown] = useState(0);
+    const [resendNotice, setResendNotice] = useState('');
     const [error, setError] = useState('');
 
     const { update: updateSession } = useSession();
+    const otpInputRefs = useRef([]);
+
+    const resetOtp = () => setOtpDigits(Array(OTP_LENGTH).fill(''));
+
+    const focusOtpInput = (index) => {
+        const target = otpInputRefs.current[index];
+        if (target) target.focus();
+    };
+
+    const isResendTimerActive = authStep === 'otp' && resendCooldown > 0;
+
+    useEffect(() => {
+        if (!isResendTimerActive) return;
+
+        const timer = setInterval(() => {
+            setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [isResendTimerActive]);
+
+    const formatCountdown = (seconds) => {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    };
 
     const handlePhoneSubmit = async (e) => {
         e.preventDefault();
@@ -69,7 +100,9 @@ export default function AuthForm({
                     throw new Error(sendData?.error?.message || sendData?.error || 'خطا در ارسال کد تایید');
                 }
 
-                setOtp('');
+                resetOtp();
+                setResendNotice('');
+                setResendCooldown(Number(sendData?.resendCooldownSeconds) || 60);
                 setAuthStep('otp');
             } else {
                 if (checkData.userExists && checkData.hasPassword) {
@@ -90,13 +123,124 @@ export default function AuthForm({
         }
     };
 
+    const handleResendOTP = async () => {
+        if (loading || resending || resendCooldown > 0) return;
+        setError('');
+        setResendNotice('');
+        setResending(true);
+
+        try {
+            const strapiUrl = getStrapiBaseUrl();
+            const sendRes = await fetch(`${strapiUrl}/api/auth/otp/send`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phoneNumber: phone }),
+            });
+
+            const sendData = await sendRes.json();
+            if (sendRes.status === 429 && Number(sendData?.error?.retryAfterSeconds) > 0) {
+                setResendCooldown(Math.ceil(Number(sendData.error.retryAfterSeconds)));
+                throw new Error(sendData?.error?.message || 'لطفاً برای ارسال مجدد کمی صبر کنید');
+            }
+            if (!sendRes.ok) {
+                throw new Error(sendData?.error?.message || sendData?.error || 'خطا در ارسال مجدد کد تایید');
+            }
+
+            resetOtp();
+            setResendNotice('کد تایید جدید ارسال شد.');
+            setResendCooldown(Number(sendData?.resendCooldownSeconds) || 60);
+            focusOtpInput(0);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setResending(false);
+        }
+    };
+
+    const handleOtpChange = (index, rawValue) => {
+        const digits = rawValue.replace(/\D/g, '');
+
+        if (!digits) {
+            setOtpDigits((prev) => {
+                const next = [...prev];
+                next[index] = '';
+                return next;
+            });
+            return;
+        }
+
+        if (digits.length === 1) {
+            setOtpDigits((prev) => {
+                const next = [...prev];
+                next[index] = digits;
+                return next;
+            });
+            if (index < OTP_LENGTH - 1) {
+                focusOtpInput(index + 1);
+            }
+            return;
+        }
+
+        // پشتیبانی از autofill پیامکی یا جایگزینی رقم موجود
+        const startIndex = digits.length >= OTP_LENGTH ? 0 : index;
+        const incoming =
+            digits.length < OTP_LENGTH && otpDigits[index] && digits[0] === otpDigits[index]
+                ? digits.slice(1)
+                : digits;
+
+        setOtpDigits((prev) => {
+            const next = startIndex === 0 ? Array(OTP_LENGTH).fill('') : [...prev];
+            for (let i = 0; i < incoming.length && startIndex + i < OTP_LENGTH; i++) {
+                next[startIndex + i] = incoming[i];
+            }
+            return next;
+        });
+
+        const nextFocus = Math.min(startIndex + incoming.length, OTP_LENGTH - 1);
+        focusOtpInput(nextFocus);
+    };
+
+    const handleOtpKeyDown = (index, e) => {
+        if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+            e.preventDefault();
+            setOtpDigits((prev) => {
+                const next = [...prev];
+                next[index - 1] = '';
+                return next;
+            });
+            focusOtpInput(index - 1);
+        } else if (e.key === 'ArrowLeft' && index > 0) {
+            e.preventDefault();
+            focusOtpInput(index - 1);
+        } else if (e.key === 'ArrowRight' && index < OTP_LENGTH - 1) {
+            e.preventDefault();
+            focusOtpInput(index + 1);
+        }
+    };
+
+    const handleOtpPaste = (e) => {
+        e.preventDefault();
+        const pasted = (e.clipboardData?.getData('text') || '')
+            .replace(/\D/g, '')
+            .slice(0, OTP_LENGTH);
+        if (!pasted) return;
+
+        const next = Array(OTP_LENGTH).fill('');
+        for (let i = 0; i < pasted.length; i++) {
+            next[i] = pasted[i];
+        }
+        setOtpDigits(next);
+        focusOtpInput(Math.min(pasted.length, OTP_LENGTH - 1));
+    };
+
     const handleOTPSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setResendNotice('');
 
-        const cleanOtp = normalizeDigits(otp);
-        if (!cleanOtp || cleanOtp.length !== 6) {
-            setError('کد تایید باید ۶ رقم باشد');
+        const cleanOtp = normalizeDigits(otpDigits.join(''));
+        if (!cleanOtp || cleanOtp.length !== OTP_LENGTH) {
+            setError('کد تایید باید ۴ رقم باشد');
             return;
         }
 
@@ -273,7 +417,9 @@ export default function AuthForm({
 
     const handleBackToPhone = () => {
         setAuthStep('phone');
-        setOtp('');
+        resetOtp();
+        setResendCooldown(0);
+        setResendNotice('');
         setPassword('');
         setConfirmPassword('');
         setFirstName('');
@@ -325,31 +471,70 @@ export default function AuthForm({
                 <div className={styles.content}>
                     <h2 className={styles.title}>تایید شماره موبایل</h2>
                     <p className={styles.description}>
-                        کد ۶ رقمی ارسال شده به شماره <span className={styles.phoneDisplay}>{phone}</span> را وارد کنید
+                        کد ۴ رقمی ارسال شده به شماره <span className={styles.phoneDisplay}>{phone}</span> را وارد کنید
                     </p>
 
                     <form onSubmit={handleOTPSubmit} className={styles.form} autoComplete="off">
                         <div className={styles.inputGroup}>
-                            <label htmlFor="auth-otp" className={styles.label}>کد تایید</label>
-                            <input
-                                type="text"
-                                id="auth-otp"
-                                name="otp_code_input"
-                                autoComplete="one-time-code"
-                                className={styles.input}
-                                placeholder="123456"
-                                value={otp}
-                                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                                disabled={loading}
-                                maxLength={6}
+                            <label htmlFor="auth-otp-0" className={styles.label}>کد تایید</label>
+                            <div
+                                className={styles.otpContainer}
+                                role="group"
+                                aria-label="کد تایید ۴ رقمی"
                                 dir="ltr"
-                                autoFocus
-                            />
+                            >
+                                {otpDigits.map((digit, index) => (
+                                    <input
+                                        key={index}
+                                        ref={(el) => {
+                                            otpInputRefs.current[index] = el;
+                                        }}
+                                        type="text"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
+                                        id={`auth-otp-${index}`}
+                                        name={`otp_code_digit_${index}`}
+                                        autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                                        aria-label={`رقم ${index + 1} از ${OTP_LENGTH}`}
+                                        className={`${styles.otpInput} ${digit ? styles.otpInputFilled : ''}`.trim()}
+                                        value={digit}
+                                        onChange={(e) => handleOtpChange(index, e.target.value)}
+                                        onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                                        onPaste={handleOtpPaste}
+                                        onFocus={(e) => e.target.select()}
+                                        disabled={loading || resending}
+                                        dir="ltr"
+                                        autoFocus={index === 0}
+                                    />
+                                ))}
+                            </div>
                         </div>
 
+                        {resendNotice && <div className={styles.notice}>{resendNotice}</div>}
                         {error && <div className={styles.error}>{error}</div>}
 
-                        <button type="submit" className={styles.submitButton} disabled={loading}>
+                        <div className={styles.resendSection}>
+                            {resendCooldown > 0 ? (
+                                <p className={styles.countdownText}>
+                                    ارسال مجدد کد تا{' '}
+                                    <span className={styles.countdownTimer}>
+                                        {formatCountdown(resendCooldown)}
+                                    </span>{' '}
+                                    دیگر
+                                </p>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className={styles.resendButton}
+                                    onClick={handleResendOTP}
+                                    disabled={loading || resending}
+                                >
+                                    {resending ? 'در حال ارسال مجدد...' : 'ارسال مجدد کد'}
+                                </button>
+                            )}
+                        </div>
+
+                        <button type="submit" className={styles.submitButton} disabled={loading || resending}>
                             {loading ? 'در حال تایید...' : 'تایید و ورود'}
                         </button>
 
@@ -357,7 +542,7 @@ export default function AuthForm({
                             type="button"
                             className={styles.backButton}
                             onClick={handleBackToPhone}
-                            disabled={loading}
+                            disabled={loading || resending}
                         >
                             بازگشت به وارد کردن شماره
                         </button>

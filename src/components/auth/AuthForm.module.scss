@@ -254,3 +254,115 @@
     font-size: var(--font-sm);
   }
 }
+
+.notice {
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: var(--color-text-primary);
+  font-size: var(--font-sm);
+  text-align: center;
+}
+
+.otpContainer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  direction: ltr;
+  margin-top: 4px;
+
+  @include respond(sm) {
+    gap: 10px;
+  }
+}
+
+.otpInput {
+  width: 58px;
+  height: 62px;
+  padding: 0;
+  border-radius: var(--border-radius);
+  border: 2px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  background: color-mix(in srgb, var(--color-bg-primary-overlay) 60%, transparent);
+  color: var(--color-card-text);
+  font-size: var(--font-2xl);
+  font-weight: var(--font-weight-bold);
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+  box-sizing: border-box;
+  caret-color: var(--color-text-primary);
+
+  &:focus {
+    outline: none;
+    border-color: var(--color-text-primary);
+    background: color-mix(in srgb, var(--color-bg-primary-overlay) 85%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 12%, transparent);
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  @include respond(sm) {
+    width: 52px;
+    height: 56px;
+    font-size: var(--font-xl);
+  }
+}
+
+.otpInputFilled {
+  border-color: color-mix(in srgb, var(--color-primary) 65%, transparent);
+}
+
+.resendSection {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 28px;
+}
+
+.countdownText {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: color-mix(in srgb, var(--color-card-text) 75%, transparent);
+  text-align: center;
+}
+
+.countdownTimer {
+  direction: ltr;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  min-width: 44px;
+  text-align: center;
+}
+
+.resendButton {
+  background: transparent;
+  border: none;
+  padding: 4px 10px;
+  color: var(--color-text-primary);
+  font-size: var(--font-sm);
+  font-weight: var(--font-weight-bold);
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  transition: opacity 0.2s ease, color 0.2s ease;
+
+  &:hover:not(:disabled) {
+    color: var(--color-title-hover);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    text-decoration: none;
+  }
+}
