@@ -372,3 +372,155 @@
     justify-content: center;
     text-align: center;
 }
+
+.postexResetSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+    box-sizing: border-box;
+}
+
+.postexResetTrigger {
+    align-self: flex-start;
+}
+
+.postexResetCard {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    padding: 12px;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+    box-sizing: border-box;
+
+    &--warning {
+        border-color: fade(var(--color-warning-amber), 40%);
+        background: fade(var(--color-warning-amber), 8%);
+    }
+
+    &--success {
+        border-color: fade(var(--color-success), 35%);
+        background: fade(var(--color-success), 8%);
+    }
+}
+
+.postexResetHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.postexResetTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-card-text);
+}
+
+.postexResetMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+}
+
+.postexResetRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 10px;
+    font-size: var(--font-xs);
+    line-height: 1.5;
+}
+
+.postexResetKey {
+    color: var(--admin-muted);
+}
+
+.postexResetValue {
+    color: var(--color-card-text);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+}
+
+.postexResetNote {
+    margin: 0;
+    font-size: var(--font-xs);
+    line-height: 1.6;
+    color: var(--color-card-text);
+    opacity: 0.85;
+}
+
+.postexResetForm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--admin-line);
+}
+
+.postexResetActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.confirmSummary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.confirmMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid var(--admin-line);
+    background: var(--admin-surface-subtle);
+}
+
+.confirmRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: var(--font-xs);
+    line-height: 1.5;
+}
+
+.confirmKey {
+    color: var(--admin-muted);
+    white-space: nowrap;
+}
+
+.confirmValue {
+    color: var(--color-card-text);
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    word-break: break-word;
+}
+
+.confirmWarning {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: var(--admin-radius-sm);
+    border: 1px solid fade(var(--color-warning-amber), 35%);
+    background: fade(var(--color-warning-amber), 8%);
+    color: var(--color-card-text);
+    font-size: var(--font-xs);
+    line-height: 1.6;
+}

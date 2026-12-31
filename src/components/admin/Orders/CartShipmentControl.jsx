@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { getPhysicalDeliveryLabel } from '@/lib/physicalDelivery';
 import AdminSelect from '../Shared/AdminSelect';
+import AdminConfirmDialog from '../Shared/AdminConfirmDialog';
 import styles from './PhysicalDeliveryControl.module.scss';
 
 export const POSTEX_BOX_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
@@ -21,14 +22,20 @@ export const POSTEX_BOX_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
 
 export default function CartShipmentControl({
     cartId,
+    shippingAddress = null,
+    itemCount = null,
+    recommendedBoxLabel = null,
+    totalWeightGrams = null,
     onShipmentCreated = null,
 }) {
     const [busy, setBusy] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
     const [message, setMessage] = useState(null);
     const [boxTypeId, setBoxTypeId] = useState('');
 
     const createShipment = async () => {
         if (!cartId || busy) return;
+        setConfirmOpen(false);
         setBusy(true);
         setMessage(null);
 
@@ -82,6 +89,21 @@ export default function CartShipmentControl({
         }
     };
 
+    const selectedBoxLabel = boxTypeId
+        ? `جعبه استاندارد ${boxTypeId}`
+        : (recommendedBoxLabel || 'پیش‌فرض (محاسبهٔ خودکار)');
+    const destination = [shippingAddress?.province, shippingAddress?.city].filter(Boolean).join('، ');
+    const summaryRows = [
+        shippingAddress?.recipientName && { label: 'گیرنده', value: shippingAddress.recipientName },
+        destination && { label: 'مقصد ارسال', value: destination },
+        itemCount > 0 && { label: 'تعداد اقلام', value: `${Number(itemCount).toLocaleString('fa-IR')} مورد` },
+        { label: 'سایز جعبه', value: selectedBoxLabel },
+        totalWeightGrams != null && Number(totalWeightGrams) > 0 && {
+            label: 'وزن کل مرسوله',
+            value: `${Number(totalWeightGrams).toLocaleString('fa-IR')} گرم`,
+        },
+    ].filter(Boolean);
+
     return (
         <div data-testid="cart-shipment-control" className={styles.dispatchBox}>
             <div className={styles.statusHeader}>
@@ -114,7 +136,7 @@ export default function CartShipmentControl({
                 type="button"
                 data-testid="create-provider-shipment"
                 className={styles.createShipmentBtn}
-                onClick={createShipment}
+                onClick={() => setConfirmOpen(true)}
                 disabled={busy}
             >
                 {busy ? (
@@ -127,6 +149,26 @@ export default function CartShipmentControl({
                 )}
             </button>
 
+            <AdminConfirmDialog
+                isOpen={confirmOpen}
+                onClose={() => setConfirmOpen(false)}
+                onConfirm={createShipment}
+                title="تأیید ثبت مرسوله در پستکس"
+                confirmLabel="ثبت در پستکس"
+                variant="primary"
+                loading={busy}
+            >
+                <div className={styles.confirmSummary} data-testid="postex-confirm-summary">
+                    <div className={styles.confirmMeta}>
+                        {summaryRows.map((row) => (
+                            <div key={row.label} className={styles.confirmRow}>
+                                <span className={styles.confirmKey}>{row.label}</span>
+                                <span className={styles.confirmValue}>{row.value}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </AdminConfirmDialog>
             {message && (
                 <p
                     role={message.ok ? 'status' : 'alert'}

@@ -136,6 +136,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد خرید
 
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
 
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(global.fetch).toHaveBeenCalledWith(
       `/api/admin/carts/${CART}/shipments`,
@@ -169,6 +171,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد خرید
 
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
 
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+
     expect(await screen.findByTestId('delivery-message-alert')).toHaveTextContent('کد پستی هنوز نیامده.');
     expect(onShipmentCreated).toHaveBeenCalled();
   });
@@ -186,6 +190,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد خرید
     });
 
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
 
     expect(await screen.findByTestId('delivery-message-alert')).toHaveTextContent('آدرس گیرنده ناقص است.');
     expect(onShipmentCreated).not.toHaveBeenCalled();

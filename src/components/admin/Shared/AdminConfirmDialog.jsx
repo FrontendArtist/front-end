@@ -16,6 +16,7 @@ export default function AdminConfirmDialog({
     cancelLabel = 'انصراف',
     variant = 'danger',
     loading = false,
+    children = null,
 }) {
     return (
         <AdminModal
@@ -45,6 +46,7 @@ export default function AdminConfirmDialog({
             }
         >
             {message && <p className={styles.confirmMessage}>{message}</p>}
+            {children}
         </AdminModal>
     );
 }

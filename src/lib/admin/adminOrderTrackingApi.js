@@ -127,6 +127,7 @@ function sanitizeItem(i, pendingByPurchase, adminNames) {
         trackingProvider: i.trackingProvider ?? null,
         trackingUrl: i.trackingUrl ?? null,
         providerParcelId: i.providerParcelId ?? null,
+        carrierParcelQuantity: i.carrierParcelQuantity ?? null,
         cancelledQuantity: Number(i.cancelledQuantity) || 0,
         refundedRegularInNoor: Number(i.refundedRegularInNoor) || 0,
         refundedGiftInNoor: Number(i.refundedGiftInNoor) || 0,
@@ -183,6 +184,25 @@ function sanitizeReceipt(r) {
  * @param {{ jwt: string, orderId: string, now?: Date }} params
  * @returns {Promise<{ success: true, data: object } | { success: false, status: number, error: string }>}
  */
+function sanitizeCancelledPostexShipment(raw) {
+    if (!raw || typeof raw !== 'object' || !raw.parcelId) return null;
+    return {
+        parcelId: String(raw.parcelId),
+        statusCode: raw.statusCode ?? null,
+        parentCode: raw.parentCode ?? null,
+        cancellationStatus: raw.cancellationStatus ?? null,
+        cancellationRequestNumber: typeof raw.cancellationRequestNumber === 'string' ? raw.cancellationRequestNumber : null,
+        cancellationConfirmedAtUtc: raw.cancellationConfirmedAtUtc ?? null,
+        resetAtUtc: raw.resetAtUtc ?? null,
+        reason: typeof raw.reason === 'string' ? raw.reason : null,
+        costIrr: raw.costIrr ?? null,
+        currency: typeof raw.currency === 'string' ? raw.currency : null,
+        costRecordedAtUtc: raw.costRecordedAtUtc ?? null,
+        refundConfirmedAtUtc: raw.refundConfirmedAtUtc ?? null,
+        refundEvidence: typeof raw.refundEvidence === 'string' ? raw.refundEvidence : null,
+    };
+}
+
 export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
     const res = await getAdminCourseOrderDetails({ jwt, orderId });
     if (!res.success) {
@@ -276,6 +296,7 @@ export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
                 expiresAtUtc: order.expiresAtUtc ?? null,
                 cartSummary: order.cartSummary ?? null,
                 actualCarrierCostIrr: res.data?.actualCarrierCostIrr ?? null,
+                cancelledPostexShipment: sanitizeCancelledPostexShipment(res.data?.cancelledPostexShipment),
                 shippingRegularRefundInNoor: Number(order.shippingRegularRefundInNoor) || 0,
                 shippingGiftRefundInNoor: Number(order.shippingGiftRefundInNoor) || 0,
                 items: (order.items || []).map((item) => sanitizeItem(

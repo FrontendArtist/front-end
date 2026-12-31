@@ -24,6 +24,7 @@ import { getPhysicalDeliveryLabel } from '@/lib/physicalDelivery';
 import CartShipmentControl from './CartShipmentControl';
 import OrderDeliveryStatus from './OrderDeliveryStatus';
 import OrderTrackingControl from './OrderTrackingControl';
+import PostexResetControl from './PostexResetControl';
 import ShipmentRefreshControl from './ShipmentRefreshControl';
 import { carrierPaymentPendingSince, firstCarrierPaymentPending } from '@/lib/admin/shipmentRefresh';
 import CarrierReturnResolveControl from './CarrierReturnResolveControl';
@@ -45,7 +46,7 @@ import styles from './OrdersTable.module.scss';
  * (cancelledQuantity < quantity) در وضعیت Preparing بدون مرسولهٔ موجود.
  */
 export function canCreateCartShipment(detail, isPaid) {
-    if (!isPaid || !detail?.cartId || !Array.isArray(detail?.items)) return false;
+    if (!isPaid || !detail?.cartId || detail.cancelledPostexShipment || !Array.isArray(detail?.items)) return false;
     return detail.items.some((item) => {
         const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
         if (!isProduct || !item.purchaseId) return false;
@@ -277,8 +278,8 @@ function ResolutionDetails({
 }
 
 export function OrderItemsList({
-    detail, isPaid, onReload, onShippingChanged, onItemStatus, onCarrierResolved, onCarrierAlertResolved,
-    onRefundReload, onRefundRecorded,
+    detail, isPaid, shippingAddress = null, onReload, onShippingChanged, onItemStatus, onCarrierResolved, onCarrierAlertResolved,
+    onRefundReload, onRefundRecorded, onPostexChanged,
 }) {
     const [holdRefreshResult, setHoldRefreshResult] = useState(false);
     useEffect(() => {
@@ -289,12 +290,21 @@ export function OrderItemsList({
     }
     const refreshShipping = onShippingChanged || onReload;
     const pendingPayment = firstCarrierPaymentPending(detail.items);
+    const activeProductCount = detail.items.filter((item) => {
+        const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
+        if (!isProduct || !item.purchaseId) return false;
+        const totalQty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+        const cancelledQty = Math.min(Number(item.cancelledQuantity) || 0, totalQty);
+        return cancelledQty < totalQty;
+    }).length;
     return (
         <div className={styles.items_list}>
             {canCreateCartShipment(detail, isPaid) && (
                 <div data-testid="cart-shipment-section">
                     <CartShipmentControl
                         cartId={detail.cartId}
+                        shippingAddress={shippingAddress}
+                        itemCount={activeProductCount}
                         onShipmentCreated={() => {
                             if (typeof refreshShipping === 'function') refreshShipping();
                         }}
@@ -322,6 +332,18 @@ export function OrderItemsList({
                     }}
                 />
             )}
+            <PostexResetControl
+                key={detail.cartId}
+                detail={detail}
+                isPaid={isPaid}
+                onApplied={(action) => {
+                    if (typeof onPostexChanged === 'function') {
+                        onPostexChanged(action);
+                    } else if (typeof refreshShipping === 'function') {
+                        refreshShipping();
+                    }
+                }}
+            />
             {detail.items.map((item, idx) => {
                 const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
                 const isShippedOrDelivered = item.physicalDeliveryStatus === 'Shipped' || item.physicalDeliveryStatus === 'Delivered';
