@@ -37,6 +37,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-bold);
     color: var(--color-error);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .errorMessage {
@@ -45,6 +49,10 @@
     font-weight: var(--font-weight-regular);
     color: var(--color-card-text);
     line-height: var(--line-height-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .emptyBox {
@@ -70,6 +78,10 @@
     font-size: var(--font-md);
     font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
+    }
 }
 
 .emptyDescription {
@@ -79,6 +91,10 @@
     font-weight: var(--font-weight-regular);
     color: var(--admin-muted);
     line-height: var(--line-height-md);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .emptyAction {

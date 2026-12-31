@@ -177,14 +177,13 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
 
                 {/* ── نمایش دلیل رد قبلی در صورت وجود ─────────────── */}
                 {order.rejectionReason && !isRejecting && (
-                    <div style={{
+                    <div className={styles.responsiveTextSm} style={{
                         margin: '12px 0',
                         padding: '10px 14px',
                         borderRadius: '8px',
                         background: 'rgba(239, 68, 68, 0.1)',
                         border: '1px solid rgba(239, 68, 68, 0.25)',
                         color: 'var(--color-error)',
-                        fontSize: 'var(--font-sm)',
                     }}>
                         <strong>علت رد قبلی:</strong> {order.rejectionReason}
                     </div>
@@ -210,7 +209,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                         borderRadius: '10px',
                         marginTop: '12px'
                     }}>
-                        <label style={{ fontSize: 'var(--font-sm)', fontWeight: 'bold', color: 'var(--color-error)' }}>
+                        <label className={styles.responsiveTextSm} style={{ fontWeight: 'bold', color: 'var(--color-error)' }}>
                             علت رد پرداخت (این دلیل برای کاربر در بخش سفارش نمایش داده می‌شود):
                         </label>
                         <textarea
@@ -218,6 +217,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                             onChange={(e) => setRejectionReason(e.target.value)}
                             placeholder="مثلاً: تصویر فیش ناخوانا است / مبلغ واریز شده مغایرت دارد / فیش تکراری است..."
                             rows={3}
+                            className={styles.responsiveTextSm}
                             style={{
                                 width: '100%',
                                 padding: '10px 12px',
@@ -226,7 +226,6 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                                 background: 'var(--color-bg-primary)',
                                 color: 'inherit',
                                 fontFamily: 'inherit',
-                                fontSize: 'var(--font-sm)',
                                 resize: 'vertical'
                             }}
                         />
@@ -254,7 +253,7 @@ export default function ReceiptModal({ order, onClose, onUpdate }) {
                     <div className={styles.modal__actions}>
                         {order.paymentStatus === 'paid' ? (
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
-                                <span style={{ color: 'var(--color-success)', fontSize: 'var(--font-sm)', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <span className={styles.responsiveTextSm} style={{ color: 'var(--color-success)', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                                     <CheckCircle2 size={16} aria-hidden="true" />
                                     <span>پرداخت این سفارش تأیید شده است</span>
                                 </span>

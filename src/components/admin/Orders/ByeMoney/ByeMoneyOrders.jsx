@@ -46,12 +46,7 @@ const TABS = [
     { key: 'canceled', label: 'ناموفق' },
 ];
 
-const TAB_HINTS = {
-    action: 'سفارش‌های منتظر ارسال، موجودی برنگشتهٔ لغو، مرسوله‌های برگشتی/هشدار پستیِ نیازمند بررسی، و اقلام بسته‌شده بدون تسویه با برگشت نور ثبت‌نشده.',
-    in_transit: 'سفارش‌های پرداخت‌شده‌ای که کالای فیزیکی آن‌ها ارسال شده (پستکس یا دستی) و هنوز تحویل مشتری نشده است.',
-    pending: 'در انتظار پرداخت، در حال پردازش و نیازمند بررسی.',
-    canceled: 'پرداخت ناموفق یا منقضی.',
-};
+
 
 function readParams(sp) {
     const tab = sp.get('tab');
@@ -449,7 +444,7 @@ export default function ByeMoneyOrders({ initialData, initialKey, shippingOrigin
                 </div>
             </div>
 
-            {/* ── زیرعنوان فیلتر جاری ───────────────────────────────────── */}
+            {/* ── زیرعنوان فیلتر جاری ─────────────────────────────────────
             <div className={styles.context}>
                 {view === 'restock' ? (
                     <span className={styles.filterChip}>
@@ -467,7 +462,7 @@ export default function ByeMoneyOrders({ initialData, initialKey, shippingOrigin
                             : `${faNumber(rows.length)} سفارش`}
                     </span>
                 )}
-            </div>
+            </div> */}
 
             {tab === 'action' && !view && data.truncated && (
                 <p className={styles.note}>
@@ -503,113 +498,113 @@ export default function ByeMoneyOrders({ initialData, initialKey, shippingOrigin
                             </tr>
                         </thead>
                         {loading && rows.length === 0 ? <tbody><SkeletonRows /></tbody> : groupSharedCheckoutOrders(rows).map(({ key, batch, orders: groupOrders }) => (
-                                <tbody key={key} className={batch ? styles.batchGroup : undefined}
-                                    aria-label={batch ? 'سفارش‌های یک پرداخت مشترک' : undefined}>
-                                    <tr className={styles.groupSpacer} aria-hidden="true"><td colSpan={ORDER_COLUMN_COUNT} /></tr>
-                                    {batch && (
-                                        <tr className={styles.batchHeader}>
-                                            <td colSpan={ORDER_COLUMN_COUNT}>
-                                                <div className={styles.batchSummary}>
-                                                    <div className={styles.batchIdentity}>
-                                                        <span className={styles.batchIcon}><Layers size={14} aria-hidden="true" /></span>
-                                                        <div className={styles.batchText}>
-                                                            <strong>خرید چندمبدأیی</strong>
-                                                            <span>پرداخت مشترک · {faNumber(batch.orderCount)} سفارش
-                                                                {groupOrders.length < batch.orderCount && ` (${faNumber(groupOrders.length)} مورد در این فهرست)`}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div className={styles.batchTotal} title="مبلغ کل خرید پیش از بازپرداخت‌های احتمالی">
-                                                        <span>مبلغ کل خرید</span>
-                                                        <strong>{faNumber(batch.totalInNoor)} <span>نور</span></strong>
+                            <tbody key={key} className={batch ? styles.batchGroup : undefined}
+                                aria-label={batch ? 'سفارش‌های یک پرداخت مشترک' : undefined}>
+                                <tr className={styles.groupSpacer} aria-hidden="true"><td colSpan={ORDER_COLUMN_COUNT} /></tr>
+                                {batch && (
+                                    <tr className={styles.batchHeader}>
+                                        <td colSpan={ORDER_COLUMN_COUNT}>
+                                            <div className={styles.batchSummary}>
+                                                <div className={styles.batchIdentity}>
+                                                    <span className={styles.batchIcon}><Layers size={14} aria-hidden="true" /></span>
+                                                    <div className={styles.batchText}>
+                                                        <strong>خرید چندمبدأیی</strong>
+                                                        <span>پرداخت مشترک · {faNumber(batch.orderCount)} سفارش
+                                                            {groupOrders.length < batch.orderCount && ` (${faNumber(groupOrders.length)} مورد در این فهرست)`}
+                                                        </span>
                                                     </div>
                                                 </div>
-                                            </td>
-                                        </tr>
-                                    )}
-                                    {groupOrders.map((o) => {
-                                        const fin = getFinancialStatusConfig(o.financialStatus);
-                                        const ship = getRowShippingBadge(o);
-                                        const carrier = getCarrierReturnBadge(o.carrierReturnStatus);
-                                        const carrierAlert = getCarrierAlertBadge(o.carrierAlertStatus);
-                                        const closedRefund = getClosedParcelRefundRowBadge(o.closedParcelRefundStatus);
-                                        const restock = isRestock(o.orderId) || Boolean(o.restockPending);
-                                        const fulfillmentItems = [
-                                            ship && { key: 'ship', ...ship },
-                                            carrier && { key: 'carrier', testId: 'carrier-return-row-badge', ...carrier },
-                                            carrierAlert && { key: 'carrierAlert', testId: 'carrier-alert-row-badge', ...carrierAlert },
-                                            closedRefund && { key: 'closedRefund', testId: 'closed-parcel-refund-row-badge', ...closedRefund },
-                                            restock && { key: 'restock', testId: 'restock-row-badge', label: 'موجودی برنگشته', variant: 'warning', tooltip: RESTOCK_BADGE_TOOLTIP },
-                                        ].filter(Boolean);
-                                        const selected = openOrderId === o.orderId;
-                                        return (
-                                            <tr
-                                                key={o.orderId}
-                                                className={`${styles.row} ${selected ? styles['row--selected'] : ''} ${restock ? styles['row--alert'] : ''}`}
-                                                tabIndex={0}
-                                                ref={selected ? selectedRowRef : undefined}
-                                                onClick={(e) => { selectedRowRef.current = e.currentTarget; openDrawer(o); }}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter' || e.key === ' ') {
-                                                        e.preventDefault();
-                                                        selectedRowRef.current = e.currentTarget;
-                                                        openDrawer(o);
-                                                    }
-                                                }}
-                                                aria-label={`جزئیات سفارش ${shortOrderNumber(o.orderId)}`}
-                                            >
-                                                <td>
-                                                    <span className={styles.orderNo} dir="ltr">#{o.orderNumber}</span>
+                                                <div className={styles.batchTotal} title="مبلغ کل خرید پیش از بازپرداخت‌های احتمالی">
+                                                    <span>مبلغ کل خرید</span>
+                                                    <strong>{faNumber(batch.totalInNoor)} <span>نور</span></strong>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )}
+                                {groupOrders.map((o) => {
+                                    const fin = getFinancialStatusConfig(o.financialStatus);
+                                    const ship = getRowShippingBadge(o);
+                                    const carrier = getCarrierReturnBadge(o.carrierReturnStatus);
+                                    const carrierAlert = getCarrierAlertBadge(o.carrierAlertStatus);
+                                    const closedRefund = getClosedParcelRefundRowBadge(o.closedParcelRefundStatus);
+                                    const restock = isRestock(o.orderId) || Boolean(o.restockPending);
+                                    const fulfillmentItems = [
+                                        ship && { key: 'ship', ...ship },
+                                        carrier && { key: 'carrier', testId: 'carrier-return-row-badge', ...carrier },
+                                        carrierAlert && { key: 'carrierAlert', testId: 'carrier-alert-row-badge', ...carrierAlert },
+                                        closedRefund && { key: 'closedRefund', testId: 'closed-parcel-refund-row-badge', ...closedRefund },
+                                        restock && { key: 'restock', testId: 'restock-row-badge', label: 'موجودی برنگشته', variant: 'warning', tooltip: RESTOCK_BADGE_TOOLTIP },
+                                    ].filter(Boolean);
+                                    const selected = openOrderId === o.orderId;
+                                    return (
+                                        <tr
+                                            key={o.orderId}
+                                            className={`${styles.row} ${selected ? styles['row--selected'] : ''} ${restock ? styles['row--alert'] : ''}`}
+                                            tabIndex={0}
+                                            ref={selected ? selectedRowRef : undefined}
+                                            onClick={(e) => { selectedRowRef.current = e.currentTarget; openDrawer(o); }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    selectedRowRef.current = e.currentTarget;
+                                                    openDrawer(o);
+                                                }
+                                            }}
+                                            aria-label={`جزئیات سفارش ${shortOrderNumber(o.orderId)}`}
+                                        >
+                                            <td>
+                                                <span className={styles.orderNo} dir="ltr">#{o.orderNumber}</span>
 
-                                                </td>
-                                                <td>
-                                                    <span className={styles.buyer}>
-                                                        <span className={styles.buyer__name}>{o.buyerName || 'نام ثبت نشده'}</span>
-                                                        {o.buyerPhone && <span className={styles.buyer__phone} dir="ltr">{o.buyerPhone}</span>}
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <span
-                                                        className={`${styles.statusItem} ${styles[`statusItem--${fin.variant}`] || ''}`}
-                                                        title={fin.tooltip || fin.label}
-                                                        data-testid="payment-status-cell"
-                                                    >
-                                                        <span className={styles.statusItem__dot} aria-hidden="true" />
-                                                        <span>{fin.shortLabel || fin.label}</span>
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    {o.shippingOriginLabel ? (
-                                                        <span className={styles.shippingOrigin}>{o.shippingOriginLabel}</span>
-                                                    ) : <span className={styles.muted}>—</span>}
-                                                </td>
-                                                <td>
-                                                    {fulfillmentItems.length > 0 ? (
-                                                        <div className={styles.statusList}>
-                                                            {fulfillmentItems.map((item) => (
-                                                                <span
-                                                                    key={item.key}
-                                                                    className={`${styles.statusItem} ${styles[`statusItem--${item.variant}`] || ''}`}
-                                                                    data-testid={item.testId || undefined}
-                                                                    title={item.tooltip || item.label}
-                                                                >
-                                                                    <span className={styles.statusItem__dot} aria-hidden="true" />
-                                                                    <span>{item.label}</span>
-                                                                </span>
-                                                            ))}
-                                                        </div>
-                                                    ) : (
-                                                        <span className={styles.muted}>—</span>
-                                                    )}
-                                                </td>
-                                                <td><Amount order={o} /></td>
-                                                <td><DateCell value={o.createdAt} /></td>
-                                                <td className={styles.chevronCell}><ChevronLeft size={18} aria-hidden="true" /></td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            ))}
+                                            </td>
+                                            <td>
+                                                <span className={styles.buyer}>
+                                                    <span className={styles.buyer__name}>{o.buyerName || 'نام ثبت نشده'}</span>
+                                                    {o.buyerPhone && <span className={styles.buyer__phone} dir="ltr">{o.buyerPhone}</span>}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span
+                                                    className={`${styles.statusItem} ${styles[`statusItem--${fin.variant}`] || ''}`}
+                                                    title={fin.tooltip || fin.label}
+                                                    data-testid="payment-status-cell"
+                                                >
+                                                    <span className={styles.statusItem__dot} aria-hidden="true" />
+                                                    <span>{fin.shortLabel || fin.label}</span>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                {o.shippingOriginLabel ? (
+                                                    <span className={styles.shippingOrigin}>{o.shippingOriginLabel}</span>
+                                                ) : <span className={styles.muted}>—</span>}
+                                            </td>
+                                            <td>
+                                                {fulfillmentItems.length > 0 ? (
+                                                    <div className={styles.statusList}>
+                                                        {fulfillmentItems.map((item) => (
+                                                            <span
+                                                                key={item.key}
+                                                                className={`${styles.statusItem} ${styles[`statusItem--${item.variant}`] || ''}`}
+                                                                data-testid={item.testId || undefined}
+                                                                title={item.tooltip || item.label}
+                                                            >
+                                                                <span className={styles.statusItem__dot} aria-hidden="true" />
+                                                                <span>{item.label}</span>
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <span className={styles.muted}>—</span>
+                                                )}
+                                            </td>
+                                            <td><Amount order={o} /></td>
+                                            <td><DateCell value={o.createdAt} /></td>
+                                            <td className={styles.chevronCell}><ChevronLeft size={18} aria-hidden="true" /></td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        ))}
                     </table>
                 </div>
             )}

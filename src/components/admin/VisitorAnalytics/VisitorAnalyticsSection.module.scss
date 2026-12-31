@@ -31,6 +31,10 @@
         display: flex;
         align-items: center;
         gap: 8px;
+
+        @include respond(sm) {
+            font-size: var(--font-md);
+        }
     }
 
     &__online_badge {
@@ -102,6 +106,10 @@
         &:disabled {
             opacity: 0.6;
             cursor: not-allowed;
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -184,6 +192,10 @@
         margin: 0;
         color: var(--card-accent, var(--color-gold));
         font-variant-numeric: tabular-nums;
+
+        @include respond(sm) {
+            font-size: var(--font-xl);
+        }
     }
 
     &__unit {
@@ -230,6 +242,10 @@
         display: flex;
         align-items: center;
         gap: 8px;
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__body {

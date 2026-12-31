@@ -44,6 +44,10 @@ $gold: var(--color-gold);
         margin-block: 6px 0;
         font-size: var(--font-sm);
         color: $muted;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__actions {
@@ -81,6 +85,10 @@ $gold: var(--color-gold);
 
     @include respond(md) {
         min-height: 44px;
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -203,6 +211,10 @@ $gold: var(--color-gold);
             min-height: 44px;
         }
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* ─── نوار تب‌ها ───────────────────────────────────────────────────────── */
@@ -284,6 +296,10 @@ $gold: var(--color-gold);
 
     @include respond(md) {
         min-height: 44px;
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -370,6 +386,10 @@ $gold: var(--color-gold);
                 font-weight: var(--font-weight-regular);
                 color: $muted;
             }
+
+            @include respond(sm) {
+                font-size: var(--font-sm);
+            }
         }
 
         &--regular {
@@ -407,6 +427,10 @@ $gold: var(--color-gold);
 
             dd {
                 font-size: var(--font-sm);
+
+                @include respond(sm) {
+                    font-size: var(--font-xs);
+                }
             }
         }
     }
@@ -498,6 +522,10 @@ $gold: var(--color-gold);
             border-start-end-radius: var(--border-radius);
             border-end-end-radius: var(--border-radius);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -538,6 +566,10 @@ $gold: var(--color-gold);
     letter-spacing: 0.5px;
     color: var(--color-text-primary);
     white-space: nowrap;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .buyer {
@@ -730,6 +762,10 @@ $gold: var(--color-gold);
         font-size: var(--font-md);
         font-weight: var(--font-weight-bold);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__meta {
@@ -784,6 +820,10 @@ $gold: var(--color-gold);
         color: var(--color-card-text);
         line-height: var(--line-height-md);
         white-space: pre-wrap;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__orders {
@@ -815,6 +855,10 @@ $gold: var(--color-gold);
         margin: 0;
         font-size: var(--font-sm);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -885,6 +929,10 @@ $gold: var(--color-gold);
         font-size: var(--font-lg);
         font-weight: var(--font-weight-bold);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-md);
+        }
     }
 
     &__description {
@@ -895,6 +943,10 @@ $gold: var(--color-gold);
 
         strong {
             color: var(--color-card-text);
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -917,6 +969,10 @@ $gold: var(--color-gold);
         font-size: var(--font-sm);
         font-weight: var(--font-weight-medium);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__input,
@@ -945,6 +1001,10 @@ $gold: var(--color-gold);
         &:disabled {
             opacity: 0.6;
             cursor: not-allowed;
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -976,6 +1036,10 @@ $gold: var(--color-gold);
     svg {
         flex-shrink: 0;
         color: var(--color-error);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 

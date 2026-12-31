@@ -50,6 +50,10 @@
         opacity: 0.5;
         cursor: not-allowed;
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .triggerContent {
@@ -169,6 +173,10 @@
         &:hover {
             background-color: fade(var(--color-title-hover), 24%);
         }
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 

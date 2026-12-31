@@ -506,7 +506,7 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
                         نتیجه نهایی رسیدگی
                     </h2>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <span className={`${styles.badge} ${styles['badge--success']}`} style={{ fontSize: '0.95rem', padding: '0.45rem 1rem' }}>
+                        <span className={`${styles.badge} ${styles['badge--success']} ${styles.responsiveTextMd}`} style={{ padding: '0.45rem 1rem' }}>
                             {OUTCOME_CONFIG[data.outcomeCode]?.label || data.outcomeCode}
                         </span>
                         <span className={styles.subText}>
@@ -528,7 +528,7 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
 
                     {/* فرم ثبت مدرک و بازگشایی پرونده مختومه‌شده */}
                     <div className={styles.reopenBox}>
-                        <h3 style={{ fontSize: 'var(--font-md)', color: 'var(--color-title-hover)', margin: '0 0 0.5rem' }}>
+                        <h3 className={styles.responsiveTextMd} style={{ color: 'var(--color-title-hover)', margin: '0 0 0.5rem' }}>
                             بازگشایی پرونده با ارائه مدرک جدید
                         </h3>
                         <form onSubmit={reopen} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -926,19 +926,19 @@ export default function GatewayReviewDetail({ initialCase, initialError }) {
                         {data.historyPagination && data.historyPagination.total > data.historyPagination.pageSize && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '1rem' }}>
                                 <button
-                                    className={`${styles.btn} ${styles['btn--secondary']}`}
-                                    style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem' }}
+                                    className={`${styles.btn} ${styles['btn--secondary']} ${styles.responsiveTextSm}`}
+                                    style={{ padding: '0.35rem 0.75rem' }}
                                     disabled={busy || data.historyPagination.page <= 1}
                                     onClick={() => refresh(data.historyPagination.page - 1)}
                                 >
                                     رویدادهای جدیدتر
                                 </button>
-                                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--color-card-text)' }}>
+                                <span className={styles.responsiveTextSm} style={{ color: 'var(--color-card-text)' }}>
                                     صفحه {data.historyPagination.page}
                                 </span>
                                 <button
-                                    className={`${styles.btn} ${styles['btn--secondary']}`}
-                                    style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem' }}
+                                    className={`${styles.btn} ${styles['btn--secondary']} ${styles.responsiveTextSm}`}
+                                    style={{ padding: '0.35rem 0.75rem' }}
                                     disabled={
                                         busy ||
                                         data.historyPagination.page * data.historyPagination.pageSize >=

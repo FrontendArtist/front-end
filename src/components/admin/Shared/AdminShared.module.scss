@@ -14,6 +14,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-text-primary);
     margin: 0;
+
+    @include respond(sm) {
+        font-size: var(--font-lg);
+    }
 }
 
 .pageCount {
@@ -83,6 +87,10 @@
         background-color: var(--admin-surface-hover);
         box-shadow: 0 0 0 3px fade(var(--admin-accent), 15%);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .searchButton {
@@ -149,6 +157,10 @@
         border-top: 1px solid var(--admin-line);
         border-bottom: 1px solid var(--admin-line);
         transition: background-color 0.2s ease;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     tbody tr:hover td {
@@ -317,6 +329,10 @@
         cursor: not-allowed;
         transform: none;
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .btnSpinner {
@@ -363,11 +379,19 @@
             color: var(--color-card-text);
             font-weight: var(--font-weight-bold);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__info {
         font-size: var(--font-sm);
         color: var(--admin-muted);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -390,6 +414,10 @@
     justify-content: center;
     font-size: var(--font-lg);
     border: 1px dashed var(--admin-line-strong);
+
+    @include respond(sm) {
+        font-size: var(--font-md);
+    }
 }
 
 .priceCell {
@@ -400,6 +428,10 @@
     white-space: nowrap;
     direction: ltr;
     text-align: left;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .stockCell,
@@ -446,6 +478,10 @@
 
     @media (prefers-reduced-motion: reduce) {
         animation: none;
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -504,6 +540,10 @@
     &:active {
         transform: translateY(0);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .allLoaded {
@@ -528,6 +568,10 @@
     border-radius: var(--admin-radius-pill);
     font-size: var(--font-sm);
     color: var(--color-error);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .retryBtn {

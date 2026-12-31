@@ -45,6 +45,10 @@
     color: var(--color-card-text);
     overflow: hidden;
     text-overflow: ellipsis;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .codeText {
@@ -62,6 +66,10 @@
     font-weight: var(--font-weight-regular);
     color: var(--color-card-text);
     white-space: nowrap;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .statusTextMuted {
@@ -69,6 +77,10 @@
     font-weight: var(--font-weight-regular);
     color: var(--admin-muted);
     white-space: nowrap;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .metaText {
@@ -104,6 +116,10 @@
     color: var(--color-error);
     font-size: var(--font-sm);
     line-height: 1.6;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .form {
@@ -135,6 +151,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .checkboxInput {
@@ -157,6 +177,10 @@
     direction: ltr;
     unicode-bidi: isolate;
     text-align: right;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .headerActions {
@@ -177,6 +201,10 @@
     background: fade(var(--color-error), 10%);
     color: var(--color-error);
     font-size: var(--font-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .statusRowErrorText {
@@ -240,6 +268,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .operatorList {
@@ -285,6 +317,10 @@
     background: fade(var(--color-error), 10%);
     color: var(--color-error);
     font-size: var(--font-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 @include respond(md) {

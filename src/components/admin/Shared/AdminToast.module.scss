@@ -63,6 +63,10 @@
             background: fade(var(--color-primary), 10%);
         }
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 @keyframes toastIn {

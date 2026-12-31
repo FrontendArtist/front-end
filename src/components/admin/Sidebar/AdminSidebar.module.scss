@@ -162,7 +162,7 @@ $transition-speed: 0.2s;
         }
 
         .sidebar__nav_label {
-            font-size: 8px;
+            font-size: 9px;
             line-height: 1.2;
             white-space: normal;
             text-align: center;
@@ -180,7 +180,7 @@ $transition-speed: 0.2s;
             padding: 8px 4px;
 
             span {
-                font-size: 8px;
+                font-size: 9px;
 
             }
         }
@@ -210,6 +210,10 @@ $transition-speed: 0.2s;
         color: $sidebar-accent;
         flex-shrink: 0;
         transition: transform $transition-speed ease;
+
+        @include respond(sm) {
+            font-size: var(--font-lg);
+        }
     }
 
     &_title {
@@ -218,6 +222,10 @@ $transition-speed: 0.2s;
         color: $sidebar-accent;
         letter-spacing: 0.04em;
         white-space: nowrap;
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 }
 
@@ -244,6 +252,10 @@ $transition-speed: 0.2s;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &_role {
@@ -318,6 +330,10 @@ $transition-speed: 0.2s;
                 color: $sidebar-accent;
             }
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &_icon {
@@ -352,7 +368,7 @@ $transition-speed: 0.2s;
         border-radius: 999px;
         background-color: var(--color-error, #e5484d);
         color: #fff;
-        font-size: 11px;
+        font-size: var(--font-xs);
         font-weight: var(--font-weight-bold, 700);
         line-height: 1;
         display: inline-flex;
@@ -365,7 +381,7 @@ $transition-speed: 0.2s;
             min-width: 18px;
             height: 18px;
             padding: 0 5px;
-            font-size: 10px;
+            font-size: var(--font-xs);
         }
     }
 }
@@ -391,7 +407,7 @@ $transition-speed: 0.2s;
         text-decoration: none;
         color: $sidebar-muted;
         opacity: 0.8;
-        font-size: var(--font-xs, 0.8rem);
+        font-size: var(--font-xs);
         transition:
             background-color $transition-speed ease,
             color $transition-speed ease,
@@ -455,5 +471,9 @@ $transition-speed: 0.2s;
         background-color: fade(var(--color-error), 12%); // subtle red tint for destructive action
         color: var(--color-error);
         border-color: fade(var(--color-error), 20%);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }

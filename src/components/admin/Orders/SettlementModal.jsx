@@ -105,18 +105,18 @@ export default function SettlementModal({
                     }}
                 >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--color-card-text)' }}>
+                        <span className={styles.responsiveTextSm} style={{ color: 'var(--color-card-text)' }}>
                             سفارش‌های آماده تسویه:
                         </span>
-                        <strong style={{ fontSize: '1.1rem', color: 'var(--color-text-primary)' }}>
+                        <strong className={styles.responsiveTextLg} style={{ color: 'var(--color-text-primary)' }}>
                             {formattedCount} سفارش
                         </strong>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--color-card-text)' }}>
+                        <span className={styles.responsiveTextSm} style={{ color: 'var(--color-card-text)' }}>
                             مبلغ کل قابل تسویه:
                         </span>
-                        <strong style={{ fontSize: '1.1rem', color: 'var(--color-success)' }}>
+                        <strong className={styles.responsiveTextLg} style={{ color: 'var(--color-success)' }}>
                             {formattedRevenue} تومان
                         </strong>
                     </div>
@@ -158,6 +158,7 @@ export default function SettlementModal({
 
                     {error && (
                         <div
+                            className={styles.responsiveTextSm}
                             style={{
                                 display: 'flex',
                                 alignItems: 'center',
@@ -167,7 +168,6 @@ export default function SettlementModal({
                                 color: 'var(--color-error)',
                                 padding: '10px 12px',
                                 borderRadius: '8px',
-                                fontSize: '0.85rem',
                             }}
                         >
                             <AlertCircle size={18} />

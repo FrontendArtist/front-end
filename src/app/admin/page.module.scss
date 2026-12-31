@@ -42,6 +42,10 @@
         // اسم کاربر با رنگ طلایی برجسته می‌شود
         color: var(--color-text-primary); // #F6D982
     }
+
+    @include respond(sm) {
+        font-size: var(--font-lg);
+    }
 }
 
 .page__subtitle {
@@ -49,6 +53,10 @@
     color: var(--admin-muted);
     line-height: var(--line-height-md); // 1.6
     margin: 0;
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
+    }
 }
 
 /* ─── Section ──────────────────────────────────────────────────────────────── */
@@ -60,6 +68,10 @@
     margin: 0 0 24px;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--admin-line);
+
+    @include respond(sm) {
+        font-size: var(--font-md);
+    }
 }
 
 /* ─── Stats Grid ───────────────────────────────────────────────────────────── */

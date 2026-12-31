@@ -55,6 +55,10 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
+
+        @include respond(sm) {
+            flex-direction: column;
+        }
     }
 
     &__titles {
@@ -79,6 +83,10 @@
         min-width: 0;
         overflow-wrap: anywhere;
         line-height: var(--line-height-sm);
+
+        @include respond(sm) {
+            font-size: var(--font-lg);
+        }
     }
 
     &__actions {
@@ -116,11 +124,25 @@
         box-shadow: 0 0 0 3px fade(var(--tone), 18%);
     }
 
-    &--success { --tone: var(--color-success); }
-    &--warning { --tone: var(--color-warning-amber); }
-    &--error { --tone: var(--color-error); }
-    &--info { --tone: var(--color-blue-light); }
-    &--default { --tone: var(--color-card-text); }
+    &--success {
+        --tone: var(--color-success);
+    }
+
+    &--warning {
+        --tone: var(--color-warning-amber);
+    }
+
+    &--error {
+        --tone: var(--color-error);
+    }
+
+    &--info {
+        --tone: var(--color-blue-light);
+    }
+
+    &--default {
+        --tone: var(--color-card-text);
+    }
 }
 
 .iconBtn {
@@ -264,6 +286,10 @@
         line-height: 20px;
         text-align: center;
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* ─── بدنه و کارت‌ها ────────────────────────────────────────────────────── */
@@ -316,6 +342,10 @@
         &--inHeader {
             margin-bottom: 0;
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -351,6 +381,10 @@
             font-weight: var(--font-weight-bold);
             color: var(--color-card-text);
             overflow-wrap: anywhere;
+
+            @include respond(sm) {
+                font-size: var(--font-sm);
+            }
         }
     }
 
@@ -416,6 +450,10 @@
         &[dir='ltr'] {
             text-align: right;
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -462,6 +500,10 @@
         min-width: 0;
         line-height: var(--line-height-sm);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .emptyState {
@@ -477,6 +519,10 @@
     color: var(--admin-muted);
     font-size: var(--font-sm);
     text-align: center;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* حالت‌های خطا و اسکلت بارگذاری */
@@ -495,6 +541,10 @@
         margin: 0;
         color: var(--color-card-text);
         font-size: var(--font-sm);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -537,25 +587,43 @@
 /* ─── انیمیشن‌ها ───────────────────────────────────────────────────────── */
 
 @keyframes adminDrawerFadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
 }
 
 @keyframes adminDrawerSlideIn {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(0); }
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(0);
+    }
 }
 
 @keyframes adminDrawerSpin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 @keyframes adminDrawerShimmer {
-    from { background-position: 200% 0; }
-    to { background-position: -200% 0; }
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: -200% 0;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
     .backdrop,
     .drawer,
     .skeleton span,

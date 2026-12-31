@@ -228,7 +228,7 @@ export default function ArticlesTable({ initialArticles = [], initialMeta = null
 
                                     {/* خلاصه */}
                                     <td data-label="خلاصه" className={styles.mobileFullRow}>
-                                        <div style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-primary)', minWidth: 0, wordBreak: 'break-word' }}>
+                                        <div className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)', minWidth: 0, wordBreak: 'break-word' }}>
                                             {article.excerpt ? (article.excerpt.length > 50 ? `${article.excerpt.substring(0, 50)}...` : article.excerpt) : '—'}
                                         </div>
                                     </td>

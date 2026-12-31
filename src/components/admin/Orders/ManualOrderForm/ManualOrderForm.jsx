@@ -443,7 +443,7 @@ export default function ManualOrderForm({ initialCourses = [] }) {
                                                     <span className={styles.userResults__name}>{u.fullName}</span>
                                                     <span className={styles.userResults__phone}>{u.phoneNumber}</span>
                                                     <span
-                                                        style={{ fontSize: '0.78rem', color: 'var(--color-title-hover)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                                        style={{ fontSize: 'var(--font-xs)', color: 'var(--color-title-hover)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                                         title={u.noorBalance === null || u.noorBalance === undefined ? 'دسترسی مشاهدهٔ موجودی (Wallet.View) ندارید یا استعلام سامانه مالی ناموفق بود.' : undefined}
                                                     >
                                                         <Coins size={12} />
@@ -539,7 +539,7 @@ export default function ManualOrderForm({ initialCourses = [] }) {
                                                     </span>
 
                                                     {course.isChaptered && hasChapters && (
-                                                        <span style={{ fontSize: '0.78rem', color: '#64748b' }}>فروش فصلی؛ فصل را انتخاب کنید</span>
+                                                        <span style={{ fontSize: 'var(--font-xs)', color: '#64748b' }}>فروش فصلی؛ فصل را انتخاب کنید</span>
                                                     )}
 
                                                     {hasChapters && (
@@ -692,7 +692,7 @@ export default function ManualOrderForm({ initialCourses = [] }) {
 
                             <div className={styles.summaryCard__totalRow}>
                                 <span>قیمت پایهٔ اقلام:</span>
-                                <span className={styles.totalPrice} style={isFreeOrder ? { textDecoration: 'line-through', opacity: 0.65, fontSize: '0.95rem' } : undefined}>
+                                <span className={`${styles.totalPrice} ${isFreeOrder ? styles.strikethroughFreePrice : ''}`}>
                                     {formatPrice(originalInNoor)}
                                 </span>
                             </div>

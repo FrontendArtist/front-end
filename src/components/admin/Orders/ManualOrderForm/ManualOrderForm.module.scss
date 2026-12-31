@@ -41,6 +41,10 @@
         svg {
             color: var(--color-title-hover);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-lg);
+        }
     }
 
     &__subtitle {
@@ -48,6 +52,10 @@
         color: var(--color-text-primary);
         opacity: 0.8;
         margin: 0;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__backBtn {
@@ -69,6 +77,10 @@
             border-color: var(--color-title-hover);
             color: var(--color-title-hover);
             transform: translateX(2px);
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 }
@@ -137,6 +149,10 @@
         svg {
             color: var(--color-title-hover);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__badge {
@@ -186,6 +202,10 @@
             color: var(--color-card-text);
             background-color: fade(var(--color-primary), 6%);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -221,6 +241,10 @@
 
         .required {
             color: var(--color-error);
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -260,6 +284,10 @@
     option {
         background-color: var(--color-bg-primary);
         color: var(--color-card-text);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -341,6 +369,10 @@
         font-size: var(--font-sm);
         font-weight: var(--font-weight-bold);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__phone {
@@ -373,6 +405,10 @@
         font-size: var(--font-sm);
         color: var(--color-text-primary);
         opacity: 0.6;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -421,6 +457,10 @@
         justify-content: center;
         font-weight: var(--font-weight-bold);
         font-size: var(--font-lg);
+
+        @include respond(sm) {
+            font-size: var(--font-md);
+        }
     }
 
     &__meta {
@@ -433,6 +473,10 @@
         font-size: var(--font-md);
         font-weight: var(--font-weight-bold);
         color: var(--color-success);
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__sub {
@@ -522,6 +566,10 @@
         font-size: var(--font-sm);
         font-weight: var(--font-weight-bold);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__priceBlock {
@@ -538,6 +586,10 @@
 
         &--free {
             color: var(--color-success);
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -586,6 +638,10 @@
             background-color: fade(var(--color-black), 30%);
             border-color: fade(var(--color-title-hover), 20%);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -633,6 +689,10 @@
         svg {
             color: var(--color-title-hover);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__ratePill {
@@ -673,6 +733,10 @@
             color: var(--color-card-text);
             text-align: left;
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__userValue {
@@ -707,6 +771,14 @@
             color: var(--color-card-text);
             font-size: var(--font-md);
             font-weight: var(--font-weight-bold);
+
+            @include respond(sm) {
+                font-size: var(--font-sm);
+            }
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -733,6 +805,14 @@
             display: flex;
             align-items: center;
             gap: 0.35rem;
+
+            @include respond(sm) {
+                font-size: var(--font-md);
+            }
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -766,6 +846,10 @@
             box-shadow: none;
             background-color: fade(var(--color-primary), 20%);
             color: var(--color-text-primary);
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 }
@@ -843,6 +927,10 @@
             color: var(--color-success);
             margin: 0;
             font-size: var(--font-sm);
+
+            @include respond(sm) {
+                font-size: var(--font-xs);
+            }
         }
 
         .statusBanner__desc {
@@ -875,6 +963,10 @@
             color: var(--color-error);
             margin: 0;
             font-size: var(--font-sm);
+
+            @include respond(sm) {
+                font-size: var(--font-xs);
+            }
         }
 
         .statusBanner__desc {
@@ -910,6 +1002,10 @@
             color: var(--color-title-hover);
             margin: 0;
             font-size: var(--font-sm);
+
+            @include respond(sm) {
+                font-size: var(--font-xs);
+            }
         }
 
         .statusBanner__desc {
@@ -967,6 +1063,10 @@
         display: flex;
         align-items: center;
         gap: 0.4rem;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__subtitle {
@@ -1098,6 +1198,10 @@
         background-color: var(--color-error);
         color: var(--color-white);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 @keyframes toastIn {
@@ -1115,5 +1219,15 @@
 @keyframes spin {
     to {
         transform: rotate(360deg);
+    }
+}
+
+.strikethroughFreePrice {
+    text-decoration: line-through;
+    opacity: 0.65;
+    font-size: var(--font-md);
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
     }
 }

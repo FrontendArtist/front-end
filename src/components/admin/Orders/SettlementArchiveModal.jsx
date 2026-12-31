@@ -99,7 +99,7 @@ export default function SettlementArchiveModal({
                     </button>
                 </div>
 
-                <p style={{ fontSize: '0.85rem', color: 'var(--color-card-text)', margin: 0 }}>
+                <p className={styles.responsiveTextSm} style={{ color: 'var(--color-card-text)', margin: 0 }}>
                     لیست دوره‌های مالی بسته‌شده و آرشیو سفارش‌های مربوط به هر دوره.                 </p>
 
                 {/* ── بدنه و لیست پوشه‌ها ───────────────────────── */}
@@ -107,10 +107,11 @@ export default function SettlementArchiveModal({
                     {isLoading ? (
                         <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--color-card-text)' }}>
                             <Loader2 size={28} className={styles.spin} style={{ margin: '0 auto 8px' }} />
-                            <p style={{ fontSize: '0.85rem' }}>در حال بارگذاری لیست دوره‌ها...</p>
+                            <p className={styles.responsiveTextSm}>در حال بارگذاری لیست دوره‌ها...</p>
                         </div>
                     ) : error ? (
                         <div
+                            className={styles.responsiveTextSm}
                             style={{
                                 display: 'flex',
                                 alignItems: 'center',
@@ -119,7 +120,6 @@ export default function SettlementArchiveModal({
                                 color: 'var(--color-error)',
                                 padding: '12px',
                                 borderRadius: '8px',
-                                fontSize: '0.85rem',
                             }}
                         >
                             <AlertCircle size={18} />
@@ -128,8 +128,8 @@ export default function SettlementArchiveModal({
                     ) : settlements.length === 0 ? (
                         <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--color-card-text)' }}>
                             <Folder size={40} style={{ opacity: 0.3, margin: '0 auto 10px' }} />
-                            <p style={{ fontSize: '0.9rem', margin: 0 }}>هنوز هیچ دوره تسویه‌ای ثبت نشده است.</p>
-                            <span style={{ fontSize: '0.8rem', opacity: 0.7 }}>
+                            <p className={styles.responsiveTextSm} style={{ margin: 0 }}>هنوز هیچ دوره تسویه‌ای ثبت نشده است.</p>
+                            <span className={styles.responsiveTextSm} style={{ opacity: 0.7 }}>
                                 پس از تسویه حساب با فروشندگان، با کلیک بر روی دکمه «بستن دوره»، دوره‌های قبلی در اینجا آرشیو می‌شوند.
                             </span>
                         </div>
@@ -158,7 +158,7 @@ export default function SettlementArchiveModal({
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                             <Folder size={18} aria-hidden="true" />
-                                            <strong style={{ fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
+                                            <strong className={styles.responsiveTextMd} style={{ color: 'var(--color-text-primary)' }}>
                                                 {s.title}
                                             </strong>
                                             {isCurrentSelected && (
@@ -166,7 +166,7 @@ export default function SettlementArchiveModal({
                                                     style={{
                                                         background: 'var(--color-title-hover)',
                                                         color: '#000',
-                                                        fontSize: '0.7rem',
+                                                        fontSize: 'var(--font-xs)',
                                                         fontWeight: 'bold',
                                                         padding: '2px 8px',
                                                         borderRadius: '12px',
@@ -177,7 +177,7 @@ export default function SettlementArchiveModal({
                                             )}
                                         </div>
 
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', color: 'var(--color-card-text)' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: 'var(--font-xs)', color: 'var(--color-card-text)' }}>
                                             <Calendar size={13} />
                                             <span>{formatDate(s.settledAt)}</span>
                                         </div>
@@ -196,23 +196,23 @@ export default function SettlementArchiveModal({
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <ShoppingBag size={15} style={{ color: 'var(--color-blue-light)' }} />
-                                            <span style={{ fontSize: '0.8rem', color: 'var(--color-card-text)' }}>تعداد سفارش‌ها:</span>
-                                            <strong style={{ fontSize: '0.85rem', color: 'var(--color-text-primary)' }}>
+                                            <span className={styles.responsiveTextSm} style={{ color: 'var(--color-card-text)' }}>تعداد سفارش‌ها:</span>
+                                            <strong className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)' }}>
                                                 {new Intl.NumberFormat('fa-IR').format(s.ordersCount)}
                                             </strong>
                                         </div>
 
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <CreditCard size={15} style={{ color: 'var(--color-success)' }} />
-                                            <span style={{ fontSize: '0.8rem', color: 'var(--color-card-text)' }}>میزان درآمد:</span>
-                                            <strong style={{ fontSize: '0.85rem', color: 'var(--color-success)' }}>
+                                            <span className={styles.responsiveTextSm} style={{ color: 'var(--color-card-text)' }}>میزان درآمد:</span>
+                                            <strong className={styles.responsiveTextSm} style={{ color: 'var(--color-success)' }}>
                                                 {formatAmount(s.totalAmount)}
                                             </strong>
                                         </div>
                                     </div>
 
                                     {s.notes && (
-                                        <p style={{ fontSize: '0.8rem', color: 'var(--color-card-text)', margin: 0, opacity: 0.85, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <p className={styles.responsiveTextSm} style={{ color: 'var(--color-card-text)', margin: 0, opacity: 0.85, display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <FileText size={14} aria-hidden="true" />
                                             <span>{s.notes}</span>
                                         </p>
@@ -227,13 +227,13 @@ export default function SettlementArchiveModal({
                                                 }
                                                 onClose();
                                             }}
+                                            className={styles.responsiveTextSm}
                                             style={{
                                                 background: isCurrentSelected ? 'rgba(212, 175, 55, 0.2)' : 'var(--color-title-hover)',
                                                 color: isCurrentSelected ? 'var(--color-text-primary)' : 'var(--color-bg-primary)',
                                                 border: 'none',
                                                 borderRadius: '6px',
                                                 padding: '6px 14px',
-                                                fontSize: '0.8rem',
                                                 fontWeight: 'bold',
                                                 cursor: 'pointer',
                                                 display: 'inline-flex',

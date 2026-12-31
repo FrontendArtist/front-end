@@ -258,6 +258,10 @@
         overflow: visible;
         line-height: var(--line-height-sm);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .subCountPill {
@@ -306,6 +310,10 @@
     font-variant-numeric: tabular-nums;
     font-size: var(--font-sm);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .rowActions {
@@ -375,6 +383,10 @@
     color: var(--color-card-text);
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .organizeActionButtons {
@@ -556,6 +568,10 @@
     font-weight: var(--font-weight-bold);
     box-shadow: 0 12px 28px fade(var(--color-black), 45%);
     white-space: nowrap;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .treeNodeInfo {
@@ -709,6 +725,10 @@
         border-color: var(--admin-accent);
         background: var(--admin-surface-hover);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .hiddenInput {
@@ -727,6 +747,10 @@
     border: 1px solid var(--admin-line);
     background: var(--admin-surface-subtle);
     margin-top: 4px;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .checkboxInput {

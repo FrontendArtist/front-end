@@ -25,6 +25,14 @@
     cursor: pointer;
     transition: background-color 0.2s, border-color 0.2s;
 
+    span {
+        font-size: var(--font-md);
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
+    }
+
     svg {
         opacity: 0.6;
         transition: opacity 0.2s;
@@ -75,6 +83,10 @@
             .amounts__value {
                 font-size: var(--font-md);
                 color: var(--color-text-primary);
+
+                @include respond(sm) {
+                    font-size: var(--font-sm);
+                }
             }
         }
 
@@ -94,7 +106,15 @@
             .amounts__value {
                 color: var(--color-success);
                 font-size: var(--font-md);
+
+                @include respond(sm) {
+                    font-size: var(--font-sm);
+                }
             }
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -169,12 +189,17 @@
 
 /* آدرس */
 .address {
+
     &__who,
     &__line,
     &__postal {
         margin: 0;
         font-size: var(--font-sm);
         line-height: var(--line-height-lg);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__who {
@@ -245,5 +270,9 @@
         color: var(--color-warning-amber);
         font-weight: var(--font-weight-bold);
         white-space: nowrap;
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }

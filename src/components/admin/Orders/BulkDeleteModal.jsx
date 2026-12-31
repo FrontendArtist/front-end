@@ -99,7 +99,7 @@ export default function BulkDeleteModal({
                         <AlertTriangle size={20} />
                         <span>هشدار عملیات غیرقابل بازگشت!</span>
                     </div>
-                    <p style={{ fontSize: '0.85rem', lineHeight: '1.6', margin: 0 }}>
+                    <p className={styles.responsiveTextSm} style={{ lineHeight: '1.6', margin: 0 }}>
                         آیا از حذف دائم{' '}
                         <strong>{new Intl.NumberFormat('fa-IR').format(count)}</strong> سفارش{' '}
                         <strong>{statusTitle}</strong> اطمینان دارید؟
@@ -109,12 +109,12 @@ export default function BulkDeleteModal({
 
                 {error && (
                     <div
+                        className={styles.responsiveTextSm}
                         style={{
                             background: 'rgba(239, 68, 68, 0.15)',
                             color: 'var(--color-error)',
                             padding: '10px 12px',
                             borderRadius: '8px',
-                            fontSize: '0.85rem',
                         }}
                     >
                         {error}
@@ -133,6 +133,7 @@ export default function BulkDeleteModal({
                     </button>
                     <button
                         type="button"
+                        className={styles.responsiveTextSm}
                         onClick={handleConfirmDelete}
                         disabled={isLoading}
                         style={{
@@ -141,7 +142,6 @@ export default function BulkDeleteModal({
                             border: 'none',
                             padding: '10px 18px',
                             borderRadius: '8px',
-                            fontSize: '0.85rem',
                             fontWeight: 'bold',
                             cursor: 'pointer',
                             display: 'inline-flex',

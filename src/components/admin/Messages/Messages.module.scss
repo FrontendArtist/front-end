@@ -16,6 +16,10 @@
         font-size: var(--font-xl);
         font-weight: var(--font-weight-bold);
         color: var(--color-title-primary);
+
+        @include respond(sm) {
+            font-size: var(--font-lg);
+        }
     }
 }
 
@@ -55,6 +59,10 @@
         background-color: var(--color-bg-primary);
         box-shadow: 0 0 10px fade(var(--color-primary), 15%);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .filterTabs {
@@ -83,6 +91,10 @@
         border-color: var(--color-title-hover);
         font-weight: var(--font-weight-bold);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .table {
@@ -103,12 +115,20 @@
         font-size: var(--font-md);
         white-space: nowrap;
         background-color: fade(var(--color-primary), 5%);
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     td {
         font-size: var(--font-sm);
         color: var(--color-text-primary);
         transition: background-color 0.2s;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -243,6 +263,10 @@
         color: var(--color-text-primary);
         font-weight: var(--font-weight-bold);
         word-break: break-all;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     .valueLtr {
@@ -274,6 +298,10 @@
         word-break: break-word;
         max-height: 250px;
         overflow-y: auto;
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 }
 
@@ -301,6 +329,10 @@
     &:hover {
         background-color: var(--color-button-primary-hover);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .btnDeleteModal {
@@ -319,6 +351,10 @@
         background-color: var(--color-error);
         color: var(--color-white);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .emptyState {
@@ -326,6 +362,10 @@
     padding: 3rem;
     font-size: var(--font-md);
     color: var(--color-text-muted);
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
+    }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -361,6 +401,10 @@
 
     &--error {
         border-right: 4px solid var(--color-error);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -412,6 +456,10 @@
         font-size: var(--font-lg);
         margin-top: 0;
         margin-bottom: 1rem;
+
+        @include respond(sm) {
+            font-size: var(--font-md);
+        }
     }
 
     p {
@@ -419,6 +467,10 @@
         font-size: var(--font-md);
         line-height: var(--line-height-md);
         margin-bottom: 2rem;
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 }
 
@@ -442,6 +494,10 @@
     &:hover {
         background-color: fade(var(--color-primary), 8%);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .confirmBox__confirm {
@@ -458,6 +514,10 @@
 
     &:hover {
         background-color: var(--color-error-dark);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -550,6 +610,10 @@
     margin: 0;
     white-space: pre-wrap;
     word-break: break-word;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .replyForm {
@@ -577,6 +641,10 @@
         outline: none;
         border-color: var(--color-title-hover);
         box-shadow: 0 0 8px fade(var(--color-primary), 15%);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -607,6 +675,10 @@
         outline: none;
         border-color: var(--color-title-hover);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .btnSubmitReply {
@@ -634,5 +706,9 @@
     &:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }

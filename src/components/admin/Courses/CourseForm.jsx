@@ -146,7 +146,7 @@ function ChapterCard({ chapter, index, onChange, onRemove, disabled }) {
                 <span className={styles.chapterHeader__title}>
                     فصل {index + 1}: {chapter.title || '(بدون عنوان)'}
                 </span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--color-text-primary)', opacity: 0.6, marginLeft: '0.5rem' }}>
+                <span style={{ fontSize: 'var(--font-xs)', color: 'var(--color-text-primary)', opacity: 0.6, marginLeft: '0.5rem' }}>
                     {chapter.lessons?.length || 0} جلسه
                 </span>
                 <button
@@ -207,7 +207,7 @@ function ChapterCard({ chapter, index, onChange, onRemove, disabled }) {
                             جلسات فصل <span>({chapter.lessons?.length || 0} جلسه)</span>
                         </p>
                         {chapter.lessons?.length === 0 && (
-                            <p style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
+                            <p className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
                                 هنوز جلسه‌ای اضافه نشده.
                             </p>
                         )}
@@ -600,10 +600,10 @@ export default function CourseForm({ course = null }) {
                                 disabled={saving}
                             />
                             <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                                <button type="button" onClick={() => setQuickDays(3)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۳ روز</button>
-                                <button type="button" onClick={() => setQuickDays(5)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۵ روز</button>
-                                <button type="button" onClick={() => setQuickDays(7)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۷ روز</button>
-                                <button type="button" onClick={() => setQuickDays(30)} className={styles.btnSecondary} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>+۱ ماه</button>
+                                <button type="button" onClick={() => setQuickDays(3)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۳ روز</button>
+                                <button type="button" onClick={() => setQuickDays(5)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۵ روز</button>
+                                <button type="button" onClick={() => setQuickDays(7)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۷ روز</button>
+                                <button type="button" onClick={() => setQuickDays(30)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۱ ماه</button>
                                 {discountUntil && (
                                     <button type="button" onClick={() => setDiscountUntil('')} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px', color: 'var(--color-error)' }}>پاک کردن</button>
                                 )}
@@ -625,11 +625,11 @@ export default function CourseForm({ course = null }) {
                             }}>
                                 <div>
                                     <span style={{ color: 'var(--admin-accent)', fontWeight: 'var(--font-weight-bold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><Tag size={14} aria-hidden="true" /> شهریه نهایی دوره با تخفیف: </span>
-                                    <strong style={{ fontSize: 'var(--font-lg)', color: 'var(--color-card-text)', margin: '0 4px' }}>
+                                    <strong className={styles.responsiveTextLg} style={{ color: 'var(--color-card-text)', margin: '0 4px' }}>
                                         {Math.round(Number(price) * (1 - Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان
                                     </strong>
                                 </div>
-                                <span style={{ fontSize: 'var(--font-sm)', color: 'var(--color-success-light)' }}>
+                                <span className={styles.responsiveTextSm} style={{ color: 'var(--color-success-light)' }}>
                                     سود دانشجو: {Math.round(Number(price) * (Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان ({discountPercent}٪)
                                 </span>
                             </div>
@@ -807,7 +807,7 @@ export default function CourseForm({ course = null }) {
                             >
                                 <ImageIcon size={28} className={styles.uploadIcon} aria-hidden="true" />
                                 <p>برای آپلود کلیک کنید یا فایل را اینجا بکشید</p>
-                                <p style={{ opacity: 0.55, fontSize: '0.72rem' }}>تصویر یا ویدیو</p>
+                                <p style={{ opacity: 0.55, fontSize: 'var(--font-xs)' }}>تصویر یا ویدیو</p>
                                 <input
                                     ref={fileInputRef}
                                     type="file"
@@ -830,7 +830,7 @@ export default function CourseForm({ course = null }) {
 
                                 <div className={styles.repeatableList}>
                                     {chapters.length === 0 && (
-                                        <p style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
+                                        <p className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
                                             هنوز فصلی اضافه نشده. با دکمه زیر اولین فصل را بسازید.
                                         </p>
                                     )}
@@ -868,7 +868,7 @@ export default function CourseForm({ course = null }) {
 
                                 <div className={styles.repeatableList}>
                                     {curriculum.length === 0 && (
-                                        <p style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
+                                        <p className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
                                             هنوز سرفصلی اضافه نشده.
                                         </p>
                                     )}
@@ -948,17 +948,19 @@ export default function CourseForm({ course = null }) {
                         <div className={styles.confirmBox__buttons}>
                             <button
                                 type="button"
+                                className={styles.responsiveTextSm}
                                 onClick={() => setConfirmDelete(false)}
                                 disabled={deleting}
-                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: '1px solid rgba(0,0,0,0.2)', background: 'transparent', color: 'var(--color-text-primary)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'var(--font-sm)' }}
+                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: '1px solid rgba(0,0,0,0.2)', background: 'transparent', color: 'var(--color-text-primary)', cursor: 'pointer', fontFamily: 'inherit' }}
                             >
                                 انصراف
                             </button>
                             <button
                                 type="button"
+                                className={styles.responsiveTextSm}
                                 onClick={handleDelete}
                                 disabled={deleting}
-                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: 'none', background: 'var(--color-error)', color: 'var(--color-white)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'var(--font-sm)', fontWeight: 'bold' }}
+                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: 'none', background: 'var(--color-error)', color: 'var(--color-white)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 'bold' }}
                             >
                                 {deleting ? 'در حال حذف...' : 'بله، حذف کن'}
                             </button>

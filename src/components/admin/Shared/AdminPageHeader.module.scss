@@ -72,6 +72,10 @@ h1.title,
     font-weight: var(--font-weight-regular);
     color: var(--admin-muted);
     line-height: var(--line-height-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .actions {

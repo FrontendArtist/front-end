@@ -30,6 +30,10 @@
     align-items: center;
     gap: 0.4rem;
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .previewContainer {
@@ -55,6 +59,10 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
+    }
 }
 
 /* ─── Switch Row ─── */
@@ -72,6 +80,10 @@
     strong {
       font-size: var(--font-sm);
       color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     small {
@@ -202,6 +214,10 @@
     border-color: var(--admin-accent);
     box-shadow: 0 0 0 3px fade(var(--admin-accent), 15%);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .input {
@@ -221,6 +237,10 @@
     border-color: var(--admin-accent);
     box-shadow: 0 0 0 3px fade(var(--admin-accent), 15%);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .grid2 {
@@ -306,4 +326,8 @@
     border: 1px solid fade(var(--color-error), 30%);
     color: var(--color-error);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }

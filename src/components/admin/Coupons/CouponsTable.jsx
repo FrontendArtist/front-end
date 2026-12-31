@@ -208,12 +208,12 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                 {toasts.map((t) => (
                     <div
                         key={t.id}
+                        className={styles.responsiveTextSm}
                         style={{
                             padding: '12px 18px',
                             borderRadius: '8px',
                             background: t.type === 'error' ? '#ef4444' : t.type === 'info' ? '#3b82f6' : '#10b981',
                             color: '#fff',
-                            fontSize: '0.875rem',
                             fontWeight: 600,
                             boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
                         }}
@@ -323,11 +323,11 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         {/* عنوان */}
                                         <td>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                                <span style={{ fontWeight: 'var(--font-weight-bold)', color: 'var(--color-card-text)', fontSize: 'var(--font-sm)' }}>
+                                                <span className={styles.responsiveTextSm} style={{ fontWeight: 'var(--font-weight-bold)', color: 'var(--color-card-text)' }}>
                                                     {coupon.title || 'بدون عنوان'}
                                                 </span>
                                                 {coupon.minOrderAmount && (
-                                                    <span style={{ fontSize: '0.725rem', color: 'rgba(255,255,255,0.5)' }}>
+                                                    <span style={{ fontSize: 'var(--font-xs)', color: 'rgba(255,255,255,0.5)' }}>
                                                         حداقل سفارش: {formatPrice(coupon.minOrderAmount)} نور
                                                     </span>
                                                 )}
@@ -342,7 +342,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                                         {`${coupon.discountValue}٪ تخفیف`}
                                                     </AdminBadge>
                                                     {coupon.maxDiscountAmount && (
-                                                        <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)' }}>
+                                                        <span style={{ fontSize: 'var(--font-xs)', color: 'rgba(255,255,255,0.5)' }}>
                                                             سقف: {formatPrice(coupon.maxDiscountAmount)} نور
                                                         </span>
                                                     )}
@@ -495,14 +495,15 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--color-error)', marginBottom: '1rem' }}>
                             <AlertCircle size={24} />
-                            <h3 style={{ margin: 0, fontSize: 'var(--font-lg)', color: 'var(--color-card-text)' }}>حذف کد تخفیف</h3>
+                            <h3 className={styles.responsiveTextLg} style={{ margin: 0, color: 'var(--color-card-text)' }}>حذف کد تخفیف</h3>
                         </div>
-                        <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.875rem', lineHeight: '1.6', marginBottom: '1.5rem' }}>
+                        <p className={styles.responsiveTextSm} style={{ color: 'rgba(255,255,255,0.8)', lineHeight: '1.6', marginBottom: '1.5rem' }}>
                             آیا از حذف کد تخفیف <strong>"{deleteTarget.code}"</strong> مطمئن هستید؟ این عملیات غیرقابل بازگشت است.
                         </p>
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                             <button
                                 type="button"
+                                className={styles.responsiveTextSm}
                                 onClick={() => setDeleteTarget(null)}
                                 disabled={deleteLoading}
                                 style={{
@@ -512,13 +513,13 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                     color: '#fff',
                                     border: 'none',
                                     cursor: 'pointer',
-                                    fontSize: '0.875rem',
                                 }}
                             >
                                 انصراف
                             </button>
                             <button
                                 type="button"
+                                className={styles.responsiveTextSm}
                                 onClick={handleDeleteConfirm}
                                 disabled={deleteLoading}
                                 style={{
@@ -528,7 +529,6 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                     color: '#fff',
                                     border: 'none',
                                     cursor: 'pointer',
-                                    fontSize: '0.875rem',
                                     fontWeight: 600,
                                 }}
                             >

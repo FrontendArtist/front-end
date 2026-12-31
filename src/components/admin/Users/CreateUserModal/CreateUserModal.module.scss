@@ -68,6 +68,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
     margin: 0;
+
+      @include respond(sm) {
+          font-size: var(--font-sm);
+      }
   }
 
   &__closeBtn {
@@ -149,6 +153,10 @@
     color: var(--color-text-secondary);
     opacity: 0.7;
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .alertBox {
@@ -196,6 +204,10 @@
     background: fade(var(--color-primary), 10%);
     color: var(--color-card-text);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .submitBtn {
@@ -221,4 +233,8 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }

@@ -171,13 +171,13 @@ export default function CouponForm({
             {/* ── Error Banner ───────────────────────────────────────────────── */}
             {errorMessage && (
                 <div
+                    className={styles.responsiveTextSm}
                     style={{
                         padding: '12px 16px',
                         background: 'rgba(239, 68, 68, 0.15)',
                         border: '1px solid rgba(239, 68, 68, 0.3)',
                         borderRadius: '8px',
                         color: '#fca5a5',
-                        fontSize: '0.875rem',
                         marginBottom: '1.5rem',
                         display: 'flex',
                         alignItems: 'center',
@@ -299,7 +299,7 @@ export default function CouponForm({
 
                 {/* ── شمول تخفیف (بخش محصولات و دوره‌ها) ────────────────────────── */}
                 <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
-                    <label className={styles.label} style={{ fontSize: 'var(--font-sm)', color: 'var(--admin-accent)', margin: '8px 0 4px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <label className={`${styles.label} ${styles.responsiveTextSm}`} style={{ color: 'var(--admin-accent)', margin: '8px 0 4px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                         <Target size={16} aria-hidden="true" />
                         شمول و هدف کد تخفیف
                     </label>
@@ -349,7 +349,7 @@ export default function CouponForm({
                         </div>
                         <div className={styles.pickerContainer}>
                             {filteredProducts.length === 0 ? (
-                                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '10px' }}>
+                                <div style={{ fontSize: 'var(--font-xs)', color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '10px' }}>
                                     محصولی یافت نشد.
                                 </div>
                             ) : (
@@ -391,7 +391,7 @@ export default function CouponForm({
                         </div>
                         <div className={styles.pickerContainer}>
                             {filteredCourses.length === 0 ? (
-                                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '10px' }}>
+                                <div style={{ fontSize: 'var(--font-xs)', color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: '10px' }}>
                                     دوره‌ای یافت نشد.
                                 </div>
                             ) : (
@@ -416,7 +416,7 @@ export default function CouponForm({
 
                 {/* ── محدودیت‌های استفاده و تاریخ‌ها ───────────────────────────── */}
                 <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
-                    <label className={styles.label} style={{ fontSize: 'var(--font-sm)', color: 'var(--admin-accent)', margin: '8px 0 4px' }}>
+                    <label className={`${styles.label} ${styles.responsiveTextSm}`} style={{ color: 'var(--admin-accent)', margin: '8px 0 4px' }}>
                         ⏰ تاریخ و سقف استفاده
                     </label>
                 </div>

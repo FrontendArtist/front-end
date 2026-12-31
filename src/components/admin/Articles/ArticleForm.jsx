@@ -66,7 +66,7 @@ function MultiSelect({ label, options, selectedIds, onChange, required }) {
                     onClick={() => setIsOpen(!isOpen)}
                 >
                     {selectedItems.length === 0 ? (
-                        <span style={{ opacity: 0.5, fontSize: 'var(--font-sm)', padding: '0.2rem' }}>
+                        <span className={styles.responsiveTextSm} style={{ opacity: 0.5, padding: '0.2rem' }}>
                             انتخاب کنید...
                         </span>
                     ) : (

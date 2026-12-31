@@ -21,6 +21,10 @@
     font-size: var(--font-sm);
     color: var(--admin-muted);
     font-variant-numeric: tabular-nums;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .tableTopActions {
@@ -150,6 +154,10 @@
     color: var(--color-text-primary);
     font-weight: var(--font-weight-bold);
     font-size: var(--font-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .giftValue {
@@ -158,6 +166,10 @@
     gap: 4px;
     font-size: var(--font-sm);
     font-weight: var(--font-weight-bold);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .giftRow--active {
@@ -303,6 +315,10 @@
         font-weight: var(--font-weight-bold);
         color: var(--color-card-text);
         overflow-wrap: anywhere;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -356,6 +372,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* فیلتر و آکاردئون سفارش‌ها در تب خریدها */
@@ -419,6 +439,10 @@
     &:focus-visible {
         outline: 2px solid var(--admin-accent);
         outline-offset: 2px;
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -539,6 +563,10 @@
     padding: 10px 12px;
     border-radius: var(--admin-radius-sm);
     overflow-wrap: anywhere;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .repliesList {

@@ -34,6 +34,10 @@
     border: 1px solid var(--color-error);
     color: var(--color-error);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 @keyframes slideUp {
@@ -70,6 +74,10 @@
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
   margin: 0;
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
+    }
 }
 
 .statusBadge {
@@ -190,6 +198,10 @@
   font-weight: var(--font-weight-bold);
   color: var(--color-gold);
   line-height: var(--line-height-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .previewSub {
@@ -286,6 +298,10 @@
     border-color: var(--admin-accent);
     box-shadow: 0 0 0 3px fade(var(--admin-accent), 15%);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .input {
@@ -323,6 +339,10 @@
   font-size: var(--font-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .switchWrapper {

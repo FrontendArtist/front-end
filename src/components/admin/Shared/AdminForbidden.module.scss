@@ -32,6 +32,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
     margin-bottom: 0.75rem;
+
+    @include respond(sm) {
+        font-size: var(--font-lg);
+    }
 }
 
 .description {
@@ -40,6 +44,10 @@
     line-height: var(--line-height-md);
     max-width: 440px;
     margin-bottom: 2rem;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .actions {
@@ -63,5 +71,9 @@
     &:hover {
         background: var(--color-text-primary);
         transform: translateY(-1px);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }

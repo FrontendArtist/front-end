@@ -58,6 +58,10 @@
     font-size: var(--font-md);
     font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
+    }
 }
 
 .subtitle {

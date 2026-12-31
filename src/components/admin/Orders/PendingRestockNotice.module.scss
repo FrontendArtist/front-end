@@ -25,6 +25,10 @@ $muted: fade(var(--color-card-text), 65%);
         border-inline-start: 4px solid $tone;
         font-size: var(--font-sm);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__head {
@@ -49,6 +53,10 @@ $muted: fade(var(--color-card-text), 65%);
         display: block;
         font-size: var(--font-md);
         color: var(--color-text-primary);
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__cause {

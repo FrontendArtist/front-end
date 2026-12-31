@@ -43,6 +43,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-text-primary);
     line-height: var(--line-height-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-sm);
+    }
 }
 
 .subtitle {

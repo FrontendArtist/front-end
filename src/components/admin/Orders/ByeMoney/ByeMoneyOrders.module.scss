@@ -41,6 +41,10 @@ $gold: var(--color-gold);
         margin: 4px 0 0;
         font-size: var(--font-sm);
         color: $muted;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__actions {
@@ -72,6 +76,10 @@ $gold: var(--color-gold);
     &:disabled {
         opacity: 0.6;
         cursor: default;
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -166,6 +174,10 @@ $gold: var(--color-gold);
         font-weight: var(--font-weight-bold);
         white-space: nowrap;
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* ─── نوار ابزار ───────────────────────────────────────────────────────── */
@@ -248,6 +260,10 @@ $gold: var(--color-gold);
             font-weight: var(--font-weight-bold);
         }
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .controls {
@@ -327,6 +343,10 @@ $gold: var(--color-gold);
             border-color: var(--color-title-hover);
             background: fade(var(--color-black), 22%);
             box-shadow: 0 0 0 3px fade(var(--color-title-hover), 14%);
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 
@@ -457,6 +477,10 @@ $gold: var(--color-gold);
             border-left: 1px solid $line;
             border-radius: 12px 0 0 12px;
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -582,6 +606,10 @@ $batchLine: fade(var(--admin-accent), 42%);
             font-weight: var(--font-weight-medium);
             color: var(--admin-muted);
         }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     @include respond(md) {
@@ -595,6 +623,10 @@ $batchLine: fade(var(--admin-accent), 42%);
     overflow-wrap: anywhere;
     color: var(--color-card-text);
     font-size: var(--font-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .row {
@@ -637,6 +669,10 @@ $batchLine: fade(var(--admin-accent), 42%);
     letter-spacing: 0.5px;
     color: var(--color-text-primary);
     white-space: nowrap;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .buyer {
@@ -782,6 +818,10 @@ $batchLine: fade(var(--admin-accent), 42%);
         margin: 0;
         font-size: var(--font-sm);
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 

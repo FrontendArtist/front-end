@@ -35,6 +35,10 @@
         color: var(--color-error);
         border: 1px solid fade(var(--color-error), 30%);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* ─── Control Bar ─────────────────────────────────────────────────────────── */
@@ -76,6 +80,10 @@
         color: var(--color-bg-primary);
         font-weight: var(--font-weight-bold);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .searchBox {
@@ -102,6 +110,10 @@
 
         &::placeholder {
             color: var(--admin-muted);
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 }
@@ -152,6 +164,10 @@
             color: var(--color-card-text);
             vertical-align: middle;
         }
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -380,6 +396,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-title-hover);
     margin: 0;
+
+    @include respond(sm) {
+        font-size: var(--font-md);
+    }
 }
 
 .quotedComment {
@@ -399,6 +419,10 @@
         margin: 0;
         color: var(--admin-muted);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .replyTextarea {
@@ -415,6 +439,10 @@
     &:focus {
         border-color: var(--color-title-hover);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .deleteWarning {
@@ -422,6 +450,10 @@
     color: var(--color-card-text);
     line-height: 1.6;
     margin: 0;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .modalActions {
@@ -444,6 +476,10 @@
     &:hover {
         background: fade(var(--color-white), 5%);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .submitBtn {
@@ -460,6 +496,10 @@
         opacity: 0.5;
         cursor: not-allowed;
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .deleteConfirmBtn {
@@ -471,4 +511,8 @@
     font-weight: var(--font-weight-bold);
     cursor: pointer;
     font-size: var(--font-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }

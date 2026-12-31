@@ -33,6 +33,10 @@
     font-size: var(--font-sm);
     color: var(--admin-muted);
     white-space: nowrap;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .dirtyBadge {
@@ -75,6 +79,10 @@
     color: var(--color-card-text);
     font-size: var(--font-sm);
     line-height: var(--line-height-md);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .hintIcon {
@@ -189,6 +197,10 @@
         border-color: var(--admin-accent);
         box-shadow: 0 0 0 2px color-mix(in srgb, var(--admin-accent) 22%, transparent);
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .thumbWrap {
@@ -236,6 +248,10 @@
 
     &:hover {
         color: var(--color-title-hover);
+    }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
     }
 }
 
@@ -312,6 +328,10 @@
     padding: 3rem 1rem;
     color: var(--admin-muted);
     font-size: var(--font-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .toastStack {
@@ -336,6 +356,10 @@
     color: var(--color-card-text);
     border: 1px solid var(--admin-line-strong);
     box-shadow: var(--shadow-card-strong);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .toastSuccess {

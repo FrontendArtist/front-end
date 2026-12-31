@@ -68,6 +68,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
     margin: 0;
+
+      @include respond(sm) {
+          font-size: var(--font-sm);
+      }
   }
 
   &__closeBtn {
@@ -123,6 +127,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-bold);
     color: var(--color-title-hover);
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__phone {
@@ -180,6 +188,10 @@
       color: var(--color-text-secondary);
       opacity: 0.6;
     }
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__hint {
@@ -226,6 +238,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__subtext {
@@ -323,6 +339,10 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__submitBtn {
@@ -350,6 +370,10 @@
       cursor: not-allowed;
       transform: none;
     }
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 }
 

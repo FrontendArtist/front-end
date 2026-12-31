@@ -29,6 +29,10 @@ $border: fade(var(--color-primary), 20%);
     background-color: var(--color-bg-primary);
     color: var(--color-card-text);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .required { color: var(--color-error); }
@@ -118,6 +122,10 @@ $border: fade(var(--color-primary), 20%);
 .fieldError {
   font-size: var(--font-sm);
   color: var(--color-error);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .selectInput option {
@@ -164,6 +172,10 @@ $border: fade(var(--color-primary), 20%);
   cursor: pointer;
 
   input { accent-color: var(--color-title-hover); }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .topUpBox {
@@ -180,6 +192,10 @@ $border: fade(var(--color-primary), 20%);
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 }
 
@@ -279,6 +295,10 @@ $border: fade(var(--color-primary), 20%);
 
   span { color: $muted; }
   strong { font-weight: var(--font-weight-bold); }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* ─── فهرست ─────────────────────────────────────────────────────────────── */
@@ -299,6 +319,10 @@ $border: fade(var(--color-primary), 20%);
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 }
 
@@ -313,6 +337,10 @@ $border: fade(var(--color-primary), 20%);
   text-align: center;
   font-size: var(--font-sm);
   color: $muted;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .errorBox {
@@ -322,6 +350,10 @@ $border: fade(var(--color-primary), 20%);
   background: fade(var(--color-error), 10%);
   font-size: var(--font-sm);
   color: var(--color-error);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .nowrap { white-space: nowrap; }

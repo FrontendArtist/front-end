@@ -93,6 +93,10 @@ $muted: fade(var(--color-card-text), 62%);
         font-size: var(--font-sm);
         font-weight: var(--font-weight-bold);
         color: var(--color-text-primary);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -128,6 +132,10 @@ $muted: fade(var(--color-card-text), 62%);
 
         &[dir='ltr'] {
             text-align: right;
+        }
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
         }
     }
 }
@@ -166,6 +174,10 @@ $muted: fade(var(--color-card-text), 62%);
     &__icon {
         flex-shrink: 0;
         font-size: var(--font-md);
+
+        @include respond(sm) {
+            font-size: var(--font-sm);
+        }
     }
 
     &__info {
@@ -183,6 +195,10 @@ $muted: fade(var(--color-card-text), 62%);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 
     &__meta {
@@ -196,6 +212,10 @@ $muted: fade(var(--color-card-text), 62%);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
         color: var(--color-card-text);
+
+        @include respond(sm) {
+            font-size: var(--font-xs);
+        }
     }
 }
 
@@ -212,6 +232,10 @@ $muted: fade(var(--color-card-text), 62%);
         color: var(--color-success);
         font-variant-numeric: tabular-nums;
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 /* آدرس و یادداشت */
@@ -222,6 +246,10 @@ $muted: fade(var(--color-card-text), 62%);
     font-size: var(--font-sm);
     line-height: 1.9;
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .postal,
@@ -238,6 +266,10 @@ $muted: fade(var(--color-card-text), 62%);
     font-size: var(--font-sm);
     line-height: 1.9;
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 @keyframes expandDown {

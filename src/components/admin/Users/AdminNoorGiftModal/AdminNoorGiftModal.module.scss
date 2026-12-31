@@ -68,6 +68,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-card-text);
     margin: 0;
+
+      @include respond(sm) {
+          font-size: var(--font-sm);
+      }
   }
 
   &__closeBtn {
@@ -110,6 +114,10 @@
     margin-bottom: 0.5rem;
     font-size: var(--font-sm);
     color: var(--color-text-secondary);
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__count {
@@ -169,6 +177,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__input,
@@ -187,6 +199,10 @@
       outline: none;
       border-color: var(--color-warning-amber);
     }
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__textarea {
@@ -225,6 +241,10 @@
     border: 1px solid fade(var(--color-success), 30%);
     color: var(--color-success);
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .invalidNotice {
@@ -238,6 +258,10 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-error);
     margin-bottom: 0.5rem;
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__list {
@@ -280,6 +304,10 @@
     align-items: center;
     font-size: var(--font-sm);
     color: var(--color-text-secondary);
+
+      @include respond(sm) {
+          font-size: var(--font-xs);
+      }
   }
 
   &__value {
@@ -296,6 +324,10 @@
     font-size: var(--font-base);
     font-weight: var(--font-weight-bold);
     color: var(--color-warning-amber);
+
+      @include respond(sm) {
+          font-size: var(--font-sm);
+      }
   }
 }
 
@@ -360,6 +392,10 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .btnSecondary {
@@ -381,6 +417,10 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 
@@ -412,7 +452,15 @@
     font-weight: var(--font-weight-bold);
     color: var(--color-warning-amber);
     font-size: var(--font-base);
+
+      @include respond(sm) {
+          font-size: var(--font-sm);
+      }
   }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .batchTrackingBox {

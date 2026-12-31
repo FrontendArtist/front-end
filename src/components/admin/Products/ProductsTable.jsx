@@ -411,7 +411,7 @@ export default function ProductsTable({ initialProducts = [], initialMeta = null
                                         {product.price != null ? (
                                             product.discountPercent > 0 ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', alignItems: "end" }}>
-                                                    <del style={{ fontSize: '0.75rem', opacity: 0.5 }}>
+                                                    <del style={{ fontSize: 'var(--font-xs)', opacity: 0.5 }}>
                                                         {new Intl.NumberFormat('fa-IR').format(product.price)}
                                                     </del>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>

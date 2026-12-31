@@ -97,6 +97,10 @@
         font-variant-numeric: tabular-nums;
         direction: ltr;
         unicode-bidi: isolate;
+
+        @include respond(sm) {
+            font-size: var(--font-lg);
+        }
     }
 
     &__valueMuted {
@@ -145,6 +149,10 @@
         color: var(--color-card-text);
         font-variant-numeric: tabular-nums;
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .rateCell {
@@ -160,6 +168,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .missingMark {
@@ -468,6 +480,10 @@
     font-size: var(--font-sm);
     font-weight: var(--font-weight-medium);
     color: var(--color-card-text);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .productCode {
@@ -604,6 +620,10 @@
     direction: ltr;
     unicode-bidi: isolate;
     text-align: right;
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .numValuePositive {
@@ -618,6 +638,10 @@
 .numMuted {
     color: var(--admin-muted);
     font-size: var(--font-sm);
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .numSub {

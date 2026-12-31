@@ -197,7 +197,7 @@ export default function CoursesTable({ initialCourses = [], initialMeta = null }
                                         {course.price != null ? (
                                             course.discountPercent > 0 && !course.isFree ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                                    <del style={{ fontSize: '0.75rem', opacity: 0.5 }}>
+                                                    <del style={{ fontSize: 'var(--font-xs)', opacity: 0.5 }}>
                                                         {new Intl.NumberFormat('fa-IR').format(course.price)}
                                                     </del>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>

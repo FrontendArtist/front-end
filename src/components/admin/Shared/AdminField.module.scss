@@ -55,6 +55,10 @@
             box-shadow: 0 0 0 3px fade(var(--color-error), 15%);
         }
     }
+
+    @include respond(sm) {
+        font-size: var(--font-xs);
+    }
 }
 
 .input {
