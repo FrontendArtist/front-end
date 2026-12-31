@@ -42,7 +42,7 @@
 }
 
 .categoriesTable {
-    @include admin-responsive-table-cards(920px, 520px);
+    @include admin-responsive-table-cards;
 }
 
 .treeControls {
@@ -237,15 +237,6 @@
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-
-    @container (max-width: 920px) {
-        width: 100%;
-        gap: 8px;
-
-        > * {
-            flex: 1 1 auto;
-        }
-    }
 
     @include respond(md) {
         width: 100%;

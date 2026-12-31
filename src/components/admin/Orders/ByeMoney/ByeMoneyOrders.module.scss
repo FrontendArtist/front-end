@@ -434,13 +434,17 @@ $batchLine: fade(var(--admin-accent), 42%);
 /* ─── جدول ─────────────────────────────────────────────────────────────── */
 
 .tableWrap {
-    container-type: inline-size;
     width: 100%;
+    max-width: 100%;
     min-width: 0;
-    overflow-x: visible;
+    overflow-x: auto;
     margin: -6px 0 0;
     padding: 0;
     transition: opacity 0.2s;
+
+    @include respond(md) {
+        overflow-x: visible;
+    }
 
     &--busy {
         opacity: 0.55;
@@ -449,7 +453,7 @@ $batchLine: fade(var(--admin-accent), 42%);
 }
 
 .table {
-    @include admin-responsive-table-cards(960px, 520px);
+    @include admin-responsive-table-cards;
     width: 100%;
     min-width: 930px;
     border-collapse: separate;
@@ -489,16 +493,13 @@ $batchLine: fade(var(--admin-accent), 42%);
         }
     }
 
-    @container (max-width: 960px) {
+    @include respond(md) {
         min-width: 0;
 
         tr.groupSpacer {
             display: none;
         }
 
-        tbody + tbody {
-            margin-top: 12px;
-        }
 
         tr.row {
             background: fade(var(--color-black), 15%);
@@ -537,11 +538,12 @@ $batchLine: fade(var(--admin-accent), 42%);
                 border-bottom-color: var(--admin-line);
                 border-radius: var(--admin-radius-lg) var(--admin-radius-lg) 0 0;
 
-                td {
+                >td {
                     display: block;
                     padding: 0;
+                    border: 0;
+                    border-radius: 0;
                     background: transparent;
-                    border: none;
                 }
             }
 
@@ -583,6 +585,7 @@ $batchLine: fade(var(--admin-accent), 42%);
     .groupSpacer td {
         height: 12px;
     }
+
     .batchHeader td {
         border: 1px solid $batchLine;
         border-bottom-color: var(--admin-line);
@@ -667,12 +670,12 @@ $batchLine: fade(var(--admin-accent), 42%);
     gap: 4px 8px;
     min-width: 0;
 
-    > span {
+    >span {
         color: var(--admin-muted);
         font-size: var(--font-xs);
     }
 
-    > strong {
+    >strong {
         color: var(--color-text-primary);
         font-weight: var(--font-weight-bold);
         font-size: var(--font-xs);
@@ -682,12 +685,12 @@ $batchLine: fade(var(--admin-accent), 42%);
 .batchTotal {
     text-align: end;
 
-    > strong {
+    >strong {
         font-size: var(--font-sm);
         color: var(--color-card-text);
         overflow-wrap: anywhere;
 
-        > span {
+        >span {
             font-size: var(--font-xs);
             font-weight: var(--font-weight-medium);
             color: var(--admin-muted);

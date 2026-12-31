@@ -16,7 +16,25 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, XCircle, Info, Trash2, Tag, Image as ImageIcon, Layers, List, Save, Send } from 'lucide-react';
+import {
+    CheckCircle2,
+    XCircle,
+    Info,
+    Trash2,
+    Tag,
+    Image as ImageIcon,
+    Layers,
+    List,
+    Save,
+    Send,
+    BookOpen,
+    UploadCloud,
+    FileText,
+    Sparkles,
+    Plus,
+    X,
+    ChevronLeft,
+} from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
 import { uploadMedia as uploadMediaApi } from '@/lib/client/admin/mediaClient';
 import { createCourse, updateCourse, deleteCourse } from '@/lib/client/admin/coursesClient';
@@ -112,8 +130,10 @@ function LessonRow({ lesson, onChange, onRemove, disabled }) {
                 className={styles.btnRemoveLesson}
                 onClick={onRemove}
                 disabled={disabled}
+                title="حذف جلسه"
+                aria-label="حذف جلسه"
             >
-                <Trash2 size={14} aria-hidden="true" /> حذف
+                <X size={14} aria-hidden="true" />
             </button>
         </div>
     );
@@ -141,13 +161,16 @@ function ChapterCard({ chapter, index, onChange, onRemove, disabled }) {
             {/* Header */}
             <div className={styles.chapterHeader} onClick={() => setOpen((o) => !o)}>
                 <span className={`${styles.chapterHeader__toggle} ${open ? styles['chapterHeader__toggle--open'] : ''}`}>
-                    ▶
+                    <ChevronLeft size={16} aria-hidden="true" />
+                </span>
+                <span className={styles.chapterHeader__index}>
+                    فصل {(index + 1).toLocaleString('fa-IR')}
                 </span>
                 <span className={styles.chapterHeader__title}>
-                    فصل {index + 1}: {chapter.title || '(بدون عنوان)'}
+                    {chapter.title || '(بدون عنوان)'}
                 </span>
-                <span style={{ fontSize: 'var(--font-xs)', color: 'var(--color-text-primary)', opacity: 0.6, marginLeft: '0.5rem' }}>
-                    {chapter.lessons?.length || 0} جلسه
+                <span className={styles.chapterHeader__count}>
+                    {(chapter.lessons?.length || 0).toLocaleString('fa-IR')} جلسه
                 </span>
                 <button
                     type="button"
@@ -155,6 +178,7 @@ function ChapterCard({ chapter, index, onChange, onRemove, disabled }) {
                     onClick={(e) => { e.stopPropagation(); onRemove(); }}
                     disabled={disabled}
                 >
+                    <Trash2 size={13} aria-hidden="true" />
                     حذف فصل
                 </button>
             </div>
@@ -204,11 +228,11 @@ function ChapterCard({ chapter, index, onChange, onRemove, disabled }) {
                     {/* Lessons */}
                     <div className={styles.lessonsList}>
                         <p className={styles.lessonsTitle}>
-                            جلسات فصل <span>({chapter.lessons?.length || 0} جلسه)</span>
+                            جلسات فصل <span>({(chapter.lessons?.length || 0).toLocaleString('fa-IR')} جلسه)</span>
                         </p>
                         {chapter.lessons?.length === 0 && (
-                            <p className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
-                                هنوز جلسه‌ای اضافه نشده.
+                            <p className={styles.emptyHint}>
+                                هنوز جلسه‌ای اضافه نشده است.
                             </p>
                         )}
                         {chapter.lessons?.map((lesson, lIdx) => (
@@ -226,7 +250,8 @@ function ChapterCard({ chapter, index, onChange, onRemove, disabled }) {
                             onClick={addLesson}
                             disabled={disabled}
                         >
-                            + افزودن جلسه
+                            <Plus size={15} aria-hidden="true" />
+                            افزودن جلسه
                         </button>
                     </div>
                 </div>
@@ -509,429 +534,520 @@ export default function CourseForm({ course = null }) {
     return (
         <>
             <div className={styles.formWrapper}>
-                <form onSubmit={(e) => e.preventDefault()} noValidate>
-                    <div className={styles.formGrid}>
+                <form className={styles.formStack} onSubmit={(e) => e.preventDefault()} noValidate>
 
-                        {/* ── عنوان ─────────────────────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="cf-title">
-                                عنوان دوره <span className={styles.required}>*</span>
-                            </label>
-                            <input
-                                id="cf-title"
-                                type="text"
-                                className={styles.input}
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                                placeholder="مثال: دوره کامل React"
-                                disabled={saving}
-                                required
-                            />
-                        </div>
-
-                        {/* ── اسلاگ ────────────────────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="cf-slug">
-                                اسلاگ (Slug) <span className={styles.required}>*</span>
-                            </label>
-                            <input
-                                id="cf-slug"
-                                type="text"
-                                className={styles.input}
-                                value={slug}
-                                onChange={(e) => setSlug(e.target.value)}
-                                placeholder="course-slug"
-                                dir="ltr"
-                                disabled={saving}
-                            />
-                            <span className={styles.hint}>اسلاگ منحصربه‌فرد و به حروف لاتین یا فارسی کوچک.</span>
-                        </div>
-
-                        {/* ── قیمت ─────────────────────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="cf-price">
-                                قیمت اصلی (تومان) <span className={styles.required}>*</span>
-                            </label>
-                            <input
-                                id="cf-price"
-                                type="number"
-                                min="0"
-                                className={styles.input}
-                                value={price}
-                                onChange={(e) => setPrice(e.target.value)}
-                                placeholder="0"
-                                dir="ltr"
-                                disabled={saving}
-                            />
-                        </div>
-
-                        {/* ── درصد تخفیف ─────────────────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="cf-discount">
-                                درصد تخفیف (٪)
-                            </label>
-                            <input
-                                id="cf-discount"
-                                type="number"
-                                min="0"
-                                max="100"
-                                className={styles.input}
-                                value={discountPercent}
-                                onChange={(e) => setDiscountPercent(e.target.value)}
-                                placeholder="مثلاً: 20"
-                                dir="ltr"
-                                disabled={saving}
-                            />
-                            <span className={styles.hint}>عددی بین ۰ تا ۱۰۰ درصد.</span>
-                        </div>
-
-                        {/* ── مهلت زمان تخفیف ───────────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="cf-discount-until">
-                                مهلت زمان تخفیف (انقضا)
-                            </label>
-                            <input
-                                id="cf-discount-until"
-                                type="datetime-local"
-                                className={styles.input}
-                                value={discountUntil}
-                                onChange={(e) => setDiscountUntil(e.target.value)}
-                                dir="ltr"
-                                disabled={saving}
-                            />
-                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                                <button type="button" onClick={() => setQuickDays(3)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۳ روز</button>
-                                <button type="button" onClick={() => setQuickDays(5)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۵ روز</button>
-                                <button type="button" onClick={() => setQuickDays(7)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۷ روز</button>
-                                <button type="button" onClick={() => setQuickDays(30)} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px' }}>+۱ ماه</button>
-                                {discountUntil && (
-                                    <button type="button" onClick={() => setDiscountUntil('')} className={styles.btnSecondary} style={{ fontSize: 'var(--font-xs)', padding: '2px 8px', color: 'var(--color-error)' }}>پاک کردن</button>
-                                )}
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۱: اطلاعات اصلی دوره
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <BookOpen size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>اطلاعات اصلی دوره</h2>
+                                <p className={styles.sectionSubtitle}>عنوان، نشانی اینترنتی (Slug)، لینک‌های ارتباطی و تنظیمات دوره</p>
                             </div>
                         </div>
 
-                        {/* ── محاسبه زنده تخفیف ────────────────────────── */}
-                        {Number(price) > 0 && Number(discountPercent) > 0 && !isFree && (
-                            <div className={`${styles.field} ${styles['field--full']}`} style={{
-                                background: 'rgba(245, 158, 11, 0.1)',
-                                border: '1px solid rgba(245, 158, 11, 0.3)',
-                                borderRadius: '8px',
-                                padding: '12px 16px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: '10px'
-                            }}>
-                                <div>
-                                    <span style={{ color: 'var(--admin-accent)', fontWeight: 'var(--font-weight-bold)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><Tag size={14} aria-hidden="true" /> شهریه نهایی دوره با تخفیف: </span>
-                                    <strong className={styles.responsiveTextLg} style={{ color: 'var(--color-card-text)', margin: '0 4px' }}>
-                                        {Math.round(Number(price) * (1 - Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان
-                                    </strong>
-                                </div>
-                                <span className={styles.responsiveTextSm} style={{ color: 'var(--color-success-light)' }}>
-                                    سود دانشجو: {Math.round(Number(price) * (Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان ({discountPercent}٪)
-                                </span>
+                        <div className={styles.formGrid}>
+                            {/* ── عنوان ─────────────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="cf-title">
+                                    عنوان دوره <span className={styles.required}>*</span>
+                                </label>
+                                <input
+                                    id="cf-title"
+                                    type="text"
+                                    className={styles.input}
+                                    value={title}
+                                    onChange={(e) => setTitle(e.target.value)}
+                                    placeholder="مثال: دوره کامل React"
+                                    disabled={saving}
+                                    required
+                                />
                             </div>
-                        )}
 
-                        {/* ── لینک تیزر ───────────────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="cf-teaser">لینک ویدیو تیزر</label>
-                            <input
-                                id="cf-teaser"
-                                type="text"
-                                className={styles.input}
-                                value={teaserUrl}
-                                onChange={(e) => setTeaserUrl(e.target.value)}
-                                placeholder="https://..."
-                                dir="ltr"
-                                disabled={saving}
-                            />
-                        </div>
+                            {/* ── اسلاگ ────────────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="cf-slug">
+                                    اسلاگ (Slug) <span className={styles.required}>*</span>
+                                </label>
+                                <input
+                                    id="cf-slug"
+                                    type="text"
+                                    className={styles.input}
+                                    value={slug}
+                                    onChange={(e) => setSlug(e.target.value)}
+                                    placeholder="course-slug"
+                                    dir="ltr"
+                                    disabled={saving}
+                                />
+                                <span className={styles.hint}>اسلاگ منحصربه‌فرد و به حروف لاتین یا فارسی کوچک.</span>
+                            </div>
 
-                        {/* ── لینک گروه تلگرام ──────────────────────── */}
-                        <div className={styles.field}>
-                            <label htmlFor="cf-telegram">لینک گروه تلگرام دوره (مخصوص دانشجویان)</label>
-                            <input
-                                id="cf-telegram"
-                                type="text"
-                                className={styles.input}
-                                value={telegramLink}
-                                onChange={(e) => setTelegramLink(e.target.value)}
-                                placeholder="https://t.me/joinchat/... یا https://t.me/..."
-                                dir="ltr"
-                                disabled={saving}
-                            />
-                        </div>
+                            {/* ── لینک تیزر ───────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="cf-teaser">لینک ویدیو تیزر</label>
+                                <input
+                                    id="cf-teaser"
+                                    type="text"
+                                    className={styles.input}
+                                    value={teaserUrl}
+                                    onChange={(e) => setTeaserUrl(e.target.value)}
+                                    placeholder="https://..."
+                                    dir="ltr"
+                                    disabled={saving}
+                                />
+                            </div>
 
-                        {/* ── رایگان / فصل‌بندی ────────────────────────── */}
-                        <div className={styles.field}>
-                            <label>تنظیمات دوره</label>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                                <div className={styles.toggleRow}>
-                                    <label className={styles.toggleLabel} htmlFor="cf-isFree">
+                            {/* ── لینک گروه تلگرام ──────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="cf-telegram">لینک گروه تلگرام دوره (مخصوص دانشجویان)</label>
+                                <input
+                                    id="cf-telegram"
+                                    type="text"
+                                    className={styles.input}
+                                    value={telegramLink}
+                                    onChange={(e) => setTelegramLink(e.target.value)}
+                                    placeholder="https://t.me/joinchat/... یا https://t.me/..."
+                                    dir="ltr"
+                                    disabled={saving}
+                                />
+                            </div>
+
+                            {/* ── رایگان / فصل‌بندی ────────────────────────── */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label>تنظیمات دوره</label>
+                                <div className={styles.toggleGroup}>
+                                    <label
+                                        htmlFor="cf-isFree"
+                                        className={`${styles.toggleRow} ${saving ? styles['toggleRow--disabled'] : ''}`}
+                                    >
                                         <input
                                             id="cf-isFree"
                                             type="checkbox"
                                             className={styles.toggleInput}
                                             checked={isFree}
-                                            onChange={(e) => setIsFree(e.target.checked)}
+                                            onChange={(e) => !saving && setIsFree(e.target.checked)}
                                             disabled={saving}
                                         />
                                         <span className={styles.toggleTrack} />
+                                        <span className={styles.toggleLabelText}>
+                                            {isFree ? <CheckCircle2 size={15} aria-hidden="true" /> : <XCircle size={15} aria-hidden="true" />}
+                                            دوره رایگان است
+                                        </span>
                                     </label>
-                                    <span>دوره رایگان است</span>
-                                </div>
-                                <div className={styles.toggleRow}>
-                                    <label className={styles.toggleLabel} htmlFor="cf-isChaptered">
+                                    <label
+                                        htmlFor="cf-isChaptered"
+                                        className={`${styles.toggleRow} ${styles['toggleRow--accent']} ${saving ? styles['toggleRow--disabled'] : ''}`}
+                                    >
                                         <input
                                             id="cf-isChaptered"
                                             type="checkbox"
                                             className={styles.toggleInput}
                                             checked={isChaptered}
-                                            onChange={(e) => setIsChaptered(e.target.checked)}
+                                            onChange={(e) => !saving && setIsChaptered(e.target.checked)}
                                             disabled={saving}
                                         />
                                         <span className={styles.toggleTrack} />
+                                        <span className={styles.toggleLabelText}>
+                                            <Layers size={15} aria-hidden="true" />
+                                            دوره فصل‌بندی دارد (Chaptered)
+                                        </span>
                                     </label>
-                                    <span>دوره فصل‌بندی دارد (Chaptered)</span>
                                 </div>
                             </div>
                         </div>
+                    </section>
 
-                        {/* ── توضیحات کوتاه ────────────────────────────── */}
-                        <div className={`${styles.field} ${styles['field--full']}`}>
-                            <label htmlFor="cf-desc">توضیحات (Rich Text)</label>
-                            <textarea
-                                id="cf-desc"
-                                className={styles.textarea}
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                placeholder="توضیح کلی دوره برای نمایش در صفحه دوره..."
-                                disabled={saving}
-                                rows={3}
-                            />
-                            <span className={styles.hint}>متن ساده یا چند پاراگراف. هر خط به یک پاراگراف تبدیل می‌شود.</span>
-                        </div>
-
-                        {/* ── محتوا با TinyMCE ──────────────────────────── */}
-                        <div className={`${styles.field} ${styles['field--full']}`}>
-                            <label>محتوای کامل دوره (ویرایشگر بصری)</label>
-                            {isMounted ? (
-                                <Editor
-                                    tinymceScriptSrc="/tinymce/tinymce.min.js"
-                                    onInit={(_evt, editor) => (editorRef.current = editor)}
-                                    initialValue={course?.content || content || ''}
-                                    init={{
-                                        height: 480,
-                                        menubar: false,
-                                        license_key: 'gpl',
-                                        language: 'fa',
-                                        language_url: '/tinymce/langs/fa.js',
-                                        directionality: 'rtl',
-                                        plugins: [
-                                            'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
-                                            'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
-                                            'insertdatetime', 'media', 'table', 'help', 'wordcount',
-                                        ],
-                                        toolbar:
-                                            'undo redo | blocks | ' +
-                                            'bold italic forecolor | alignright aligncenter alignleft alignjustify | ' +
-                                            'bullist numlist outdent indent | ' +
-                                            'table link image media | code preview fullscreen | removeformat',
-                                        content_style:
-                                            'body { font-family:tahoma,arial,sans-serif; font-size:14px; direction: rtl; text-align: right; }',
-                                    }}
-                                />
-                            ) : (
-                                <div style={{ height: 480, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-primary)' }}>
-                                    در حال بارگذاری ویرایشگر...
-                                </div>
-                            )}
-                            <span className={styles.hint}>
-                                محتوای کامل دوره، معرفی مدرس، پیش‌نیازها و هر اطلاعات تکمیلی دیگر.
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۲: قیمت‌گذاری و تخفیف
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <Tag size={18} aria-hidden="true" />
                             </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>قیمت‌گذاری و تخفیف</h2>
+                                <p className={styles.sectionSubtitle}>شهریه اصلی دوره، درصد تخفیف و مهلت زمان انقضا</p>
+                            </div>
                         </div>
 
-                        {/* ── آپلود رسانه ──────────────────────────────── */}
-                        <div className={`${styles.field} ${styles['field--full']}`}>
-                            <label>رسانه دوره (تصویر / ویدیو)</label>
-
-                            {/* Preview grid */}
-                            {(existingMedia.length > 0 || newFiles.length > 0) && (
-                                <div className={styles.imagePreviewGrid}>
-                                    {existingMedia.map((m) => (
-                                        <div key={m.documentId} className={styles.imagePreviewItem}>
-                                            <img src={m.url} alt={m.name} />
-                                            <button
-                                                type="button"
-                                                className={styles.imagePreviewItem__remove}
-                                                onClick={() =>
-                                                    setExistingMedia((prev) =>
-                                                        prev.filter((x) => x.documentId !== m.documentId)
-                                                    )
-                                                }
-                                                disabled={saving}
-                                            >
-                                                ×
-                                            </button>
-                                        </div>
-                                    ))}
-                                    {newFiles.map((f, i) => (
-                                        <div key={i} className={styles.imagePreviewItem}>
-                                            <img src={f.preview} alt="new" />
-                                            <button
-                                                type="button"
-                                                className={styles.imagePreviewItem__remove}
-                                                onClick={() => setNewFiles((prev) => prev.filter((_, j) => j !== i))}
-                                                disabled={saving}
-                                            >
-                                                ×
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* Drop zone */}
-                            <div
-                                className={`${styles.imageUploadZone} ${isDragging ? styles['imageUploadZone--drag'] : ''}`}
-                                onClick={() => fileInputRef.current?.click()}
-                                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                                onDragLeave={() => setIsDragging(false)}
-                                onDrop={handleDrop}
-                                role="button"
-                                tabIndex={0}
-                                aria-label="آپلود رسانه"
-                            >
-                                <ImageIcon size={28} className={styles.uploadIcon} aria-hidden="true" />
-                                <p>برای آپلود کلیک کنید یا فایل را اینجا بکشید</p>
-                                <p style={{ opacity: 0.55, fontSize: 'var(--font-xs)' }}>تصویر یا ویدیو</p>
+                        <div className={styles.formGrid}>
+                            {/* ── قیمت ─────────────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="cf-price">
+                                    قیمت اصلی (تومان) <span className={styles.required}>*</span>
+                                </label>
                                 <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    multiple
-                                    accept="image/*,video/*"
-                                    onChange={handleFileChange}
+                                    id="cf-price"
+                                    type="number"
+                                    min="0"
+                                    className={styles.input}
+                                    value={price}
+                                    onChange={(e) => setPrice(e.target.value)}
+                                    placeholder="0"
+                                    dir="ltr"
                                     disabled={saving}
                                 />
                             </div>
+
+                            {/* ── درصد تخفیف ─────────────────────────────────── */}
+                            <div className={styles.field}>
+                                <label htmlFor="cf-discount">
+                                    درصد تخفیف (٪)
+                                </label>
+                                <input
+                                    id="cf-discount"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    className={styles.input}
+                                    value={discountPercent}
+                                    onChange={(e) => setDiscountPercent(e.target.value)}
+                                    placeholder="مثلاً: 20"
+                                    dir="ltr"
+                                    disabled={saving}
+                                />
+                                <span className={styles.hint}>عددی بین ۰ تا ۱۰۰ درصد.</span>
+                            </div>
+
+                            {/* ── مهلت زمان تخفیف ───────────────────────────── */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label htmlFor="cf-discount-until">
+                                    مهلت زمان تخفیف (انقضا)
+                                </label>
+                                <input
+                                    id="cf-discount-until"
+                                    type="datetime-local"
+                                    className={styles.input}
+                                    value={discountUntil}
+                                    onChange={(e) => setDiscountUntil(e.target.value)}
+                                    dir="ltr"
+                                    disabled={saving}
+                                />
+                                <div className={styles.quickChips}>
+                                    <button type="button" onClick={() => setQuickDays(3)} className={styles.quickChip}>+۳ روز</button>
+                                    <button type="button" onClick={() => setQuickDays(5)} className={styles.quickChip}>+۵ روز</button>
+                                    <button type="button" onClick={() => setQuickDays(7)} className={styles.quickChip}>+۷ روز</button>
+                                    <button type="button" onClick={() => setQuickDays(30)} className={styles.quickChip}>+۱ ماه</button>
+                                    {discountUntil && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setDiscountUntil('')}
+                                            className={`${styles.quickChip} ${styles['quickChip--danger']}`}
+                                        >
+                                            پاک کردن
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* ── محاسبه زنده تخفیف ────────────────────────── */}
+                            {Number(price) > 0 && Number(discountPercent) > 0 && !isFree && (
+                                <div className={`${styles.discountPreview} ${styles['field--full']}`}>
+                                    <div className={styles.discountPreview__main}>
+                                        <span className={styles.discountPreview__label}>
+                                            <Tag size={14} aria-hidden="true" />
+                                            شهریه نهایی دوره با تخفیف:
+                                        </span>
+                                        <strong className={styles.discountPreview__price}>
+                                            {Math.round(Number(price) * (1 - Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان
+                                        </strong>
+                                    </div>
+                                    <span className={styles.discountPreview__saving}>
+                                        <Sparkles size={13} aria-hidden="true" />
+                                        سود دانشجو: {Math.round(Number(price) * (Number(discountPercent) / 100)).toLocaleString('fa-IR')} تومان ({Number(discountPercent).toLocaleString('fa-IR')}٪)
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۳: رسانه دوره
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <ImageIcon size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>رسانه دوره</h2>
+                                <p className={styles.sectionSubtitle}>آپلود تصویر کاور و فایل‌های رسانه‌ای دوره</p>
+                            </div>
                         </div>
 
-                        {/* ══════════════════════════════════════════════════════
-                         * Chapters (isChaptered = true)
-                         * ══════════════════════════════════════════════════════ */}
-                        {isChaptered && (
-                            <>
-                                <div className={styles.sectionTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <Layers size={18} aria-hidden="true" /> فصل‌های دوره
-                                </div>
+                        <div className={styles.formGrid}>
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label>تصاویر و ویدیوهای دوره</label>
 
-                                <div className={styles.repeatableList}>
-                                    {chapters.length === 0 && (
-                                        <p className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
-                                            هنوز فصلی اضافه نشده. با دکمه زیر اولین فصل را بسازید.
-                                        </p>
-                                    )}
-                                    {chapters.map((ch, idx) => (
-                                        <ChapterCard
-                                            key={ch._key ?? idx}
-                                            chapter={ch}
-                                            index={idx}
-                                            onChange={(updated) => updateChapter(idx, updated)}
-                                            onRemove={() => removeChapter(idx)}
+                                {/* Preview grid */}
+                                {(existingMedia.length > 0 || newFiles.length > 0) && (
+                                    <div className={styles.imagePreviewGrid}>
+                                        {existingMedia.map((m) => (
+                                            <div key={m.documentId} className={styles.imagePreviewItem}>
+                                                <img src={m.url} alt={m.name} />
+                                                <button
+                                                    type="button"
+                                                    className={styles.imagePreviewItem__remove}
+                                                    onClick={() =>
+                                                        setExistingMedia((prev) =>
+                                                            prev.filter((x) => x.documentId !== m.documentId)
+                                                        )
+                                                    }
+                                                    title="حذف رسانه"
+                                                    aria-label="حذف رسانه"
+                                                    disabled={saving}
+                                                >
+                                                    <X size={12} aria-hidden="true" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        {newFiles.map((f, i) => (
+                                            <div key={i} className={styles.imagePreviewItem}>
+                                                <img src={f.preview} alt="new" />
+                                                <button
+                                                    type="button"
+                                                    className={styles.imagePreviewItem__remove}
+                                                    onClick={() => setNewFiles((prev) => prev.filter((_, j) => j !== i))}
+                                                    title="حذف رسانه"
+                                                    aria-label="حذف رسانه"
+                                                    disabled={saving}
+                                                >
+                                                    <X size={12} aria-hidden="true" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {/* Drop zone */}
+                                <div
+                                    className={`${styles.imageUploadZone} ${isDragging ? styles['imageUploadZone--drag'] : ''}`}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                                    onDragLeave={() => setIsDragging(false)}
+                                    onDrop={handleDrop}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label="آپلود رسانه"
+                                >
+                                    <span className={styles.uploadIcon}>
+                                        <UploadCloud size={26} aria-hidden="true" />
+                                    </span>
+                                    <p className={styles.uploadTitle}>برای آپلود کلیک کنید یا فایل را اینجا رها کنید</p>
+                                    <p className={styles.uploadHint}>فرمت‌های پشتیبانی‌شده: تصویر یا ویدیو</p>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        multiple
+                                        accept="image/*,video/*"
+                                        onChange={handleFileChange}
+                                        disabled={saving}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۴: توضیحات و محتوای دوره
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <FileText size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>توضیحات و محتوای دوره</h2>
+                                <p className={styles.sectionSubtitle}>توضیحات کوتاه و محتوای کامل دوره با ویرایشگر بصری</p>
+                            </div>
+                        </div>
+
+                        <div className={styles.formGrid}>
+                            {/* ── توضیحات کوتاه ────────────────────────────── */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label htmlFor="cf-desc">توضیحات (Rich Text)</label>
+                                <textarea
+                                    id="cf-desc"
+                                    className={`${styles.textarea} ${styles['textarea--compact']}`}
+                                    value={description}
+                                    onChange={(e) => setDescription(e.target.value)}
+                                    placeholder="توضیح کلی دوره برای نمایش در صفحه دوره..."
+                                    disabled={saving}
+                                    rows={3}
+                                />
+                                <span className={styles.hint}>متن ساده یا چند پاراگراف. هر خط به یک پاراگراف تبدیل می‌شود.</span>
+                            </div>
+
+                            {/* ── محتوا با TinyMCE ──────────────────────────── */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label>محتوای کامل دوره (ویرایشگر بصری)</label>
+                                {isMounted ? (
+                                    <Editor
+                                        tinymceScriptSrc="/tinymce/tinymce.min.js"
+                                        onInit={(_evt, editor) => (editorRef.current = editor)}
+                                        initialValue={course?.content || content || ''}
+                                        init={{
+                                            height: 480,
+                                            menubar: false,
+                                            license_key: 'gpl',
+                                            language: 'fa',
+                                            language_url: '/tinymce/langs/fa.js',
+                                            directionality: 'rtl',
+                                            plugins: [
+                                                'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
+                                                'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
+                                                'insertdatetime', 'media', 'table', 'help', 'wordcount',
+                                            ],
+                                            toolbar:
+                                                'undo redo | blocks | ' +
+                                                'bold italic forecolor | alignright aligncenter alignleft alignjustify | ' +
+                                                'bullist numlist outdent indent | ' +
+                                                'table link image media | code preview fullscreen | removeformat',
+                                            content_style:
+                                                'body { font-family:tahoma,arial,sans-serif; font-size:14px; direction: rtl; text-align: right; }',
+                                        }}
+                                    />
+                                ) : (
+                                    <div className={styles.editorPlaceholder}>
+                                        در حال بارگذاری ویرایشگر...
+                                    </div>
+                                )}
+                                <span className={styles.hint}>
+                                    محتوای کامل دوره، معرفی مدرس، پیش‌نیازها و هر اطلاعات تکمیلی دیگر.
+                                </span>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۵: فصل‌ها یا سرفصل‌های دوره
+                       ═══════════════════════════════════════════════════════════ */}
+                    {isChaptered ? (
+                        <section className={styles.formSection}>
+                            <div className={styles.sectionHeader}>
+                                <span className={styles.sectionIcon}>
+                                    <Layers size={18} aria-hidden="true" />
+                                </span>
+                                <div className={styles.sectionHeading}>
+                                    <h2 className={styles.sectionTitle}>فصل‌های دوره</h2>
+                                    <p className={styles.sectionSubtitle}>مدیریت فصل‌ها، قیمت هر فصل و جلسات زیرمجموعه</p>
+                                </div>
+                            </div>
+
+                            <div className={styles.repeatableList}>
+                                {chapters.length === 0 && (
+                                    <p className={styles.emptyHint}>
+                                        هنوز فصلی اضافه نشده. با دکمه زیر اولین فصل را بسازید.
+                                    </p>
+                                )}
+                                {chapters.map((ch, idx) => (
+                                    <ChapterCard
+                                        key={ch._key ?? idx}
+                                        chapter={ch}
+                                        index={idx}
+                                        onChange={(updated) => updateChapter(idx, updated)}
+                                        onRemove={() => removeChapter(idx)}
+                                        disabled={saving}
+                                    />
+                                ))}
+
+                                <button
+                                    type="button"
+                                    className={styles.btnAddChapter}
+                                    onClick={addChapter}
+                                    disabled={saving}
+                                >
+                                    <Plus size={15} aria-hidden="true" />
+                                    افزودن فصل جدید
+                                </button>
+                            </div>
+                        </section>
+                    ) : (
+                        <section className={styles.formSection}>
+                            <div className={styles.sectionHeader}>
+                                <span className={styles.sectionIcon}>
+                                    <List size={18} aria-hidden="true" />
+                                </span>
+                                <div className={styles.sectionHeading}>
+                                    <h2 className={styles.sectionTitle}>سرفصل‌های دوره (Curriculum)</h2>
+                                    <p className={styles.sectionSubtitle}>فهرست جلسات، لینک ویدیو، صوت و مدت زمان هر جلسه</p>
+                                </div>
+                            </div>
+
+                            <div className={styles.repeatableList}>
+                                {curriculum.length === 0 && (
+                                    <p className={styles.emptyHint}>
+                                        هنوز سرفصلی اضافه نشده است.
+                                    </p>
+                                )}
+                                <div className={styles.lessonsList}>
+                                    {curriculum.map((lesson, idx) => (
+                                        <LessonRow
+                                            key={lesson._key ?? idx}
+                                            lesson={lesson}
+                                            onChange={(updated) => updateCurriculumLesson(idx, updated)}
+                                            onRemove={() => removeCurriculumLesson(idx)}
                                             disabled={saving}
                                         />
                                     ))}
-
-                                    <button
-                                        type="button"
-                                        className={styles.btnAddChapter}
-                                        onClick={addChapter}
-                                        disabled={saving}
-                                    >
-                                        + افزودن فصل جدید
-                                    </button>
                                 </div>
-                            </>
-                        )}
-
-                        {/* ══════════════════════════════════════════════════════
-                         * Curriculum (isChaptered = false)
-                         * ══════════════════════════════════════════════════════ */}
-                        {!isChaptered && (
-                            <>
-                                <div className={styles.sectionTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <List size={18} aria-hidden="true" /> سرفصل‌های دوره (Curriculum)
-                                </div>
-
-                                <div className={styles.repeatableList}>
-                                    {curriculum.length === 0 && (
-                                        <p className={styles.responsiveTextSm} style={{ color: 'var(--color-text-primary)', opacity: 0.6, margin: 0 }}>
-                                            هنوز سرفصلی اضافه نشده.
-                                        </p>
-                                    )}
-                                    <div className={styles.lessonsList}>
-                                        {curriculum.map((lesson, idx) => (
-                                            <LessonRow
-                                                key={lesson._key ?? idx}
-                                                lesson={lesson}
-                                                onChange={(updated) => updateCurriculumLesson(idx, updated)}
-                                                onRemove={() => removeCurriculumLesson(idx)}
-                                                disabled={saving}
-                                            />
-                                        ))}
-                                    </div>
-                                    <button
-                                        type="button"
-                                        className={styles.btnAddLesson}
-                                        onClick={addCurriculumLesson}
-                                        disabled={saving}
-                                    >
-                                        + افزودن سرفصل
-                                    </button>
-                                </div>
-                            </>
-                        )}
-
-                    </div>
+                                <button
+                                    type="button"
+                                    className={styles.btnAddLesson}
+                                    onClick={addCurriculumLesson}
+                                    disabled={saving}
+                                >
+                                    <Plus size={15} aria-hidden="true" />
+                                    افزودن سرفصل
+                                </button>
+                            </div>
+                        </section>
+                    )}
 
                     {/* ── Form Actions ──────────────────────────────────── */}
                     <div className={styles.formActions}>
-                        {isEdit && (
+                        <div className={styles.formActions__primary}>
                             <AdminButton
                                 type="button"
-                                variant="danger"
-                                icon={Trash2}
-                                onClick={() => setConfirmDelete(true)}
-                                disabled={saving || deleting}
+                                variant="primary"
+                                icon={Send}
+                                loading={saving}
+                                onClick={() => handleSubmit(true)}
+                                disabled={saving}
                             >
-                                حذف دوره
+                                {saving ? 'در حال انتشار...' : 'انتشار دوره'}
                             </AdminButton>
+
+                            <AdminButton
+                                type="button"
+                                variant="secondary"
+                                icon={Save}
+                                loading={saving}
+                                onClick={() => handleSubmit(false)}
+                                disabled={saving}
+                            >
+                                {saving ? 'در حال ذخیره...' : 'ذخیره پیش‌نویس'}
+                            </AdminButton>
+                        </div>
+
+                        {isEdit && (
+                            <div className={styles.formActions__danger}>
+                                <AdminButton
+                                    type="button"
+                                    variant="danger"
+                                    icon={Trash2}
+                                    onClick={() => setConfirmDelete(true)}
+                                    disabled={saving || deleting}
+                                >
+                                    حذف دوره
+                                </AdminButton>
+                            </div>
                         )}
-
-                        <AdminButton
-                            type="button"
-                            variant="secondary"
-                            icon={Save}
-                            loading={saving}
-                            onClick={() => handleSubmit(false)}
-                            disabled={saving}
-                        >
-                            ذخیره پیش‌نویس
-                        </AdminButton>
-
-                        <AdminButton
-                            type="button"
-                            variant="primary"
-                            icon={Send}
-                            loading={saving}
-                            onClick={() => handleSubmit(true)}
-                            disabled={saving}
-                        >
-                            انتشار
-                        </AdminButton>
                     </div>
                 </form>
             </div>
@@ -948,19 +1064,17 @@ export default function CourseForm({ course = null }) {
                         <div className={styles.confirmBox__buttons}>
                             <button
                                 type="button"
-                                className={styles.responsiveTextSm}
+                                className={styles.confirmBox__cancel}
                                 onClick={() => setConfirmDelete(false)}
                                 disabled={deleting}
-                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: '1px solid rgba(0,0,0,0.2)', background: 'transparent', color: 'var(--color-text-primary)', cursor: 'pointer', fontFamily: 'inherit' }}
                             >
                                 انصراف
                             </button>
                             <button
                                 type="button"
-                                className={styles.responsiveTextSm}
+                                className={styles.confirmBox__confirm}
                                 onClick={handleDelete}
                                 disabled={deleting}
-                                style={{ padding: '0.6rem 1.5rem', borderRadius: 8, border: 'none', background: 'var(--color-error)', color: 'var(--color-white)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 'bold' }}
                             >
                                 {deleting ? 'در حال حذف...' : 'بله، حذف کن'}
                             </button>

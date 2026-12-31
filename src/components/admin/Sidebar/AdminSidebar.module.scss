@@ -191,6 +191,11 @@ $transition-speed: 0.2s;
             display: none;
         }
 
+        .sidebar__subnav {
+            margin-right: 0;
+            padding-right: 0;
+        }
+
         .sidebar__brand {
             position: fixed;
             top: 78px;

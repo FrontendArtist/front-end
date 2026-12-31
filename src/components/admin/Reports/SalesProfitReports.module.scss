@@ -377,9 +377,9 @@
 }
 
 .summaryTable {
-    @include admin-responsive-table-cards(880px, 500px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 880px) {
+    @include respond(md) {
         .primaryCell {
             max-width: none;
         }
@@ -391,9 +391,9 @@
 }
 
 .ordersTable {
-    @include admin-responsive-table-cards(1080px, 540px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 1080px) {
+    @include respond(md) {
         .numCell,
         .shippingCell {
             align-items: flex-end;
@@ -402,9 +402,9 @@
 }
 
 .linesTable {
-    @include admin-responsive-table-cards(960px, 520px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 960px) {
+    @include respond(md) {
         .rowIndexCell {
             width: auto;
             text-align: right;

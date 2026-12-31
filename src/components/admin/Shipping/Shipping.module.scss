@@ -34,9 +34,9 @@
 }
 
 .originsTable {
-    @include admin-responsive-table-cards(960px, 520px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 960px) {
+    @include respond(md) {
         .actionsRow {
             width: 100%;
 
@@ -48,9 +48,9 @@
 }
 
 .regionsTable {
-    @include admin-responsive-table-cards(780px, 480px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 780px) {
+    @include respond(md) {
         .actionsRow {
             width: 100%;
 

@@ -88,7 +88,7 @@ export default function NoorWithdrawalsList() {
                                 <td data-label="نوع" className={styles.nowrap}>{WITHDRAWAL_KINDS[w.kind] || w.kind}</td>
                                 <td data-label="نور" className={styles.amount}>{formatNumber(w.amountNoor)}</td>
                                 <td data-label="ریال" className={styles.amount}>{formatNumber(w.amountRial)}</td>
-                                <td data-label="ذی‌نفع" className={styles.mobileFullRow}>
+                                <td data-label="ذی‌نفع" >
                                     <div className={styles.beneficiary}>
                                         <span>{w.beneficiaryName}</span>
                                         {w.beneficiaryCardNumber && <bdi className={styles.ltr}>{w.beneficiaryCardNumber}</bdi>}

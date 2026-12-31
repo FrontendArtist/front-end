@@ -358,9 +358,9 @@ $border: fade(var(--color-primary), 20%);
 }
 
 .responsiveTable {
-  @include admin-responsive-table-cards(1020px, 540px);
+  @include admin-responsive-table-cards;
 
-  @container (max-width: 1020px) {
+  @include respond(md) {
     .description {
       max-width: none;
     }

@@ -173,9 +173,9 @@
 }
 
 .responsiveTable {
-    @include admin-responsive-table-cards(860px, 500px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 860px) {
+    @include respond(md) {
         tr.row--reply {
             background-color: fade(var(--color-indigo), 8%);
             border-right: 3px solid var(--color-indigo);
@@ -187,7 +187,7 @@
 
         td.contentCell {
             max-width: none;
-            flex-direction: column;
+
             align-items: stretch;
             gap: 6px;
         }
@@ -256,6 +256,7 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     overflow: hidden;
+    font-size: var(--font-xs);
 }
 
 .targetBadge {

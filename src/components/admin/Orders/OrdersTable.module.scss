@@ -74,9 +74,9 @@ $transition: 0.2s ease;
 
 
 .responsiveTable {
-    @include admin-responsive-table-cards(940px, 520px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 940px) {
+    @include respond(md) {
         td.expand_toggle_cell {
             width: auto;
             text-align: right;
@@ -95,6 +95,9 @@ $transition: 0.2s ease;
             td {
                 display: block;
                 padding: 0 !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+                background: transparent !important;
                 transform: none !important;
             }
         }

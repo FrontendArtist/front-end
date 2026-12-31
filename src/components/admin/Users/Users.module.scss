@@ -92,9 +92,9 @@
  * سلول‌های جدول کاربران
  * ───────────────────────────────────────────────────────────────────────────── */
 .responsiveTable {
-    @include admin-responsive-table-cards(1040px, 540px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 1040px) {
+    @include respond(md) {
         .checkboxCol {
             width: auto;
             text-align: right;

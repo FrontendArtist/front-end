@@ -486,12 +486,17 @@ $gold: var(--color-gold);
 
 .tableHost {
     width: 100%;
+    max-width: 100%;
     min-width: 0;
-    container-type: inline-size;
+    overflow-x: auto;
+
+    @include respond(md) {
+        overflow-x: visible;
+    }
 }
 
 .table {
-    @include admin-responsive-table-cards(840px, 480px);
+    @include admin-responsive-table-cards;
     width: 100%;
     min-width: 800px;
     border-collapse: separate;
@@ -536,7 +541,7 @@ $gold: var(--color-gold);
         }
     }
 
-    @container (max-width: 840px) {
+    @include respond(md) {
         min-width: 0;
 
         tr.row {

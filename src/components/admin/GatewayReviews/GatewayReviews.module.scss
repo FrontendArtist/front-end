@@ -296,15 +296,20 @@ $transition: 0.2s ease;
 
 .tableHost {
     width: 100%;
+    max-width: 100%;
     min-width: 0;
-    container-type: inline-size;
+    overflow-x: auto;
+
+    @include respond(md) {
+        overflow-x: visible;
+    }
 }
 
 .listTable {
-    @include admin-responsive-table-cards(1040px, 540px);
+    @include admin-responsive-table-cards;
     min-width: 880px;
 
-    @container (max-width: 1040px) {
+    @include respond(md) {
         min-width: 0;
 
         tr.row {

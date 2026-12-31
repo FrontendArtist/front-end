@@ -1357,9 +1357,9 @@
 }
 
 .responsiveTable {
-    @include admin-responsive-table-cards(880px, 500px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 880px) {
+    @include respond(md) {
 
         .thumbnail,
         .thumbnailPlaceholder {
@@ -1370,7 +1370,7 @@
 }
 
 .actions {
-    @include admin-responsive-actions(880px);
+    @include admin-responsive-actions;
 }
 
 .btnRemoveSpec {

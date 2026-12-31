@@ -27,17 +27,7 @@
     }
 }
 
-@mixin admin-responsive-actions($at: 860px) {
-    @container (max-width: #{$at}) {
-        width: 100%;
-        flex-wrap: wrap;
-        gap: 8px;
-
-        > * {
-            flex: 1 1 auto;
-        }
-    }
-
+@mixin admin-responsive-actions {
     @include respond(md) {
         width: 100%;
         flex-wrap: wrap;
@@ -49,7 +39,8 @@
     }
 }
 
-@mixin admin-responsive-table-cards($card-at: 860px, $single-col-at: 520px) {
+@mixin admin-responsive-table-cards {
+    $self: &;
     border-spacing: 0 10px;
 
     th {
@@ -70,24 +61,25 @@
         }
     }
 
-    @container (max-width: #{$card-at}) {
+    @include respond(md) {
         display: block;
         width: 100%;
         min-width: 0;
         border-spacing: 0;
+        border-collapse: collapse;
 
-        thead {
+        > thead {
             display: none;
         }
 
-        tbody {
+        > tbody {
             display: flex;
             flex-direction: column;
             gap: 12px;
             width: 100%;
         }
 
-        tr {
+        > tbody > tr {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 12px 14px;
@@ -95,9 +87,10 @@
             border-radius: var(--admin-radius-lg);
             background: var(--admin-surface);
             border: 1px solid var(--admin-line);
+            box-sizing: border-box;
         }
 
-        tr:has(> td[colspan]) {
+        > tbody > tr:has(> td[colspan]) {
             display: block;
             padding: 0;
             background: transparent;
@@ -108,33 +101,47 @@
             }
         }
 
-        tbody tr:hover td {
-            background: transparent;
-        }
-
-        td,
-        td:first-child,
-        td:last-child {
+        // Specificity (0,2,3)–(0,4,3) intentionally beats AdminShared .table td,
+        // td:first-child, td:last-child, tbody tr:hover td, and per-table .row:hover td
+        // regardless of CSS Module import/bundle order.
+        @at-root #{$self}#{$self} > tbody > tr > td,
+        #{$self}#{$self} > tbody > tr > td:first-child,
+        #{$self}#{$self} > tbody > tr > td:last-child,
+        #{$self}#{$self} > tbody > tr:hover > td,
+        #{$self}#{$self} > tbody > tr:hover > td:first-child,
+        #{$self}#{$self} > tbody > tr:hover > td:last-child,
+        #{$self}#{$self} > tbody > tr:focus-visible > td,
+        #{$self}#{$self} > tbody > tr:focus-visible > td:first-child,
+        #{$self}#{$self} > tbody > tr:focus-visible > td:last-child,
+        #{$self}#{$self} > tbody > tr:focus-within > td,
+        #{$self}#{$self} > tbody > tr:focus-within > td:first-child,
+        #{$self}#{$self} > tbody > tr:focus-within > td:last-child,
+        #{$self}#{$self} > tbody > tr > td:hover {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
             padding: 0;
-            border: none;
+            margin: 0;
+            border: 0;
             border-radius: 0;
             background: transparent;
+            background-color: transparent;
+            box-shadow: none;
+            outline: none;
+            transition: none;
             min-width: 0;
             direction: rtl;
             text-align: right;
             overflow-wrap: anywhere;
         }
 
-        td > * {
+        @at-root #{$self}#{$self} > tbody > tr > td > * {
             min-width: 0;
             max-width: 100%;
         }
 
-        td[data-label]::before {
+        @at-root #{$self}#{$self} > tbody > tr > td[data-label]::before {
             content: attr(data-label);
             font-size: var(--font-xs);
             font-weight: var(--font-weight-medium);
@@ -142,26 +149,43 @@
             flex-shrink: 0;
         }
 
-        td.mobileFullCell {
+        @at-root #{$self}#{$self} > tbody > tr > td.mobileFullCell,
+        #{$self}#{$self} > tbody > tr:hover > td.mobileFullCell,
+        #{$self}#{$self} > tbody > tr:focus-visible > td.mobileFullCell,
+        #{$self}#{$self} > tbody > tr:focus-within > td.mobileFullCell {
             grid-column: 1 / -1;
             order: -1;
             display: block;
-            padding-bottom: 10px;
+            padding: 0 0 10px;
+            border: 0;
             border-bottom: 1px solid var(--admin-line);
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
 
             &::before {
                 content: none;
             }
         }
 
-        td.mobileFullRow {
+        @at-root #{$self}#{$self} > tbody > tr > td.mobileFullRow,
+        #{$self}#{$self} > tbody > tr:hover > td.mobileFullRow,
+        #{$self}#{$self} > tbody > tr:focus-visible > td.mobileFullRow,
+        #{$self}#{$self} > tbody > tr:focus-within > td.mobileFullRow {
             grid-column: 1 / -1;
         }
 
-        td.mobileActionsCell {
+        @at-root #{$self}#{$self} > tbody > tr > td.mobileActionsCell,
+        #{$self}#{$self} > tbody > tr:hover > td.mobileActionsCell,
+        #{$self}#{$self} > tbody > tr:focus-visible > td.mobileActionsCell,
+        #{$self}#{$self} > tbody > tr:focus-within > td.mobileActionsCell {
             grid-column: 1 / -1;
-            padding-top: 12px;
+            padding: 12px 0 0;
+            border: 0;
             border-top: 1px solid var(--admin-line);
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
             justify-content: flex-start;
 
             &::before {
@@ -173,13 +197,16 @@
             }
         }
 
-        td.mobileHideCell {
+        @at-root #{$self}#{$self} > tbody > tr > td.mobileHideCell,
+        #{$self}#{$self} > tbody > tr:hover > td.mobileHideCell,
+        #{$self}#{$self} > tbody > tr:focus-visible > td.mobileHideCell,
+        #{$self}#{$self} > tbody > tr:focus-within > td.mobileHideCell {
             display: none;
         }
     }
 
-    @container (max-width: #{$single-col-at}) {
-        tr {
+    @include respond(sm) {
+        > tbody > tr {
             grid-template-columns: 1fr;
             padding: 14px;
             gap: 12px;

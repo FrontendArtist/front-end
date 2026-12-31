@@ -1,6 +1,8 @@
 @use '@/styles/base/mixins' as *;
 
 .sortCard {
+    width: 100%;
+    min-width: 0;
     background-color: var(--admin-surface);
     border: 1px solid var(--admin-line);
     border-radius: var(--admin-radius-lg);
@@ -9,8 +11,12 @@
     flex-direction: column;
     gap: 1rem;
 
-    @include respond(sm) {
+    @include respond(md) {
         padding: 1rem;
+    }
+
+    @include respond(sm) {
+        padding: 0.85rem;
     }
 }
 
@@ -55,9 +61,27 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 0.75rem;
+    min-width: 0;
+
+    @include respond(lg) {
+        width: 100%;
+    }
 
     @include respond(md) {
+        flex-direction: column;
+        align-items: stretch;
         width: 100%;
+    }
+}
+
+.toolbarSearch {
+    flex: 1 1 240px;
+    min-width: 0;
+
+    @include respond(md) {
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: 100%;
     }
 }
 
@@ -66,6 +90,14 @@
     align-items: center;
     gap: 0.5rem;
     flex-wrap: wrap;
+
+    @include respond(md) {
+        width: 100%;
+
+        > * {
+            flex: 1 1 auto;
+        }
+    }
 }
 
 .hintBanner {
@@ -114,13 +146,15 @@
 
 .row {
     display: grid;
-    grid-template-columns: auto auto auto 1fr auto auto;
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "handle rank thumb info badges actions";
     align-items: center;
     gap: 0.85rem;
     padding: 0.7rem 0.9rem;
     border-radius: var(--admin-radius);
     background-color: var(--admin-surface-subtle);
     border: 1px solid var(--admin-line);
+    min-width: 0;
     transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease, opacity 0.16s ease;
 
     &:hover {
@@ -128,13 +162,33 @@
         border-color: var(--admin-line-strong);
     }
 
+    @include respond(lg) {
+        grid-template-columns: auto auto auto minmax(0, 1fr);
+        grid-template-areas:
+            "handle rank thumb info"
+            "badges badges actions actions";
+        gap: 0.65rem 0.75rem;
+    }
+
     @include respond(md) {
-        grid-template-columns: auto auto 1fr auto;
-        row-gap: 0.6rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 0.5rem;
+        row-gap: 0;
+        padding: 0.75rem;
+
+        &::before {
+            content: '';
+            flex: 0 0 100%;
+            height: 0;
+            order: 1;
+        }
     }
 
     @include respond(sm) {
-        grid-template-columns: auto 1fr;
+        padding: 0.7rem;
+        column-gap: 0.45rem;
     }
 }
 
@@ -154,6 +208,7 @@
 }
 
 .dragHandle {
+    grid-area: handle;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -167,6 +222,13 @@
     &:active {
         cursor: grabbing;
     }
+
+    @include respond(md) {
+        order: 0;
+        width: auto;
+        height: auto;
+        padding: 2px;
+    }
 }
 
 .dragHandleDisabled {
@@ -175,9 +237,16 @@
 }
 
 .rankBox {
+    grid-area: rank;
     display: flex;
     align-items: center;
     gap: 0.35rem;
+    flex-shrink: 0;
+
+    @include respond(md) {
+        order: 0;
+        width: fit-content;
+    }
 }
 
 .rankInput {
@@ -198,12 +267,18 @@
         box-shadow: 0 0 0 2px color-mix(in srgb, var(--admin-accent) 22%, transparent);
     }
 
+    @include respond(md) {
+        width: 48px;
+    }
+
     @include respond(sm) {
+        width: 44px;
         font-size: var(--font-xs);
     }
 }
 
 .thumbWrap {
+    grid-area: thumb;
     width: 48px;
     height: 48px;
     border-radius: var(--admin-radius-sm);
@@ -216,7 +291,16 @@
     flex-shrink: 0;
 
     @include respond(md) {
-        display: none;
+        order: 0;
+        width: 42px;
+        height: 42px;
+    }
+
+    @include respond(sm) {
+        order: 2;
+        width: 42px;
+        height: 42px;
+        margin-top: 0.55rem;
     }
 }
 
@@ -231,10 +315,23 @@
 }
 
 .info {
+    grid-area: info;
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+
+    @include respond(md) {
+        order: 0;
+        flex: 1 1 0;
+    }
+
+    @include respond(sm) {
+        order: 3;
+        flex: 1 1 0;
+        min-width: 0;
+        margin-top: 0.55rem;
+    }
 }
 
 .titleLink {
@@ -248,6 +345,14 @@
 
     &:hover {
         color: var(--color-title-hover);
+    }
+
+    @include respond(lg) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
     }
 
     @include respond(sm) {
@@ -271,24 +376,48 @@
 }
 
 .badges {
+    grid-area: badges;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.4rem;
+    min-width: 0;
+
+    @include respond(md) {
+        order: 2;
+        flex: 1 1 auto;
+        margin-top: 0.6rem;
+    }
 
     @include respond(sm) {
-        grid-column: 1 / -1;
+        order: 4;
+        flex: 1 1 100%;
+        margin-top: 0.5rem;
     }
 }
 
 .moveActions {
+    grid-area: actions;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.3rem;
+    flex-shrink: 0;
+
+    @include respond(lg) {
+        justify-self: end;
+    }
+
+    @include respond(md) {
+        order: 2;
+        flex: 0 0 auto;
+        margin-inline-start: auto;
+        margin-top: 0.6rem;
+    }
 
     @include respond(sm) {
-        grid-column: 1 / -1;
-        justify-content: flex-end;
+        order: 0;
+        margin-top: 0;
     }
 }
 
@@ -342,6 +471,12 @@
     flex-direction: column;
     gap: 0.5rem;
     z-index: 60;
+
+    @include respond(sm) {
+        left: 1rem;
+        right: 1rem;
+        bottom: 1rem;
+    }
 }
 
 .toast {

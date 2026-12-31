@@ -8,8 +8,21 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Editor } from '@tinymce/tinymce-react';
-import { CheckCircle2, XCircle, Info, Save, FileText } from 'lucide-react';
-import AdminBadge from '../Shared/AdminBadge';
+import {
+    CheckCircle2,
+    XCircle,
+    Info,
+    Check,
+    Save,
+    Send,
+    FileText,
+    BookOpen,
+    Image as ImageIcon,
+    UploadCloud,
+    FolderTree,
+    Sparkles,
+    X,
+} from 'lucide-react';
 import AdminButton from '../Shared/AdminButton';
 import { uploadMedia } from '@/lib/client/admin/mediaClient';
 import { createArticle, updateArticle } from '@/lib/client/admin/articlesClient';
@@ -41,9 +54,7 @@ const TOAST_ICONS = {
 // ─────────────────────────────────────────────────────────────────────────────
 // MultiSelect Helper Component
 // ─────────────────────────────────────────────────────────────────────────────
-function MultiSelect({ label, options, selectedIds, onChange, required }) {
-    const [isOpen, setIsOpen] = useState(false);
-
+function MultiSelect({ label, options, selectedIds, onChange, required, placeholder }) {
     const toggleOption = (id) => {
         if (selectedIds.includes(id)) {
             onChange(selectedIds.filter((x) => x !== id));
@@ -57,38 +68,32 @@ function MultiSelect({ label, options, selectedIds, onChange, required }) {
     return (
         <div className={styles.field}>
             <label>
-                {required && <span className={styles.required}>*</span>}
                 {label}
+                {required && <span className={styles.required}>*</span>}
             </label>
             <div className={styles.multiSelect}>
-                <div
-                    className={styles.multiSelect__list}
-                    onClick={() => setIsOpen(!isOpen)}
-                >
-                    {selectedItems.length === 0 ? (
-                        <span className={styles.responsiveTextSm} style={{ opacity: 0.5, padding: '0.2rem' }}>
-                            انتخاب کنید...
-                        </span>
-                    ) : (
-                        selectedItems.map((item) => (
+                {selectedItems.length > 0 && (
+                    <div className={styles.multiSelect__list}>
+                        {selectedItems.map((item) => (
                             <span key={item.documentId} className={styles.multiSelect__tag}>
                                 {item.title || item.name}
                                 <button
                                     type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        toggleOption(item.documentId);
-                                    }}
+                                    onClick={() => toggleOption(item.documentId)}
+                                    aria-label="حذف"
                                 >
                                     ×
                                 </button>
                             </span>
-                        ))
-                    )}
-                </div>
+                        ))}
+                    </div>
+                )}
 
-                {isOpen && (
-                    <div className={styles.multiSelect__options}>
+                {options.length > 0 ? (
+                    <div
+                        className={styles.multiSelect__options}
+                        style={{ marginTop: selectedItems.length ? '0.45rem' : 0 }}
+                    >
                         {options.map((opt) => {
                             const isSelected = selectedIds.includes(opt.documentId);
                             return (
@@ -98,11 +103,13 @@ function MultiSelect({ label, options, selectedIds, onChange, required }) {
                                     className={`${styles.multiSelect__option} ${isSelected ? styles['multiSelect__option--selected'] : ''}`}
                                     onClick={() => toggleOption(opt.documentId)}
                                 >
-                                    {opt.title || opt.name}
+                                    {isSelected && <Check size={14} aria-hidden="true" />} {opt.title || opt.name}
                                 </button>
                             );
                         })}
                     </div>
+                ) : (
+                    <p className={styles.hint}>{placeholder || 'داده‌ای برای انتخاب وجود ندارد.'}</p>
                 )}
             </div>
         </div>
@@ -257,242 +264,344 @@ export default function ArticleForm({
     // ── Render ─────────────────────────────────────────────────────────────
     return (
         <>
-            <form className={styles.formWrapper} onSubmit={(e) => e.preventDefault()}>
-                <div className={styles.formGrid}>
+            <div className={styles.formWrapper}>
+                <form className={styles.formStack} onSubmit={(e) => e.preventDefault()} noValidate>
 
-                    {/* Title */}
-                    <div className={styles.field}>
-                        <label htmlFor="title">
-                            <span className={styles.required}>*</span> عنوان مقاله
-                        </label>
-                        <input
-                            id="title"
-                            className={styles.input}
-                            value={title}
-                            onChange={(e) => setTitle(e.target.value)}
-                            placeholder="مثلا: راهنمای خرید قهوه"
-                        />
-                    </div>
-
-                    {/* Slug */}
-                    <div className={styles.field}>
-                        <label htmlFor="slug">
-                            <span className={styles.required}>*</span> اسلاگ (آدرس URL)
-                        </label>
-                        <input
-                            id="slug"
-                            className={styles.input}
-                            value={slug}
-                            onChange={(e) => setSlug(e.target.value)}
-                            placeholder="مثلا: coffee-buying-guide"
-                            style={{ direction: 'ltr', textAlign: 'left' }}
-                        />
-                        <span className={styles.hint}>
-                            باید یکتای انگلیسی/انگلیسی-فارسی بدون خط فاصله اضافه باشد
-                        </span>
-                    </div>
-
-                    {/* Excerpt */}
-                    <div className={`${styles.field} ${styles['field--full']}`}>
-                        <label htmlFor="excerpt">خلاصه (Excerpt)</label>
-                        <textarea
-                            id="excerpt"
-                            className={styles.textarea}
-                            style={{ minHeight: '80px' }}
-                            value={excerpt}
-                            onChange={(e) => setExcerpt(e.target.value)}
-                            placeholder="توضیح کوتاه در مورد مقاله..."
-                        />
-                    </div>
-
-                    {/* Content (TinyMCE) */}
-                    <div className={`${styles.field} ${styles['field--full']}`}>
-                        <label>محتوای مقاله</label>
-                        {isMounted ? (
-                            <Editor
-                                tinymceScriptSrc="/tinymce/tinymce.min.js"
-                                onInit={(_evt, editor) => editorRef.current = editor}
-                                initialValue={initialData?.content || ''}
-                                init={{
-                                    height: 500,
-                                    menubar: false,
-                                    license_key: 'gpl',
-                                    language: 'fa',
-                                    language_url: '/tinymce/langs/fa.js',
-                                    directionality: 'rtl',
-                                    plugins: [
-                                        'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
-                                        'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
-                                        'insertdatetime', 'media', 'table', 'code', 'help', 'wordcount'
-                                    ],
-                                    toolbar: 'undo redo | blocks | ' +
-                                        'bold italic forecolor | alignright aligncenter alignleft alignjustify | ' +
-                                        'bullist numlist outdent indent | ' +
-                                        'table link image media | code preview fullscreen | removeformat',
-                                    content_style: 'body { font-family:tahoma,arial,sans-serif; font-size:14px; direction: rtl; text-align: right; }'
-                                }}
-                            />
-                        ) : (
-                            <div style={{ height: 500, backgroundColor: 'color-mix(in srgb, var(--color-primary) 5%, transparent)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-primary)' }}>
-                                در حال بارگذاری ویرایشگر...
-                            </div>
-                        )}
-                    </div>
-
-                    <h3 className={styles.sectionTitle}>دسته‌بندی و برچسب‌ها</h3>
-
-                    {/* Categories */}
-                    <MultiSelect
-                        label="دسته‌بندی‌ها (Categories)"
-                        options={availableCategories}
-                        selectedIds={selectedCategories}
-                        onChange={setSelectedCategories}
-                    />
-
-                    {/* Tags */}
-                    <MultiSelect
-                        label="برچسب‌ها (Tags)"
-                        options={availableTags}
-                        selectedIds={selectedTags}
-                        onChange={setSelectedTags}
-                    />
-
-                    <h3 className={styles.sectionTitle}>پیشنهاد ویژه دوره مرتبط (CTA)</h3>
-
-                    {/* Enable CTA Switch */}
-                    <div className={`${styles.field} ${styles['field--full']}`}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', fontWeight: 500 }}>
-                            <input
-                                type="checkbox"
-                                checked={enableCta}
-                                onChange={(e) => setEnableCta(e.target.checked)}
-                                style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--color-primary)' }}
-                            />
-                            <span>نمایش بنر پیشنهاد ویژه دوره آموزشی در انتهای مقاله</span>
-                        </label>
-                    </div>
-
-                    {/* Featured Course & Product Select */}
-                    {enableCta && (
-                        <>
-                            <div className={styles.field}>
-                                <label htmlFor="featuredCourse">انتخاب دوره آموزشی مرتبط</label>
-                                <select
-                                    id="featuredCourse"
-                                    className={styles.input}
-                                    value={selectedCourse}
-                                    onChange={(e) => setSelectedCourse(e.target.value)}
-                                >
-                                    <option value="">بدون دوره مرتبط</option>
-                                    {availableCourses.map((c) => (
-                                        <option key={c.documentId || c.id} value={c.documentId || c.id}>
-                                            {c.title} {c.slug ? `(${c.slug})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                                <span className={styles.hint}>
-                                    در صورت انتخاب، کارت پیشنهاد ویژه این دوره در صفحه مقاله نمایش داده می‌شود.
-                                </span>
-                            </div>
-
-                            <div className={styles.field}>
-                                <label htmlFor="featuredProduct">انتخاب محصول مرتبط</label>
-                                <select
-                                    id="featuredProduct"
-                                    className={styles.input}
-                                    value={selectedProduct}
-                                    onChange={(e) => setSelectedProduct(e.target.value)}
-                                >
-                                    <option value="">بدون محصول مرتبط</option>
-                                    {availableProducts.map((p) => (
-                                        <option key={p.documentId || p.id} value={p.documentId || p.id}>
-                                            {p.title} {p.slug ? `(${p.slug})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                                <span className={styles.hint}>
-                                    در صورت انتخاب، کارت پیشنهاد ویژه این محصول نیز با همان استایل شکیل در مقاله رندر می‌شود.
-                                </span>
-                            </div>
-                        </>
-                    )}
-
-                    <h3 className={styles.sectionTitle}>تصویر کاور</h3>
-
-                    {/* Cover Image Upload */}
-                    <div className={`${styles.field} ${styles['field--full']}`}>
-                        <label className={styles.imageUploadZone}>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handleFileUpload}
-                                disabled={uploadingImage}
-                            />
-                            <span className={styles.uploadIcon}>
-                                {uploadingImage ? '⏳' : '📥'}
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۱: اطلاعات اصلی مقاله
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <FileText size={18} aria-hidden="true" />
                             </span>
-                            <p>
-                                {uploadingImage
-                                    ? 'در حال آپلود، کمی صبر کنید...'
-                                    : 'برای آپلود تصویر کاور جدید (یا تغییر) کلیک کنید یا فایل را بکشید.'}
-                            </p>
-                        </label>
-
-                        {/* Cover image preview */}
-                        {cover && (
-                            <div className={styles.imagePreviewGrid}>
-                                <div className={styles.imagePreviewItem} style={{ width: '160px', height: '100px' }}>
-                                    <img
-                                        src={cover.url ? (cover.url.startsWith('http') ? cover.url : `${STRAPI_URL}${cover.url}`) : ''}
-                                        alt="Cover preview"
-                                    />
-                                    <button
-                                        type="button"
-                                        className={styles.imagePreviewItem__remove}
-                                        onClick={() => setCover(null)}
-                                        title="حذف تصویر"
-                                    >
-                                        ×
-                                    </button>
-                                </div>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>اطلاعات اصلی مقاله</h2>
+                                <p className={styles.sectionSubtitle}>عنوان، نشانی اینترنتی (Slug) و خلاصه نمایش داده‌شده در کارت مقاله</p>
                             </div>
-                        )}
+                        </div>
+
+                        <div className={styles.formGrid}>
+                            {/* Title */}
+                            <div className={styles.field}>
+                                <label htmlFor="title">
+                                    عنوان مقاله <span className={styles.required}>*</span>
+                                </label>
+                                <input
+                                    id="title"
+                                    className={styles.input}
+                                    value={title}
+                                    onChange={(e) => setTitle(e.target.value)}
+                                    placeholder="مثلا: راهنمای خرید قهوه"
+                                    disabled={isSaving}
+                                />
+                            </div>
+
+                            {/* Slug */}
+                            <div className={styles.field}>
+                                <label htmlFor="slug">
+                                    اسلاگ (آدرس URL) <span className={styles.required}>*</span>
+                                </label>
+                                <input
+                                    id="slug"
+                                    className={styles.input}
+                                    value={slug}
+                                    onChange={(e) => setSlug(e.target.value)}
+                                    placeholder="مثلا: coffee-buying-guide"
+                                    dir="ltr"
+                                    disabled={isSaving}
+                                />
+                                <span className={styles.hint}>
+                                    باید یکتای انگلیسی/انگلیسی-فارسی بدون خط فاصله اضافه باشد.
+                                </span>
+                            </div>
+
+                            {/* Excerpt */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label htmlFor="excerpt">خلاصه (Excerpt)</label>
+                                <textarea
+                                    id="excerpt"
+                                    className={`${styles.textarea} ${styles['textarea--compact']}`}
+                                    value={excerpt}
+                                    onChange={(e) => setExcerpt(e.target.value)}
+                                    placeholder="توضیح کوتاه در مورد مقاله..."
+                                    rows={2}
+                                    disabled={isSaving}
+                                />
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۲: محتوای مقاله
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <BookOpen size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>محتوای مقاله</h2>
+                                <p className={styles.sectionSubtitle}>متن کامل و قالب‌بندی‌شده مقاله با ویرایشگر بصری</p>
+                            </div>
+                        </div>
+
+                        <div className={styles.formGrid}>
+                            {/* Content (TinyMCE) */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label>متن کامل مقاله</label>
+                                {isMounted ? (
+                                    <Editor
+                                        tinymceScriptSrc="/tinymce/tinymce.min.js"
+                                        onInit={(_evt, editor) => editorRef.current = editor}
+                                        initialValue={initialData?.content || ''}
+                                        init={{
+                                            height: 500,
+                                            menubar: false,
+                                            license_key: 'gpl',
+                                            language: 'fa',
+                                            language_url: '/tinymce/langs/fa.js',
+                                            directionality: 'rtl',
+                                            plugins: [
+                                                'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
+                                                'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
+                                                'insertdatetime', 'media', 'table', 'code', 'help', 'wordcount'
+                                            ],
+                                            toolbar: 'undo redo | blocks | ' +
+                                                'bold italic forecolor | alignright aligncenter alignleft alignjustify | ' +
+                                                'bullist numlist outdent indent | ' +
+                                                'table link image media | code preview fullscreen | removeformat',
+                                            content_style: 'body { font-family:tahoma,arial,sans-serif; font-size:14px; direction: rtl; text-align: right; }'
+                                        }}
+                                    />
+                                ) : (
+                                    <div className={styles.editorPlaceholder}>
+                                        در حال بارگذاری ویرایشگر...
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۳: تصویر کاور
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <ImageIcon size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>تصویر کاور</h2>
+                                <p className={styles.sectionSubtitle}>تصویر شاخص مقاله برای نمایش در صفحه لیست و بالای مقاله</p>
+                            </div>
+                        </div>
+
+                        <div className={styles.formGrid}>
+                            {/* Cover Image Upload */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label className={styles.imageUploadZone}>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleFileUpload}
+                                        disabled={uploadingImage || isSaving}
+                                    />
+                                    <span className={styles.uploadIcon}>
+                                        <UploadCloud size={26} aria-hidden="true" />
+                                    </span>
+                                    <p className={styles.uploadTitle}>
+                                        {uploadingImage
+                                            ? 'در حال آپلود تصویر، کمی صبر کنید...'
+                                            : 'برای آپلود تصویر کاور جدید (یا تغییر) کلیک کنید یا فایل را اینجا رها کنید'}
+                                    </p>
+                                    <p className={styles.uploadHint}>فرمت‌های پشتیبانی‌شده: JPG, PNG, WebP</p>
+                                </label>
+
+                                {/* Cover image preview */}
+                                {cover && (
+                                    <div className={styles.imagePreviewGrid}>
+                                        <div className={`${styles.imagePreviewItem} ${styles['imagePreviewItem--coverWide']}`}>
+                                            <img
+                                                src={cover.url ? (cover.url.startsWith('http') ? cover.url : `${STRAPI_URL}${cover.url}`) : ''}
+                                                alt="پیش‌نمایش کاور مقاله"
+                                            />
+                                            <button
+                                                type="button"
+                                                className={styles.imagePreviewItem__remove}
+                                                onClick={() => setCover(null)}
+                                                title="حذف تصویر"
+                                                aria-label="حذف تصویر"
+                                                disabled={isSaving}
+                                            >
+                                                <X size={12} aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۴: دسته‌بندی و برچسب‌ها
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <FolderTree size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>دسته‌بندی و برچسب‌ها</h2>
+                                <p className={styles.sectionSubtitle}>طبقه‌بندی مقاله برای نمایش در دسته‌ها و جستجوی سایت</p>
+                            </div>
+                        </div>
+
+                        <div className={styles.formGrid}>
+                            {/* Categories */}
+                            <MultiSelect
+                                label="دسته‌بندی‌ها (Categories)"
+                                options={availableCategories}
+                                selectedIds={selectedCategories}
+                                onChange={setSelectedCategories}
+                                placeholder="هیچ دسته‌بندی‌ای وجود ندارد."
+                            />
+
+                            {/* Tags */}
+                            <MultiSelect
+                                label="برچسب‌ها (Tags)"
+                                options={availableTags}
+                                selectedIds={selectedTags}
+                                onChange={setSelectedTags}
+                                placeholder="هیچ برچسبی وجود ندارد."
+                            />
+                        </div>
+                    </section>
+
+                    {/* ═══════════════════════════════════════════════════════════
+                        بخش ۵: پیشنهاد ویژه و محصولات مرتبط (CTA)
+                       ═══════════════════════════════════════════════════════════ */}
+                    <section className={styles.formSection}>
+                        <div className={styles.sectionHeader}>
+                            <span className={styles.sectionIcon}>
+                                <Sparkles size={18} aria-hidden="true" />
+                            </span>
+                            <div className={styles.sectionHeading}>
+                                <h2 className={styles.sectionTitle}>پیشنهاد ویژه و محصولات مرتبط (CTA)</h2>
+                                <p className={styles.sectionSubtitle}>انتخاب دوره یا محصول پیشنهادی برای نمایش در انتهای مقاله</p>
+                            </div>
+                        </div>
+
+                        <div className={styles.formGrid}>
+                            {/* Enable CTA Switch */}
+                            <div className={`${styles.field} ${styles['field--full']}`}>
+                                <label
+                                    htmlFor="enableCta"
+                                    className={`${styles.toggleRow} ${styles['toggleRow--accent']} ${isSaving ? styles['toggleRow--disabled'] : ''}`}
+                                >
+                                    <input
+                                        id="enableCta"
+                                        type="checkbox"
+                                        className={styles.toggleInput}
+                                        checked={enableCta}
+                                        onChange={(e) => !isSaving && setEnableCta(e.target.checked)}
+                                        disabled={isSaving}
+                                    />
+                                    <span className={styles.toggleTrack} />
+                                    <span className={styles.toggleLabelText}>
+                                        <Sparkles size={15} aria-hidden="true" />
+                                        نمایش بنر پیشنهاد ویژه دوره آموزشی یا محصول در انتهای مقاله
+                                    </span>
+                                </label>
+                            </div>
+
+                            {/* Featured Course & Product Select */}
+                            {enableCta && (
+                                <>
+                                    <div className={styles.field}>
+                                        <label htmlFor="featuredCourse">انتخاب دوره آموزشی مرتبط</label>
+                                        <select
+                                            id="featuredCourse"
+                                            className={styles.select}
+                                            value={selectedCourse}
+                                            onChange={(e) => setSelectedCourse(e.target.value)}
+                                            disabled={isSaving}
+                                        >
+                                            <option value="">بدون دوره مرتبط</option>
+                                            {availableCourses.map((c) => (
+                                                <option key={c.documentId || c.id} value={c.documentId || c.id}>
+                                                    {c.title} {c.slug ? `(${c.slug})` : ''}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <span className={styles.hint}>
+                                            در صورت انتخاب، کارت پیشنهاد ویژه این دوره در صفحه مقاله نمایش داده می‌شود.
+                                        </span>
+                                    </div>
+
+                                    <div className={styles.field}>
+                                        <label htmlFor="featuredProduct">انتخاب محصول مرتبط</label>
+                                        <select
+                                            id="featuredProduct"
+                                            className={styles.select}
+                                            value={selectedProduct}
+                                            onChange={(e) => setSelectedProduct(e.target.value)}
+                                            disabled={isSaving}
+                                        >
+                                            <option value="">بدون محصول مرتبط</option>
+                                            {availableProducts.map((p) => (
+                                                <option key={p.documentId || p.id} value={p.documentId || p.id}>
+                                                    {p.title} {p.slug ? `(${p.slug})` : ''}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <span className={styles.hint}>
+                                            در صورت انتخاب، کارت پیشنهاد ویژه این محصول نیز با همان استایل شکیل در مقاله رندر می‌شود.
+                                        </span>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </section>
+
+                    {/* ── Actions ───────────────────────────────────────────────── */}
+                    <div className={styles.formActions}>
+                        <div className={styles.formActions__primary}>
+                            <AdminButton
+                                type="button"
+                                variant="primary"
+                                icon={Send}
+                                loading={isSaving}
+                                disabled={isSaving || uploadingImage}
+                                onClick={(e) => handleSubmit(e, false)}
+                            >
+                                {isSaving ? 'در حال انتشار...' : 'ذخیره و انتشار'}
+                            </AdminButton>
+
+                            <AdminButton
+                                type="button"
+                                variant="secondary"
+                                icon={Save}
+                                disabled={isSaving || uploadingImage}
+                                onClick={(e) => handleSubmit(e, true)}
+                            >
+                                ذخیره به عنوان پیش‌نویس
+                            </AdminButton>
+                        </div>
+
+                        <div className={styles.formActions__danger}>
+                            <AdminButton
+                                type="button"
+                                variant="danger"
+                                onClick={() => router.back()}
+                                disabled={isSaving}
+                            >
+                                انصراف و بازگشت
+                            </AdminButton>
+                        </div>
                     </div>
-
-                </div>
-
-                {/* ── Actions ───────────────────────────────────────────────── */}
-                <div className={styles.formActions}>
-                    <AdminButton
-                        type="button"
-                        variant="primary"
-                        icon={Save}
-                        loading={isSaving}
-                        disabled={isSaving}
-                        onClick={(e) => handleSubmit(e, false)}
-                    >
-                        ذخیره و انتشار
-                    </AdminButton>
-
-                    <AdminButton
-                        type="button"
-                        variant="secondary"
-                        icon={FileText}
-                        disabled={isSaving}
-                        onClick={(e) => handleSubmit(e, true)}
-                    >
-                        ذخیره به عنوان پیش‌نویس
-                    </AdminButton>
-
-                    <AdminButton
-                        type="button"
-                        variant="danger"
-                        onClick={() => router.back()}
-                    >
-                        انصراف و بازگشت
-                    </AdminButton>
-                </div>
-            </form>
+                </form>
+            </div>
 
             {/* ── Toasts ──────────────────────────────────────────────────────── */}
             <div className={styles.toastContainer} aria-live="polite">

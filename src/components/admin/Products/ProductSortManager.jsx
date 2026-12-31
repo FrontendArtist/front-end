@@ -212,6 +212,7 @@ export default function ProductSortManager({ initialProducts = [] }) {
 
                     <div className={styles.toolbarControls}>
                         <AdminSearch
+                            className={styles.toolbarSearch}
                             placeholder="جستجو (نام، اسلاگ)..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}

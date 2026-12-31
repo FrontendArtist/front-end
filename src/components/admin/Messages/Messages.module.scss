@@ -134,9 +134,9 @@
 }
 
 .responsiveTable {
-    @include admin-responsive-table-cards(880px, 500px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 880px) {
+    @include respond(md) {
         tr.row--unread {
             border-right: 3px solid var(--color-gold);
             background: fade(var(--color-gold), 6%);

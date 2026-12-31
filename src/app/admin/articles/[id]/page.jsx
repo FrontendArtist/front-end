@@ -13,6 +13,7 @@ import ArticleForm from '@/components/admin/Articles/ArticleForm';
 import { notFound } from 'next/navigation';
 import AdminPage from '@/components/admin/Shared/AdminPage';
 import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminBadge from '@/components/admin/Shared/AdminBadge';
 
 export const metadata = {
     title: 'ویرایش مقاله',
@@ -41,9 +42,14 @@ export default async function EditArticlePage({ params }) {
         <AdminPage variant="form">
             <AdminPageHeader
                 icon={FileText}
-                title={`ویرایش «${articleData.article.title}»`}
+                title={`ویرایش: ${articleData.article.title}`}
                 backHref="/admin/articles"
                 backLabel="بازگشت به لیست"
+                actions={
+                    <AdminBadge variant={articleData.article.publishedAt ? 'published' : 'draft'}>
+                        {articleData.article.publishedAt ? 'منتشر شده' : 'پیش‌نویس'}
+                    </AdminBadge>
+                }
             />
 
             <ArticleForm

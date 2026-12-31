@@ -11,6 +11,7 @@ import CourseForm from '@/components/admin/Courses/CourseForm';
 import { notFound } from 'next/navigation';
 import AdminPage from '@/components/admin/Shared/AdminPage';
 import AdminPageHeader from '@/components/admin/Shared/AdminPageHeader';
+import AdminBadge from '@/components/admin/Shared/AdminBadge';
 
 export const metadata = {
     title: 'ویرایش دوره',
@@ -32,9 +33,14 @@ export default async function EditCoursePage({ params }) {
         <AdminPage variant="form">
             <AdminPageHeader
                 icon={BookOpen}
-                title={`ویرایش «${course.title}»`}
+                title={`ویرایش: ${course.title}`}
                 backHref="/admin/courses"
                 backLabel="بازگشت به لیست"
+                actions={
+                    <AdminBadge variant={course.publishedAt ? 'published' : 'draft'}>
+                        {course.publishedAt ? 'منتشر شده' : 'پیش‌نویس'}
+                    </AdminBadge>
+                }
             />
 
             <CourseForm course={course} />

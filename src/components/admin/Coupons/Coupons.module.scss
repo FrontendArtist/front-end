@@ -128,9 +128,9 @@
 
 // ── Code Chip in Table ──────────────────────────────────────────────────────
 .responsiveTable {
-    @include admin-responsive-table-cards(960px, 520px);
+    @include admin-responsive-table-cards;
 
-    @container (max-width: 960px) {
+    @include respond(md) {
         .actionBtnGroup {
             justify-content: flex-start !important;
         }

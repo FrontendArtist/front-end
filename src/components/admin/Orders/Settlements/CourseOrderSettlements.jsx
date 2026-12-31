@@ -273,7 +273,7 @@ function OrdersTable({ items, onToast }) {
                                             </span>
                                         </td>
                                         <td className={styles.mobileFullCell}><Buyer order={o} /></td>
-                                        <td data-label="تاریخ سفارش" className={styles.mobileFullRow}><DateTime utc={o.orderCreatedAtUtc} /></td>
+                                        <td data-label="تاریخ سفارش"><DateTime utc={o.orderCreatedAtUtc} /></td>
                                         <td data-label="نور عادی">
                                             <span className={styles.amount}>
                                                 {fa(o.regularNetAmountInNoor)} <small>نور</small>
