@@ -52,16 +52,19 @@ export async function payCheckoutBatch({
     router = null,
     payOnline = false,
     onStageChange = null,
+    onBeforeRequest = null,
+    connectionChecked = false,
 }) {
     if (!batchId || !quoteVersion) {
         throw new Error('اطلاعات پیشنهاد قیمت برای پرداخت معتبر نیست.');
     }
 
     if (payOnline) {
+        if (!connectionChecked) await ensurePaymentConnection();
         onStageChange?.('gateway');
-        await ensurePaymentConnection();
     }
 
+    onBeforeRequest?.();
     const response = await fetch('/api/payment/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -118,6 +121,7 @@ export async function payCheckoutBatch({
 
 export function isAmbiguousBatchError(error) {
     if (!error) return false;
+    if (['PAYMENT_CONNECTION_BLOCKED', 'PAYMENT_ATTEMPT_NOT_READY'].includes(error.code)) return false;
     const status = Number(error.status);
     if (status === 408 || status >= 500 || (status >= 200 && status < 300)) return true;
     if (error.code === 'BATCH_UNAVAILABLE') return true;
@@ -161,6 +165,9 @@ export async function startMultiOriginCheckout({
 
     const recoveredPayment = await recoverPendingBatchPayment(userId, router);
     if (recoveredPayment) return recoveredPayment;
+
+    // قبل از ایجاد یا جایگزینی رزرو؛ منع اتصال نباید خرید قبلی را تغییر دهد.
+    if (payOnline) await ensurePaymentConnection();
 
     let batch = readyBatch;
     let httpStatus = 200;
@@ -246,7 +253,6 @@ export async function startMultiOriginCheckout({
         };
     }
 
-    setPendingBatchPayment(userId, batch.batchId);
     let outcome;
     try {
         outcome = await payCheckoutBatch({
@@ -255,6 +261,8 @@ export async function startMultiOriginCheckout({
             router,
             payOnline,
             onStageChange,
+            onBeforeRequest: () => setPendingBatchPayment(userId, batch.batchId),
+            connectionChecked: payOnline,
         });
         setPendingBatchPayment(userId, null);
     } catch (error) {

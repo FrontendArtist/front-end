@@ -267,6 +267,10 @@ function OrderExpandedRow({ order, colSpan, onOpenReceipt }) {
                                         <dd dir="ltr">{order.rrn}</dd>
                                     </div>
                                 )}
+                                <div className={details.field}>
+                                    <dt>آخرین ویرایش توسط</dt>
+                                    <dd>{order.lastEditedBy || 'ثبت نشده'}</dd>
+                                </div>
                             </dl>
                         </section>
 
@@ -364,7 +368,7 @@ export default function LegacyOrdersTable({
     const [hasMore, setHasMore] = useState(
         initialMeta?.pagination
             ? ((initialMeta.pagination.start ?? 0) + (initialMeta.pagination.limit ?? initialOrders.length) < initialMeta.pagination.total) ||
-              (initialMeta.pagination.page && initialMeta.pagination.page < initialMeta.pagination.pageCount)
+            (initialMeta.pagination.page && initialMeta.pagination.page < initialMeta.pagination.pageCount)
             : initialOrders.length < initialTotal
     );
     const [isLoadingMore, setIsLoadingMore] = useState(false);

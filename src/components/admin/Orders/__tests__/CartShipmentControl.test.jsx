@@ -47,6 +47,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
 
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
 
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(global.fetch).toHaveBeenCalledWith(
       `/api/admin/carts/${CART}/shipments`,
@@ -83,6 +85,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
 
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
 
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(global.fetch).toHaveBeenCalledWith(
       `/api/admin/carts/${CART}/shipments`,
@@ -115,6 +119,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
 
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
 
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+
     expect(await screen.findByTestId('delivery-message-alert')).toHaveTextContent('کد پستی هنوز نیامده.');
     expect(onShipmentCreated).toHaveBeenCalledWith(mockResponse);
   });
@@ -133,6 +139,8 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
 
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
 
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+
     expect(await screen.findByTestId('delivery-message-alert')).toHaveTextContent('هیچ قلم فیزیکی آماده برای ارسال یافت نشد.');
     expect(onShipmentCreated).not.toHaveBeenCalled();
   });
@@ -142,7 +150,32 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
 
     global.fetch.mockRejectedValueOnce(new Error('Network error'));
     fireEvent.click(screen.getByTestId('create-provider-shipment'));
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
 
     expect(await screen.findByTestId('delivery-message-alert')).toHaveTextContent('خطا در ارتباط با سرور.');
+  });
+
+  it('در دیالوگ تأیید، خلاصه مرتب گیرنده، مقصد، تعداد اقلام، سایز جعبه و وزن کل را نشان می‌دهد', () => {
+    render(
+      <CartShipmentControl
+        cartId={CART}
+        shippingAddress={{ recipientName: 'مریم محمدی', province: 'تهران', city: 'تهران' }}
+        itemCount={2}
+        recommendedBoxLabel="جعبه استاندارد 3"
+        totalWeightGrams={1850}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('create-provider-shipment'));
+    const summary = screen.getByTestId('postex-confirm-summary');
+    expect(summary).toHaveTextContent('گیرنده');
+    expect(summary).toHaveTextContent('مریم محمدی');
+    expect(summary).toHaveTextContent('مقصد ارسال');
+    expect(summary).toHaveTextContent('تهران، تهران');
+    expect(summary).toHaveTextContent('تعداد اقلام');
+    expect(summary).toHaveTextContent('۲ مورد');
+    expect(summary).toHaveTextContent('جعبه استاندارد 3');
+    expect(summary).toHaveTextContent('وزن کل مرسوله');
+    expect(summary).toHaveTextContent('۱٬۸۵۰ گرم');
   });
 });

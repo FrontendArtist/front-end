@@ -5,11 +5,13 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import * as NextAuthReact from 'next-auth/react';
 import {
     cancelCheckoutBatch,
+    clearStoredBatchReferences,
     extractPurchasedLines,
     getBatchReasonMessage,
     getCheckoutBatch,
     getCheckoutBatchByTopUp,
     isBatchPollingNeeded,
+    TERMINAL_BATCH_STATUSES,
 } from '@/lib/checkoutBatchApi';
 import { buyerFacingText } from '@/lib/buyerFacingText';
 import { fetchProfileCartData, invalidateProfileCache } from '@/lib/client/profileClientApi';
@@ -272,6 +274,10 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
                 const phase = mapBatchToPhase(batch);
                 const message = resolveBatchMessage(batch, phase);
 
+                if (batch?.batchId && TERMINAL_BATCH_STATUSES.has(batch.status)) {
+                    clearStoredBatchReferences(batch.batchId);
+                }
+
                 if (batch?.status === 'Paid') {
                     applyPaidSideEffects(batch);
                 }
@@ -328,6 +334,9 @@ export default function useBatchCheckoutResult({ batchId = '', topUpId = '' } = 
         setState((prev) => ({ ...prev, isActionBusy: true }));
         try {
             const { batch: updated } = await cancelCheckoutBatch(batch.batchId);
+            if (updated?.status === 'Cancelled') {
+                clearStoredBatchReferences(batch.batchId);
+            }
             const phase = mapBatchToPhase(updated);
             setState((prev) => ({
                 ...prev,

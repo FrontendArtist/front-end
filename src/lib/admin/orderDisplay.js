@@ -104,6 +104,29 @@ const CARRIER_ALERT_ROW_BADGES = {
 
 export const RESTOCK_BADGE_TOOLTIP = 'این سفارش لغو شده ولی موجودی کالا به انبار برنگشته؛ از تب اقلام و ارسال اصلاح کنید';
 
+/** نشان هشدار در سرصفحهٔ کشو وقتی مرسولهٔ لغوشدهٔ پستکس هنوز تأیید استرداد کرایه ندارد */
+export function getCancelledPostexRefundBadge(cancelledPostexShipment) {
+    if (!cancelledPostexShipment) return null;
+    if (isPostexCancellationPending(cancelledPostexShipment)) {
+        return {
+            label: 'در انتظار تأیید لغو پستکس',
+            tooltip: 'مرسولهٔ قبلی بازنشانی شده ولی لغو نهایی هنوز تأیید نشده است؛ ارسال دستی مستقل است.',
+            variant: 'warning',
+        };
+    }
+    if (cancelledPostexShipment.refundConfirmedAtUtc) return null;
+    return {
+        label: 'در انتظار استرداد کرایه پستکس',
+        tooltip: 'مرسولهٔ قبلی پستکس لغو و بازنشانی شده؛ ارسال دستی مستقل است و استرداد کرایه هنوز تأیید نشده است.',
+        variant: 'warning',
+    };
+}
+
+export function isPostexCancellationPending(history) {
+    return history?.cancellationStatus === 'PendingCancellationConfirmation'
+        || (history?.statusCode === 11307 && !history?.cancellationConfirmedAtUtc);
+}
+
 /** نشان ردیف فهرست ادمین برای هشدار خسارت/مفقودی؛ None و مقدار ناشناخته نشان نمی‌گیرند */
 export function getCarrierAlertBadge(status) {
     return CARRIER_ALERT_ROW_BADGES[status] || null;

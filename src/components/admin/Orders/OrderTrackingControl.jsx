@@ -255,7 +255,7 @@ export default function OrderTrackingControl({ detail, isPaid, onApplied = null 
                             className={styles.trackingProvider}
                             value={trackingProvider}
                             onChange={(event) => setTrackingProvider(event.target.value)}
-                            disabled={busy}
+                            disabled={busy || hasProviderShipment || Boolean(detail.cancelledPostexShipment)}
                         >
                             {PHYSICAL_DELIVERY_PROVIDERS.map((provider) => (
                                 <option key={provider.value} value={provider.value}>

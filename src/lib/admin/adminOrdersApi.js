@@ -636,6 +636,7 @@ async function fetchStrapiOrdersRaw(jwt, { start, limit, page, pageSize, status,
                 ? (receiptImage.url.startsWith('http') ? receiptImage.url : `${STRAPI_API_URL}${receiptImage.url}`)
                 : null,
             rejectionReason: attrs.rejectionReason || null,
+            lastEditedBy: attrs.lastEditedBy || null,
         };
     });
 

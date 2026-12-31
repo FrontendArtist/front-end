@@ -8,9 +8,11 @@ jest.mock('@/lib/checkoutBatchApi', () => ({
     getCheckoutBatch: jest.fn(),
     getCheckoutBatchByTopUp: jest.fn(),
     cancelCheckoutBatch: jest.fn(),
+    clearStoredBatchReferences: jest.fn(),
     extractPurchasedLines: jest.requireActual('@/lib/checkoutBatchApi').extractPurchasedLines,
     getBatchReasonMessage: jest.requireActual('@/lib/checkoutBatchApi').getBatchReasonMessage,
     isBatchPollingNeeded: jest.requireActual('@/lib/checkoutBatchApi').isBatchPollingNeeded,
+    TERMINAL_BATCH_STATUSES: jest.requireActual('@/lib/checkoutBatchApi').TERMINAL_BATCH_STATUSES,
 }));
 
 jest.mock('@/lib/client/profileClientApi', () => ({
@@ -28,6 +30,7 @@ jest.mock('@/store/useOrdersStore', () => ({
 
 import {
     cancelCheckoutBatch,
+    clearStoredBatchReferences,
     getCheckoutBatch,
     getCheckoutBatchByTopUp,
 } from '@/lib/checkoutBatchApi';
@@ -206,6 +209,7 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
         });
 
         expect(cancelCheckoutBatch).toHaveBeenCalledWith('batch-ready');
+        expect(clearStoredBatchReferences).toHaveBeenCalledWith('batch-ready');
         expect(result.current.phase).toBe('cancelled');
     });
 
@@ -222,6 +226,7 @@ describe('useBatchCheckoutResult (read-only I17)', () => {
 
         const { result } = renderHook(() => useBatchCheckoutResult({ batchId: 'batch-failed' }));
         await waitFor(() => expect(result.current.phase).toBe('failed'));
+        expect(clearStoredBatchReferences).toHaveBeenCalledWith('batch-failed');
         expect(result.current.errorMessage).toContain('موجودی کیف نور');
         expect(useCartStore.getState().items).toHaveLength(3);
     });

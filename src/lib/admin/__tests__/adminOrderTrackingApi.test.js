@@ -40,6 +40,24 @@ beforeEach(() => {
 });
 
 describe('getOrderTracking', () => {
+    test('دادهٔ انتظار تأیید لغو پستکس و تعداد مرسوله در جزئیات ادمین حفظ می‌شوند', async () => {
+        const d = detail('Paid');
+        d.data.order.items = [{ itemType: 'Product', purchaseId: 'p1', carrierParcelQuantity: 2 }];
+        d.data.order.topUps = [];
+        d.data.cancelledPostexShipment = {
+            parcelId: 'old-parcel', statusCode: 11307, parentCode: 8,
+            cancellationStatus: 'PendingCancellationConfirmation', cancellationRequestNumber: 'ticket-1',
+        };
+        getAdminCourseOrderDetails.mockResolvedValue(d);
+        getAdminCourseOrderReceipt.mockResolvedValue({ success: false });
+        global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [] }) });
+        const result = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID, now: NOW });
+        expect(result.success).toBe(true);
+        expect(result.data.order.cancelledPostexShipment).toMatchObject({
+            cancellationStatus: 'PendingCancellationConfirmation', cancellationRequestNumber: 'ticket-1',
+        });
+        expect(result.data.order.items[0].carrierParcelQuantity).toBe(2);
+    });
     test('تلاش‌ها با توکن سرور، فیلتر $in، fields صریح، pageSize و sort=createdAt:desc خوانده می‌شوند', async () => {
         getAdminCourseOrderDetails.mockResolvedValue(detail());
         global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [] }) });
@@ -329,5 +347,29 @@ describe('getOrderTracking', () => {
         getAdminCourseOrderDetails.mockResolvedValue(legacy);
         const legacyRes = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID, now: NOW });
         expect(legacyRes.data.paymentBreakdown).toBeNull();
+    });
+
+    test('آخرین ویرایش توسط ادمین با نام نمایشی از استرپی برگردانده می‌شود', async () => {
+        const d = detail('Paid');
+        d.data.lastEditedByAdminExternalUserId = 'admin-doc-1';
+        getAdminCourseOrderDetails.mockResolvedValue(d);
+        getAdminCourseOrderReceipt.mockResolvedValue({ success: false });
+        global.fetch.mockImplementation(async (url) => {
+            if (String(url).includes('/api/users?')) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ([{ firstName: 'محمد', lastName: 'رضایی', username: 'mrezaei' }]),
+                };
+            }
+            return { ok: true, status: 200, json: async () => ({ data: [] }) };
+        });
+
+        const res = await getOrderTracking({ jwt: 'admin', orderId: ORDER_ID, now: NOW });
+
+        expect(res.data.lastEditedBy).toEqual({
+            adminExternalUserId: 'admin-doc-1',
+            adminName: 'محمد رضایی',
+        });
     });
 });

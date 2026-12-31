@@ -14,6 +14,10 @@ import {
     isTargetReplaceable,
     matchesActiveBatchSelection,
     getOrCreateBatchId,
+    getStoredBatchId,
+    getPendingBatchPayment,
+    setPendingBatchPayment,
+    clearStoredBatchReferences,
     replaceStoredBatchId,
     getBatchReasonMessage,
 } from '../checkoutBatchApi';
@@ -196,6 +200,22 @@ describe('HOTFIX-GATEWAY-C / FIX-1B contracts and helpers', () => {
         const replaced = replaceStoredBatchId('u1', items, 'C1');
         expect(replaced).not.toBe(first);
         expect(getOrCreateBatchId('u1', items, 'C1')).toBe(replaced);
+    });
+
+    test('clearStoredBatchReferences removes only keys matching the target batchId', () => {
+        const itemsA = [{ type: 'product', externalId: 'p1', quantity: 1 }];
+        const itemsB = [{ type: 'product', externalId: 'p2', quantity: 1 }];
+        const batchA = getOrCreateBatchId('u1', itemsA, null);
+        const batchB = getOrCreateBatchId('u1', itemsB, null);
+        setPendingBatchPayment('u1', batchA);
+        setPendingBatchPayment('u2', batchB);
+
+        clearStoredBatchReferences(batchA);
+
+        expect(getStoredBatchId('u1', itemsA, null)).toBeNull();
+        expect(getPendingBatchPayment('u1')).toBeNull();
+        expect(getStoredBatchId('u1', itemsB, null)).toBe(batchB);
+        expect(getPendingBatchPayment('u2')).toBe(batchB);
     });
 
     test('preview route and client preserve structured stock and coupon error details (H05)', async () => {

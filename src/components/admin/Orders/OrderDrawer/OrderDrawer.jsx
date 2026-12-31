@@ -30,7 +30,7 @@ import {
 import { shippingOriginText } from '@/lib/shippingOrigin';
 import PendingRestockNotice from '../PendingRestockNotice';
 import { canShowReceipt, getFinancialStatusConfig } from '@/lib/admin/orderTracking';
-import { shortOrderNumber, getItemsShippingState, getCarrierReturnBadge, getCarrierAlertBadge, carrierAlertStatusOf, CARRIER_ALERT_STATUS_LABELS, RESTOCK_BADGE_TOOLTIP } from '@/lib/admin/orderDisplay';
+import { shortOrderNumber, getItemsShippingState, getCarrierReturnBadge, getCarrierAlertBadge, getCancelledPostexRefundBadge, isPostexCancellationPending, carrierAlertStatusOf, CARRIER_ALERT_STATUS_LABELS, RESTOCK_BADGE_TOOLTIP } from '@/lib/admin/orderDisplay';
 import styles from './OrderDrawer.module.scss';
 import PaymentReference from '@/components/ui/PaymentReference/PaymentReference';
 
@@ -232,6 +232,16 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                     {alertStatus !== 'None' && (
                         <AdminDrawerField label="هشدار مرسوله">{CARRIER_ALERT_STATUS_LABELS[alertStatus] || alertStatus}</AdminDrawerField>
                     )}
+                    {detail.cancelledPostexShipment && (
+                        <>
+                            <AdminDrawerField label="لغو مرسولهٔ قبلی پستکس">
+                                {isPostexCancellationPending(detail.cancelledPostexShipment) ? 'در انتظار تأیید' : 'لغو قطعی'}
+                            </AdminDrawerField>
+                            <AdminDrawerField label="استرداد کرایهٔ قبلی پستکس">
+                                {detail.cancelledPostexShipment.refundConfirmedAtUtc ? 'استرداد تأیید شده' : 'در انتظار استرداد'}
+                            </AdminDrawerField>
+                        </>
+                    )}
                     {receipt?.couponCode && <AdminDrawerField label="کد تخفیف" ltr>{receipt.couponCode}</AdminDrawerField>}
                 </AdminDrawerFields>
             </AdminDrawerCard>
@@ -261,11 +271,19 @@ function SummaryTab({ order, data, isPaid, restockPending, onGoItems }) {
                     )}
                 </div>
             </AdminDrawerCard>
+
+            <AdminDrawerCard title="آخرین ویرایش" ariaLabel="آخرین ویرایش">
+                <AdminDrawerFields>
+                    <AdminDrawerField label="آخرین ویرایش توسط" fullWidth>
+                        {data.lastEditedBy?.adminName || data.lastEditedBy?.adminExternalUserId || 'ثبت نشده'}
+                    </AdminDrawerField>
+                </AdminDrawerFields>
+            </AdminDrawerCard>
         </div>
     );
 }
 
-function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onRestockCleared, onCarrierResolved, onCarrierAlertResolved, onRefundReload, onRefundRecorded }) {
+function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onRestockCleared, onCarrierResolved, onCarrierAlertResolved, onRefundReload, onRefundRecorded, onPostexChanged }) {
     const { order: detail, shippingAddress, shippingOrigin } = data;
     const originName = shippingOriginText(shippingOrigin);
     return (
@@ -276,6 +294,7 @@ function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onR
             <OrderItemsList
                 detail={detail}
                 isPaid={isPaid}
+                shippingAddress={shippingAddress}
                 onReload={onReload}
                 onShippingChanged={onShippingChanged}
                 onItemStatus={onItemStatus}
@@ -283,6 +302,7 @@ function ItemsTab({ data, isPaid, onReload, onShippingChanged, onItemStatus, onR
                 onCarrierAlertResolved={onCarrierAlertResolved}
                 onRefundReload={onRefundReload}
                 onRefundRecorded={onRefundRecorded}
+                onPostexChanged={onPostexChanged}
             />
             {shippingAddress && (
                 <AdminDrawerCard title="آدرس تحویل" icon={MapPin} data-testid="shipping-address">
@@ -348,15 +368,27 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
         notify('تعیین تکلیف هشدار ثبت شد.');
         if (onCarrierAlertResolved) onCarrierAlertResolved(status);
     };
+    const handlePostexChanged = (action) => {
+        handleReload();
+        if (action === 'refund-confirmed') {
+            notify('تأیید استرداد کامل کرایهٔ پستکس ثبت شد.', 'success');
+        } else if (action === 'cancellation-confirmed') {
+            notify('تأیید نهایی لغو پستکس ثبت شد.', 'success');
+        } else {
+            notify('مرسولهٔ قبلی پستکس بازنشانی شد و سفارش به «آماده‌سازی» برگشت.', 'success');
+        }
+    };
     const carrierBadge = getCarrierReturnBadge(order.carrierReturnStatus);
     const carrierAlertStatus = order.carrierAlertStatus && order.carrierAlertStatus !== 'None'
         ? order.carrierAlertStatus
         : carrierAlertStatusOf(detail?.items);
     const carrierAlertBadge = getCarrierAlertBadge(carrierAlertStatus);
+    const postexRefundBadge = getCancelledPostexRefundBadge(detail?.cancelledPostexShipment);
 
     const badges = [
         { key: 'fin', label: fin.label, variant: fin.variant, tooltip: fin.tooltip },
         shipping && { key: 'shipping', ...shipping },
+        postexRefundBadge && { key: 'postexRefund', ...postexRefundBadge },
         carrierBadge && { key: 'carrier', ...carrierBadge },
         carrierAlertBadge && { key: 'carrierAlert', ...carrierAlertBadge },
         restockPending && { key: 'restock', label: 'موجودی برنگشته', variant: 'warning', tooltip: RESTOCK_BADGE_TOOLTIP },
@@ -439,6 +471,7 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
                             onCarrierAlertResolved={handleCarrierAlertResolved}
                             onRefundReload={() => reload({ keepVisible: true })}
                             onRefundRecorded={onRefundRecorded}
+                            onPostexChanged={handlePostexChanged}
                             onRestockCleared={() => { onRestockCleared && onRestockCleared(); notify('برگشت موجودی ثبت شد.'); }}
                         />
                     )}

@@ -404,7 +404,7 @@ describe('پرداخت سبد چند دوره', () => {
   test('کسری و شارژ از قرارداد سبد می‌آیند و مبلغ مرورگر استفاده نمی‌شود', async () => {
     getCourseCart.mockResolvedValue({ status: 'Ready', shortfallInNoor: 189 });
     topUpCourseCart.mockResolvedValue({ topUpRequestId: 'topup-cart', clientReferenceId: 'ref-cart', amountRial: 18900 });
-    createAttempt.mockResolvedValue({ status: 'created', resNum: 'ref-cart' });
+    createAttempt.mockResolvedValue({ status: 'created', resNum: 'ref-cart', topUpRequestId: 'topup-cart', amountRial: 18900 });
     findAttempt.mockResolvedValue(null);
     claimTokenIssue.mockResolvedValue({
       claimed: true,
@@ -448,7 +448,7 @@ test('سبد در انتظار شارژ توکن تازه برای پرداخت 
     getServerSession.mockResolvedValue({ user: { id: 7, jwt: 'jwt' } });
     getCourseCart.mockResolvedValue({ cartId: '8e169023-0b44-43fa-80cf-118bfe78fb01', status: 'AwaitingTopUp', shortfallInNoor: 100 });
     topUpCourseCart.mockResolvedValue({ topUpRequestId: 'topup-cart', clientReferenceId: 'ref-cart', amountRial: 100000 });
-    findAttempt.mockResolvedValue({ status: 'created', resNum: 'ref-cart' });
+    findAttempt.mockResolvedValue({ status: 'created', resNum: 'ref-cart', topUpRequestId: 'topup-cart', amountRial: 100000 });
     claimTokenIssue.mockResolvedValue({
       claimed: true,
       leaseUntil: '2099-01-01T00:00:00.000Z',
@@ -473,8 +473,8 @@ describe('آدرس بازگشت درگاه', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getServerSession.mockResolvedValue({ user: { id: 'u', jwt: 'j' } });
-    createGatewayTopUp.mockResolvedValue({ clientReferenceId: 'R1', amountRial: 1000 });
-    createAttempt.mockResolvedValue({ resNum: 'R1', status: 'created' });
+    createGatewayTopUp.mockResolvedValue({ clientReferenceId: 'R1', topUpRequestId: 'tu-r1', amountRial: 1000 });
+    createAttempt.mockResolvedValue({ resNum: 'R1', status: 'created', topUpRequestId: 'tu-r1', amountRial: 1000 });
     findAttempt.mockResolvedValue(null);
     claimTokenIssue.mockResolvedValue({
       claimed: true,
@@ -516,7 +516,7 @@ describe('آدرس بازگشت درگاه', () => {
       leaseUntil: '2099-01-01T00:00:00.000Z',
       status: 'token_issued',
       hadIssuedToken: true,
-      attempt: { resNum: 'R1', status: 'token_issued', topUpRequestId: 't1', amountRial: 1000 },
+      attempt: { resNum: 'R1', status: 'token_issued', topUpRequestId: 'tu-r1', amountRial: 1000 },
     });
     completeTokenIssue.mockResolvedValueOnce({ updated: true, released: true });
     requestSepToken.mockResolvedValueOnce({ success: false, errorCode: 'SEP_TIMEOUT', errorDesc: 'خطای درگاه' });
@@ -536,7 +536,7 @@ describe('آدرس بازگشت درگاه', () => {
         leaseUntil: '2099-01-01T00:00:00.000Z',
         status: 'created',
         hadIssuedToken: false,
-        attempt: { resNum: 'R1', status: 'created', topUpRequestId: 't1', amountRial: 1000 },
+        attempt: { resNum: 'R1', status: 'created', topUpRequestId: 'tu-r1', amountRial: 1000 },
       })
       .mockResolvedValueOnce({
         claimed: false,
@@ -556,7 +556,7 @@ describe('آدرس بازگشت درگاه', () => {
 
   test('HOTFIX-GATEWAY-FIX-2: اگر بازخوانی پس از شکست SEP خطا بدهد، به داده قبلی تکیه نمی‌شود و Unpaid ثبت نمی‌شود', async () => {
     findAttempt
-      .mockResolvedValueOnce({ resNum: 'R1', status: 'created', topUpRequestId: 't1', amountRial: 1000 })
+      .mockResolvedValueOnce({ resNum: 'R1', status: 'created', topUpRequestId: 'tu-r1', amountRial: 1000 })
       .mockRejectedValueOnce(new Error('Strapi unreachable'));
     requestSepToken.mockResolvedValueOnce({ success: false, definitiveRejection: true, errorCode: 'SEP_ERR', errorDesc: 'خطای درگاه' });
     completeTokenIssue.mockResolvedValueOnce({ updated: true, released: true });
@@ -573,7 +573,7 @@ describe('آدرس بازگشت درگاه', () => {
       claimed: false,
       reason: 'already_in_progress',
       status: 'verifying',
-      attempt: { resNum: 'R1', status: 'verifying', topUpRequestId: 't1', amountRial: 1000 },
+      attempt: { resNum: 'R1', status: 'verifying', topUpRequestId: 'tu-r1', amountRial: 1000 },
     });
 
     const response = await POST(req);
@@ -696,6 +696,59 @@ describe('پرداخت خرید چندمبدأیی (I17 multi_origin_checkout)',
       resNum: 'TR-BATCH-1',
       amount: 750000,
     });
+  });
+
+  test.each([99999999, 100000000, 119317300])('large amount %i: lost insert response recovers the matching attempt', async amountRial => {
+    const topUp = { topUpRequestId: 'tu-large', clientReferenceId: 'ref-large', amountRial };
+    const attempt = { resNum: topUp.clientReferenceId, topUpRequestId: topUp.topUpRequestId, amountRial: String(amountRial), status: 'created' };
+    callByeMoneyCheckoutBatch.mockResolvedValue({ ok: true, status: 200, data: { batch: { batchId, status: 'AwaitingTopUp' }, topUp } });
+    findAttempt.mockResolvedValueOnce(null).mockResolvedValueOnce(attempt);
+    createAttempt.mockRejectedValueOnce(Object.assign(new Error('insert response lost'), { status: 500 }));
+    claimTokenIssue.mockResolvedValue({ claimed: true, leaseUntil: '2099-01-01T00:00:00Z', attempt });
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt });
+    requestSepToken.mockResolvedValue({ success: true, token: 'test-token' });
+    const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion }));
+    expect(response.status).toBe(200);
+    expect(findAttempt).toHaveBeenCalledTimes(2);
+    expect(requestSepToken).toHaveBeenCalledWith(expect.objectContaining({ amount: amountRial, resNum: 'ref-large' }));
+  });
+
+  test('incomplete successful insert response is read back before claiming', async () => {
+    const topUp = { topUpRequestId: 'tu-large', clientReferenceId: 'ref-large', amountRial: 119317300 };
+    const attempt = { resNum: topUp.clientReferenceId, topUpRequestId: topUp.topUpRequestId, amountRial: topUp.amountRial, status: 'created' };
+    callByeMoneyCheckoutBatch.mockResolvedValue({ ok: true, status: 200, data: { batch: { batchId, status: 'AwaitingTopUp' }, topUp } });
+    findAttempt.mockResolvedValueOnce(null).mockResolvedValueOnce(attempt);
+    createAttempt.mockResolvedValueOnce(undefined);
+    claimTokenIssue.mockResolvedValue({ claimed: true, leaseUntil: '2099-01-01T00:00:00Z', attempt });
+    completeTokenIssue.mockResolvedValue({ updated: true, status: 'token_issued', attempt });
+    requestSepToken.mockResolvedValue({ success: true, token: 'test-token' });
+    expect((await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion }))).status).toBe(200);
+    expect(findAttempt).toHaveBeenCalledTimes(2);
+  });
+
+  test('failed insert and failed read remain ambiguous', async () => {
+    const topUp = { topUpRequestId: 'tu-large', clientReferenceId: 'ref-large', amountRial: 119317300 };
+    callByeMoneyCheckoutBatch.mockResolvedValue({ ok: true, status: 200, data: { batch: { batchId, status: 'AwaitingTopUp' }, topUp } });
+    findAttempt.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('read unavailable'));
+    createAttempt.mockRejectedValueOnce(new Error('insert failed'));
+    const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion }));
+    expect(response.status).toBe(500);
+    expect(response.body.code).not.toBe('PAYMENT_ATTEMPT_NOT_READY');
+    expect(claimTokenIssue).not.toHaveBeenCalled();
+    expect(requestSepToken).not.toHaveBeenCalled();
+  });
+
+  test.each([null, { resNum: 'ref-large', topUpRequestId: 'tu-large', amountRial: 1 }, { resNum: 'ref-large', topUpRequestId: 'other', amountRial: 119317300 }])('failed insert without matched attempt never claims or calls SEP (%j)', async recovered => {
+    const topUp = { topUpRequestId: 'tu-large', clientReferenceId: 'ref-large', amountRial: 119317300 };
+    callByeMoneyCheckoutBatch.mockResolvedValue({ ok: true, status: 200, data: { batch: { batchId, status: 'AwaitingTopUp' }, topUp } });
+    findAttempt.mockResolvedValueOnce(null).mockResolvedValueOnce(recovered);
+    createAttempt.mockRejectedValueOnce(Object.assign(new Error('insert failed'), { status: 500 }));
+    const response = await POST(makeReq({ paymentType: 'multi_origin_checkout', batchId, quoteVersion }));
+    expect(response.status).toBe(recovered ? 409 : 503);
+    expect(response.body.code).toBe(recovered ? 'PAYMENT_ATTEMPT_MISMATCH' : 'PAYMENT_ATTEMPT_NOT_READY');
+    expect(claimTokenIssue).not.toHaveBeenCalled();
+    expect(requestSepToken).not.toHaveBeenCalled();
+    expect(recordGatewayOutcome).not.toHaveBeenCalled();
   });
 
   test('درخواست با quoteVersion نامعتبر با 400 رد می‌شود', async () => {
