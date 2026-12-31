@@ -553,17 +553,17 @@ export default function ByeMoneyOrders({ initialData, initialKey, shippingOrigin
                                             }}
                                             aria-label={`جزئیات سفارش ${shortOrderNumber(o.orderId)}`}
                                         >
-                                            <td>
+                                            <td data-label="شماره">
                                                 <span className={styles.orderNo} dir="ltr">#{o.orderNumber}</span>
 
                                             </td>
-                                            <td>
+                                            <td className={styles.mobileFullCell}>
                                                 <span className={styles.buyer}>
                                                     <span className={styles.buyer__name}>{o.buyerName || 'نام ثبت نشده'}</span>
                                                     {o.buyerPhone && <span className={styles.buyer__phone} dir="ltr">{o.buyerPhone}</span>}
                                                 </span>
                                             </td>
-                                            <td>
+                                            <td data-label="پرداخت">
                                                 <span
                                                     className={`${styles.statusItem} ${styles[`statusItem--${fin.variant}`] || ''}`}
                                                     title={fin.tooltip || fin.label}
@@ -573,12 +573,12 @@ export default function ByeMoneyOrders({ initialData, initialKey, shippingOrigin
                                                     <span>{fin.shortLabel || fin.label}</span>
                                                 </span>
                                             </td>
-                                            <td>
+                                            <td data-label="مبدأ ارسال">
                                                 {o.shippingOriginLabel ? (
                                                     <span className={styles.shippingOrigin}>{o.shippingOriginLabel}</span>
                                                 ) : <span className={styles.muted}>—</span>}
                                             </td>
-                                            <td>
+                                            <td data-label="ارسال / اقدام" className={styles.mobileFullRow}>
                                                 {fulfillmentItems.length > 0 ? (
                                                     <div className={styles.statusList}>
                                                         {fulfillmentItems.map((item) => (
@@ -597,9 +597,9 @@ export default function ByeMoneyOrders({ initialData, initialKey, shippingOrigin
                                                     <span className={styles.muted}>—</span>
                                                 )}
                                             </td>
-                                            <td><Amount order={o} /></td>
-                                            <td><DateCell value={o.createdAt} /></td>
-                                            <td className={styles.chevronCell}><ChevronLeft size={18} aria-hidden="true" /></td>
+                                            <td data-label="مبلغ"><Amount order={o} /></td>
+                                            <td data-label="تاریخ"><DateCell value={o.createdAt} /></td>
+                                            <td className={`${styles.chevronCell} ${styles.mobileHideCell}`}><ChevronLeft size={18} aria-hidden="true" /></td>
                                         </tr>
                                     );
                                 })}

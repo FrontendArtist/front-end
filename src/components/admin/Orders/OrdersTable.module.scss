@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 /**
  * @file src/components/admin/Orders/OrdersTable.module.scss
  * @description استایل جدول سفارش‌ها، مودال‌ها و المان‌های مشترک
@@ -71,6 +72,34 @@ $transition: 0.2s ease;
 /* TABLE                                                                      */
 /* ═══════════════════════════════════════════════════════════════════════════ */
 
+
+.responsiveTable {
+    @include admin-responsive-table-cards(940px, 520px);
+
+    @container (max-width: 940px) {
+        td.expand_toggle_cell {
+            width: auto;
+            text-align: right;
+            padding: 0 !important;
+        }
+
+        tr.expanded_row {
+            display: block;
+            padding: 0;
+            margin-top: -8px;
+            border-radius: var(--admin-radius-lg);
+            border: 1px solid var(--admin-line);
+            background: fade(var(--color-black), 15%);
+            overflow: hidden;
+
+            td {
+                display: block;
+                padding: 0 !important;
+                transform: none !important;
+            }
+        }
+    }
+}
 
 .table {
     width: 100%;

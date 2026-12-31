@@ -290,7 +290,7 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
             <p>هیچ نظری مطابق با فیلترهای انتخابی یافت نشد.</p>
           </div>
         ) : (
-          <AdminTable headers={headers}>
+          <AdminTable headers={headers} className={styles.responsiveTable}>
                 {orderedComments.map((c) => {
                   const isReply = c.depth > 0;
 
@@ -300,7 +300,7 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
                       className={`${styles.row} ${isReply ? styles['row--reply'] : ''}`}
                     >
                       <td
-                        className={styles.authorCell}
+                        className={`${styles.authorCell} ${styles.mobileFullCell}`}
                         style={isReply ? { paddingRight: `${16 + c.depth * 28}px` } : undefined}
                       >
                         <div className={styles.authorWrapper}>
@@ -309,10 +309,10 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
                           {isReply && <AdminBadge status="info" text="پاسخ" variant="info" />}
                         </div>
                       </td>
-                      <td className={styles.contentCell}>
+                      <td data-label="متن نظر" className={`${styles.contentCell} ${styles.mobileFullRow}`}>
                         <p className={styles.contentParagraph}>{c.content}</p>
                       </td>
-                      <td>
+                      <td data-label="مربوط به" className={styles.mobileFullRow}>
                         {c.relatedUrl ? (
                           <Link
                             href={c.relatedUrl}
@@ -330,14 +330,14 @@ export default function CommentsManager({ initialComments = [], initialMeta = nu
                           </span>
                         )}
                       </td>
-                      <td className={styles.dateCell}>{formatDate(c.createdAt)}</td>
-                      <td>
+                      <td data-label="تاریخ" className={styles.dateCell}>{formatDate(c.createdAt)}</td>
+                      <td data-label="وضعیت">
                         <AdminBadge
                           status={c.isApproved ? 'تأیید شده' : 'در انتظار'}
                           variant={c.isApproved ? 'success' : 'warning'}
                         />
                       </td>
-                      <td>
+                      <td className={styles.mobileActionsCell}>
                         <div className={styles.actionsCell}>
                           {/* Toggle Approval */}
                           <AdminButton

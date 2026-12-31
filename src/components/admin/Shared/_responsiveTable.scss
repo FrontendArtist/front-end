@@ -4,15 +4,21 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
+    width: 100%;
+    min-width: 0;
+    overflow-x: visible;
 
     @include respond(md) {
-        overflow-x: visible;
         gap: 14px;
     }
 }
 
 @mixin admin-responsive-toolbar {
     gap: 16px;
+
+    @include respond(lg) {
+        gap: 12px;
+    }
 
     @include respond(md) {
         flex-direction: column;
@@ -21,7 +27,17 @@
     }
 }
 
-@mixin admin-responsive-actions {
+@mixin admin-responsive-actions($at: 860px) {
+    @container (max-width: #{$at}) {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        > * {
+            flex: 1 1 auto;
+        }
+    }
+
     @include respond(md) {
         width: 100%;
         flex-wrap: wrap;
@@ -33,7 +49,7 @@
     }
 }
 
-@mixin admin-responsive-table-cards {
+@mixin admin-responsive-table-cards($card-at: 860px, $single-col-at: 520px) {
     border-spacing: 0 10px;
 
     th {
@@ -44,7 +60,17 @@
         padding: 16px 18px;
     }
 
-    @include respond(md) {
+    @include respond(xl) {
+        th {
+            padding: 8px 12px;
+        }
+
+        td {
+            padding: 14px 12px;
+        }
+    }
+
+    @container (max-width: #{$card-at}) {
         display: block;
         width: 100%;
         min-width: 0;
@@ -57,18 +83,29 @@
         tbody {
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 12px;
             width: 100%;
         }
 
         tr {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 12px 14px;
             padding: 16px;
             border-radius: var(--admin-radius-lg);
             background: var(--admin-surface);
             border: 1px solid var(--admin-line);
+        }
+
+        tr:has(> td[colspan]) {
+            display: block;
+            padding: 0;
+            background: transparent;
+            border: none;
+
+            > td[colspan] {
+                display: block;
+            }
         }
 
         tbody tr:hover td {
@@ -89,6 +126,12 @@
             min-width: 0;
             direction: rtl;
             text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        td > * {
+            min-width: 0;
+            max-width: 100%;
         }
 
         td[data-label]::before {
@@ -105,6 +148,10 @@
             display: block;
             padding-bottom: 10px;
             border-bottom: 1px solid var(--admin-line);
+
+            &::before {
+                content: none;
+            }
         }
 
         td.mobileFullRow {
@@ -116,10 +163,22 @@
             padding-top: 12px;
             border-top: 1px solid var(--admin-line);
             justify-content: flex-start;
+
+            &::before {
+                content: none;
+            }
+
+            &:empty {
+                display: none;
+            }
+        }
+
+        td.mobileHideCell {
+            display: none;
         }
     }
 
-    @include respond(sm) {
+    @container (max-width: #{$single-col-at}) {
         tr {
             grid-template-columns: 1fr;
             padding: 14px;

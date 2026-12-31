@@ -297,7 +297,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                         {searchQuery ? 'هیچ کد تخفیفی با این عبارت یافت نشد.' : 'هنوز هیچ کد تخفیفی ثبت نشده است.'}
                     </div>
                 ) : (
-                    <AdminTable headers={TABLE_HEADERS}>
+                    <AdminTable headers={TABLE_HEADERS} className={styles.responsiveTable}>
                         {filtered.map((coupon) => {
                             const expired = isExpired(coupon.expiresAt);
                             const limitReached = isLimitReached(coupon);
@@ -306,7 +306,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                             return (
                                     <tr key={coupon.documentId || coupon.id}>
                                         {/* کد تخفیف */}
-                                        <td>
+                                        <td className={styles.mobileFullCell}>
                                             <div className={styles.codeChip}>
                                                 <span>{coupon.code}</span>
                                                 <button
@@ -321,7 +321,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         </td>
 
                                         {/* عنوان */}
-                                        <td>
+                                        <td data-label="عنوان" className={styles.mobileFullRow}>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                                                 <span className={styles.responsiveTextSm} style={{ fontWeight: 'var(--font-weight-bold)', color: 'var(--color-card-text)' }}>
                                                     {coupon.title || 'بدون عنوان'}
@@ -335,7 +335,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         </td>
 
                                         {/* میزان تخفیف */}
-                                        <td>
+                                        <td data-label="میزان تخفیف">
                                             {coupon.discountType === 'percentage' ? (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                                                     <AdminBadge variant="warning">
@@ -355,7 +355,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         </td>
 
                                         {/* شمول */}
-                                        <td>
+                                        <td data-label="شمول" className={styles.mobileFullRow}>
                                             <div className={styles.targetBadgeGroup}>
                                                 {coupon.appliesToAllProducts && coupon.appliesToAllCourses ? (
                                                     <span className={`${styles.targetTag} ${styles.all}`}>همه محصولات و دوره‌ها</span>
@@ -386,7 +386,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         </td>
 
                                         {/* مصرف */}
-                                        <td>
+                                        <td data-label="مصرف">
                                             <div className={styles.usageProgressWrapper}>
                                                 <span className={styles.usageText}>
                                                     {formatPrice(coupon.usedCount || 0)} {coupon.maxUsage ? `از ${formatPrice(coupon.maxUsage)}` : 'بار (نامحدود)'}
@@ -403,7 +403,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         </td>
 
                                         {/* تاریخ انقضا */}
-                                        <td>
+                                        <td data-label="تاریخ انقضا">
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                                                 <span style={{ fontSize: 'var(--font-xs)', color: expired ? 'var(--color-error)' : 'var(--color-card-text)' }}>
                                                     {formatDate(coupon.expiresAt)}
@@ -417,7 +417,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         </td>
 
                                         {/* وضعیت فعال */}
-                                        <td>
+                                        <td data-label="وضعیت">
                                             <label className={styles.toggleSwitch}>
                                                 <input
                                                     type="checkbox"
@@ -430,7 +430,7 @@ export default function CouponsTable({ initialCoupons = [], initialMeta = null }
                                         </td>
 
                                         {/* عملیات */}
-                                        <td>
+                                        <td className={styles.mobileActionsCell}>
                                             <div className={styles.actionBtnGroup} style={{ justifyContent: 'center' }}>
                                                 <Link
                                                     href={`/admin/coupons/${coupon.documentId || coupon.id}`}

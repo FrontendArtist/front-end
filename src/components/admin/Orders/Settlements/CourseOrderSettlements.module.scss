@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../../Shared/responsiveTable' as *;
 
 /**
  * @file CourseOrderSettlements.module.scss
@@ -483,7 +484,14 @@ $gold: var(--color-gold);
 
 /* ─── جدول سفارش‌ها ─────────────────────────────────────────────────────── */
 
+.tableHost {
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+}
+
 .table {
+    @include admin-responsive-table-cards(840px, 480px);
     width: 100%;
     min-width: 800px;
     border-collapse: separate;
@@ -525,6 +533,32 @@ $gold: var(--color-gold);
 
         @include respond(sm) {
             font-size: var(--font-xs);
+        }
+    }
+
+    @container (max-width: 840px) {
+        min-width: 0;
+
+        tr.row {
+            background: $surface;
+            border: 1px solid $line;
+            border-inline-start: 3px solid fade($gold, 30%);
+
+            &:hover {
+                background: $surface-hover;
+                border-color: fade($gold, 22%);
+                border-inline-start-color: var(--color-title-hover);
+            }
+
+            &:focus-visible {
+                border-color: var(--color-title-hover);
+                border-inline-start-color: var(--color-title-hover);
+            }
+        }
+
+        tr.row--selected {
+            background: fade($gold, 10%);
+            border-color: fade($gold, 35%);
         }
     }
 }

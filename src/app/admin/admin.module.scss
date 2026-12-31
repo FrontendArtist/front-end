@@ -42,11 +42,19 @@
         overflow-y: auto;
 
         /*
-     * Responsive: on tablet/mobile the sidebar collapses, so we reduce
-     * padding to avoid cramped layouts.
+     * Responsive: proportionally tighten padding on laptop/tablet/mobile
+     * so data tables keep more usable horizontal space.
      */
+        @include respond(xl) {
+            padding: 28px 24px;
+        }
+
+        @include respond(lg) {
+            padding: 22px 18px;
+        }
+
         @include respond(md) {
-            padding: 20px 16px;
+            padding: 20px 14px;
         }
     }
 }

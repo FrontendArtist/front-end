@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 
 // ── Stats Row ─────────────────────────────────────────────────────────────
 .statsRow {
@@ -126,6 +127,16 @@
 }
 
 // ── Code Chip in Table ──────────────────────────────────────────────────────
+.responsiveTable {
+    @include admin-responsive-table-cards(960px, 520px);
+
+    @container (max-width: 960px) {
+        .actionBtnGroup {
+            justify-content: flex-start !important;
+        }
+    }
+}
+
 .codeChip {
     display: inline-flex;
     align-items: center;

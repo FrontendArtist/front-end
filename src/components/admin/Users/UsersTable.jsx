@@ -401,11 +401,11 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                 />
             </AdminToolbar>
 
-            <AdminTable headers={headers}>
+            <AdminTable headers={headers} className={styles.responsiveTable}>
                 {usersList.length > 0 ? (
                     usersList.map((user, index) => (
                         <tr key={user.documentId || user.id}>
-                            <td className={styles.checkboxCol}>
+                            <td data-label="انتخاب" className={styles.checkboxCol}>
                                 <input
                                     type="checkbox"
                                     className={styles.checkboxInput}
@@ -415,10 +415,10 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                                     onChange={() => handleToggleUser(user.documentId)}
                                 />
                             </td>
-                            <td className={styles.tabularCell}>
+                            <td data-label="شماره" className={styles.tabularCell}>
                                 {new Intl.NumberFormat('fa-IR').format(index + 1)}
                             </td>
-                            <td>
+                            <td className={styles.mobileFullCell}>
                                 <div className={styles.userIdentityCell}>
                                     <div className={styles.usernameText}>
                                         {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.username || '—'}
@@ -430,19 +430,19 @@ export default function UsersTable({ initialUsers = [], initialMeta = null }) {
                                     )}
                                 </div>
                             </td>
-                            <td className={styles.phoneCell} dir="ltr">
+                            <td data-label="شماره موبایل" className={styles.phoneCell} dir="ltr">
                                 {user.phoneNumber || '—'}
                             </td>
-                            <td>
+                            <td data-label="نقش">
                                 <AdminBadge status={user.role} />
                             </td>
-                            <td>
+                            <td data-label="موجودی نور" className={styles.mobileFullRow}>
                                 <LightCell user={user} />
                             </td>
-                            <td className={styles.tabularCell}>
+                            <td data-label="تاریخ عضویت" className={styles.tabularCell}>
                                 {new Intl.DateTimeFormat('fa-IR').format(new Date(user.createdAt))}
                             </td>
-                            <td>
+                            <td className={styles.mobileActionsCell}>
                                 <div className={styles.actionBtnsWrap}>
                                     <AdminButton
                                         onClick={() => setSelectedUserId(user.id)}

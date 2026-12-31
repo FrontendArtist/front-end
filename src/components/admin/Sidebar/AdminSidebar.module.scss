@@ -55,6 +55,102 @@ $transition-speed: 0.2s;
     overflow: hidden;
     transition: width $transition-speed ease;
 
+    /* ─── Responsive: Proportionally compact sidebar on laptop/tablet ─────── */
+    @include respond(xl) {
+        width: 212px;
+
+        .sidebar__brand {
+            padding: 22px 16px 16px;
+            gap: 10px;
+        }
+
+        .sidebar__profile {
+            padding: 16px;
+            gap: 10px;
+        }
+
+        .sidebar__nav_item {
+            padding: 0 8px;
+        }
+
+        .sidebar__nav_link {
+            padding: 10px 12px;
+            gap: 10px;
+        }
+
+        .sidebar__subnav {
+            margin-right: 18px;
+            padding-right: 8px;
+        }
+
+        .sidebar__subnav_link {
+            padding: 7px 10px;
+            gap: 8px;
+        }
+
+        .sidebar__footer {
+            padding: 12px 14px;
+        }
+
+        .sidebar__signout {
+            padding: 9px 12px;
+        }
+    }
+
+    @include respond(lg) {
+        width: 188px;
+
+        .sidebar__brand {
+            padding: 18px 12px 14px;
+            gap: 8px;
+        }
+
+        .sidebar__brand_title {
+            font-size: var(--font-sm);
+        }
+
+        .sidebar__profile {
+            padding: 12px;
+            gap: 8px;
+        }
+
+        .sidebar__avatar,
+        .sidebar__avatar_icon {
+            width: 32px;
+            height: 32px;
+        }
+
+        .sidebar__nav_item {
+            padding: 0 6px;
+        }
+
+        .sidebar__nav_link {
+            padding: 9px 10px;
+            gap: 8px;
+            font-size: var(--font-xs);
+        }
+
+        .sidebar__subnav {
+            margin-right: 12px;
+            padding-right: 6px;
+        }
+
+        .sidebar__subnav_link {
+            padding: 7px 8px;
+            gap: 6px;
+        }
+
+        .sidebar__footer {
+            padding: 10px;
+        }
+
+        .sidebar__signout {
+            padding: 8px 10px;
+            gap: 8px;
+            font-size: var(--font-xs);
+        }
+    }
+
     /* ─── Responsive: Collapsible sidebar with fixed brand toggle on mobile ── */
     @include respond(md) {
         width: 0;

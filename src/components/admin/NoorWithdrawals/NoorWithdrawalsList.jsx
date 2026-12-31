@@ -75,39 +75,39 @@ export default function NoorWithdrawalsList() {
 
             {items.length > 0 && (
                 <AdminTableContainer>
-                    <AdminTable headers={HEADERS}>
+                    <AdminTable headers={HEADERS} className={styles.responsiveTable}>
                         {items.map((w) => (
                             <tr key={w.id}>
-                                <td className={styles.nowrap}>{formatDateTime(w.createdAtUtc)}</td>
-                                <td>
+                                <td data-label="تاریخ" className={styles.nowrap}>{formatDateTime(w.createdAtUtc)}</td>
+                                <td className={styles.mobileFullCell}>
                                     <div className={styles.beneficiary}>
                                         <span>{w.userName || '—'}</span>
                                         <bdi className={styles.ltr}>{w.userExternalId}</bdi>
                                     </div>
                                 </td>
-                                <td className={styles.nowrap}>{WITHDRAWAL_KINDS[w.kind] || w.kind}</td>
-                                <td className={styles.amount}>{formatNumber(w.amountNoor)}</td>
-                                <td className={styles.amount}>{formatNumber(w.amountRial)}</td>
-                                <td>
+                                <td data-label="نوع" className={styles.nowrap}>{WITHDRAWAL_KINDS[w.kind] || w.kind}</td>
+                                <td data-label="نور" className={styles.amount}>{formatNumber(w.amountNoor)}</td>
+                                <td data-label="ریال" className={styles.amount}>{formatNumber(w.amountRial)}</td>
+                                <td data-label="ذی‌نفع" className={styles.mobileFullRow}>
                                     <div className={styles.beneficiary}>
                                         <span>{w.beneficiaryName}</span>
                                         {w.beneficiaryCardNumber && <bdi className={styles.ltr}>{w.beneficiaryCardNumber}</bdi>}
                                         {w.beneficiaryIban && <bdi className={styles.ltr}>{w.beneficiaryIban}</bdi>}
                                     </div>
                                 </td>
-                                <td>
+                                <td data-label="توضیحات" className={styles.mobileFullRow}>
                                     <div className={styles.description}>{w.description}</div>
                                     {w.status === 'Reversed' && w.reversalReason && (
                                         <div className={styles.hint}>علت: {w.reversalReason}</div>
                                     )}
                                 </td>
-                                <td>
+                                <td data-label="وضعیت">
                                     <AdminBadge
                                         text={WITHDRAWAL_STATUSES[w.status] || w.status}
                                         variant={STATUS_VARIANTS[w.status] || 'info'}
                                     />
                                 </td>
-                                <td>
+                                <td className={styles.mobileActionsCell}>
                                     {w.status === 'PendingPayment' && (
                                         <Can permission={ADMIN_PERMISSIONS.NOOR_WITHDRAW}>
                                             <div className={styles.actionsRow}>

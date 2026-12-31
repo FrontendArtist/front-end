@@ -38,7 +38,14 @@
 
 .tableContainer {
     width: 100%;
-    overflow-x: auto;
+    min-width: 0;
+    overflow-x: visible;
+}
+
+.tableHost {
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
 }
 
 .toolbar {
@@ -175,6 +182,16 @@
     td:last-child {
         border-left: 1px solid var(--admin-line);
         border-radius: var(--admin-radius) 0 0 var(--admin-radius);
+    }
+
+    @include respond(xl) {
+        th {
+            padding: 4px 12px;
+        }
+
+        td {
+            padding: 12px;
+        }
     }
 }
 

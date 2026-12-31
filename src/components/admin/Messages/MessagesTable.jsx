@@ -177,7 +177,7 @@ export default function MessagesTable({ initialMessages = [], initialMeta = null
                         <p>هیچ پیام تماسی یافت نشد.</p>
                     </div>
                 ) : (
-                    <AdminTable headers={headers}>
+                    <AdminTable headers={headers} className={styles.responsiveTable}>
                             {filteredMessages.map((msg, index) => {
                                 const rowNumber = index + 1;
                                 return (
@@ -187,22 +187,22 @@ export default function MessagesTable({ initialMessages = [], initialMeta = null
                                         className={`${styles.row} ${!msg.isRead ? styles['row--unread'] : ''}`}
                                         style={{ cursor: 'pointer' }}
                                     >
-                                        <td>{new Intl.NumberFormat('fa-IR').format(rowNumber)}</td>
-                                        <td>{msg.name}</td>
-                                        <td>
+                                        <td data-label="ردیف">{new Intl.NumberFormat('fa-IR').format(rowNumber)}</td>
+                                        <td className={styles.mobileFullCell}>{msg.name}</td>
+                                        <td data-label="موضوع" className={styles.mobileFullRow}>
                                             <div className={styles.subjectText} title={msg.subject}>
                                                 {msg.subject || 'بدون موضوع'}
                                             </div>
                                         </td>
-                                        <td className={styles.contactInfoText}>{msg.contactInfo}</td>
-                                        <td>{formatDate(msg.createdAt)}</td>
-                                        <td>
+                                        <td data-label="راه ارتباطی" className={`${styles.contactInfoText} ${styles.mobileFullRow}`}>{msg.contactInfo}</td>
+                                        <td data-label="تاریخ">{formatDate(msg.createdAt)}</td>
+                                        <td data-label="وضعیت">
                                             <AdminBadge
                                                 status={msg.isRead ? 'خوانده‌ شده' : 'خوانده‌ نشده'}
                                                 variant={msg.isRead ? 'info' : 'warning'}
                                             />
                                         </td>
-                                        <td onClick={(e) => e.stopPropagation()}>
+                                        <td className={styles.mobileActionsCell} onClick={(e) => e.stopPropagation()}>
                                             <div style={{ display: 'flex', gap: '4px' }}>
                                                 <AdminButton
                                                     variant="default"

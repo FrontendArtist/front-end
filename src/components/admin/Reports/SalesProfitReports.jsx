@@ -338,7 +338,7 @@ function SummaryPanel({ data, headers, searchText, onSelectProduct }) {
             ) : (
                 <div className={styles.tableWrap}>
                     <AdminTableContainer>
-                        <AdminTable headers={headers}>
+                        <AdminTable headers={headers} className={styles.summaryTable}>
                             {filteredProducts.map((item, index) => {
                                 const rowKey = item.externalProductId
                                     ? `${item.externalProductId}-${index}`
@@ -351,7 +351,7 @@ function SummaryPanel({ data, headers, searchText, onSelectProduct }) {
                                         onClick={() => item.externalProductId && onSelectProduct(item.externalProductId)}
                                         title={item.externalProductId ? 'مشاهده ردیف‌های فروش این کالا' : undefined}
                                     >
-                                        <td>
+                                        <td className={styles.mobileFullCell}>
                                             <div className={styles.primaryCell}>
                                                 <span className={styles.primaryTitle} title={item.productTitle || undefined}>
                                                     {shorten(item.productTitle, 36)}
@@ -364,26 +364,26 @@ function SummaryPanel({ data, headers, searchText, onSelectProduct }) {
                                                 </span>
                                             </div>
                                         </td>
-                                        <td>
+                                        <td data-label="نرخ سفارش (ریال)">
                                             <RateCell rates={item.referenceRialPerNoorRates} />
                                         </td>
-                                        <td><MoneyCell value={item.netQuantity} /></td>
-                                        <td>
+                                        <td data-label="تعداد"><MoneyCell value={item.netQuantity} /></td>
+                                        <td data-label="جمع فروش (نور)">
                                             <MoneyCell value={item.netSalesInNoor} />
                                         </td>
-                                        <td>
+                                        <td data-label="بهای خرید (تومان)">
                                             <MoneyCell
                                                 value={tomanFromIrr(item.cogsInIrr)}
                                                 missing={item.cogsInIrr == null ? MISSING_HINTS.SupplyCost : null}
                                             />
                                         </td>
-                                        <td>
+                                        <td data-label="تخفیف کالا (نور)">
                                             <MoneyCell
                                                 value={discountOrZero(item.netItemDiscountInNoor)}
                                                 subUnit="نور"
                                             />
                                         </td>
-                                        <td>
+                                        <td data-label="سود ناخالص کالا (نور)" className={styles.mobileFullRow}>
                                             <MoneyCell
                                                 value={item.profitInNoor}
                                                 highlightSign
@@ -811,7 +811,7 @@ export default function SalesProfitReports() {
                 <div className={styles.tableWrap}>
                     <AdminTableContainer>
                         {activeTab === 'orders' ? (
-                            <AdminTable headers={orderHeaders}>
+                            <AdminTable headers={orderHeaders} className={styles.ordersTable}>
                                 {items.map((item, index) => {
                                     const itemCountFa = formatFaNumber(item.itemCount);
                                     const netQtyFa = formatFaNumber(item.totalNetQuantity);
@@ -820,7 +820,7 @@ export default function SalesProfitReports() {
 
                                     return (
                                         <tr key={rowKey}>
-                                            <td>
+                                            <td className={styles.mobileFullCell}>
                                                 <div className={styles.orderCell}>
                                                     <div className={styles.orderHeader}>
                                                         <span className={styles.orderCode} title={item.cartId}>
@@ -861,35 +861,35 @@ export default function SalesProfitReports() {
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td data-label="نرخ نور (ریال)">
                                                 <RateCell rates={item.referenceRialPerNoorRates} />
                                             </td>
-                                            <td>
+                                            <td data-label="جمع فروش (نور)">
                                                 <MoneyCell value={item.netItemsSalesInNoor} />
                                             </td>
-                                            <td>
+                                            <td data-label="بهای خرید (تومان)">
                                                 <MoneyCell
                                                     value={tomanFromIrr(item.totalCogsInIrr)}
                                                     missing={missingHint(item.missingComponents, item.totalCogsInIrr == null ? MISSING_HINTS.SupplyCost : null)}
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-label="تخفیف کالا (نور)">
                                                 <MoneyCell
                                                     value={discountOrZero(item.netItemDiscountInNoor)}
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-label="کوپن (نور)">
                                                 <MoneyCell
                                                     value={discountOrZero(item.netCouponDiscountInNoor)}
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-label="هدیه (نور)">
                                                 <MoneyCell
                                                     value={item.netGiftConsumedInNoor}
                                                     missing={missingHint(item.missingComponents, item.netGiftConsumedInNoor == null ? MISSING_HINTS.GiftAllocation : null)}
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-label="ارسال (نور)">
                                                 <div className={styles.shippingCell}>
                                                     <MoneyCell value={item.netShippingRevenueInNoor} />
                                                     {hasZeroShipping && (
@@ -899,13 +899,13 @@ export default function SalesProfitReports() {
                                                     )}
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td data-label="بسته‌بندی (نور)">
                                                 <MoneyCell
                                                     value={item.packagingAmountInNoor}
                                                     missing={item.packagingAmountInNoor == null ? MISSING_HINTS.Packaging : null}
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-label="سود ناخالص کالا (نور)" className={styles.mobileFullRow}>
                                                 <MoneyCell
                                                     value={item.itemsProfitInNoor}
                                                     highlightSign
@@ -919,7 +919,7 @@ export default function SalesProfitReports() {
                                 })}
                             </AdminTable>
                         ) : (
-                            <AdminTable headers={lineHeaders}>
+                            <AdminTable headers={lineHeaders} className={styles.linesTable}>
                                 {items.map((item, index) => {
                                     const rowNumber = formatFaNumber((page - 1) * pageSize + index + 1);
                                     const netQtyFa = formatFaNumber(item.netQuantity);
@@ -930,10 +930,10 @@ export default function SalesProfitReports() {
                                     return (
                                         <Fragment key={rowKey}>
                                             <tr>
-                                                <td className={styles.rowIndexCell}>
+                                                <td data-label="ردیف" className={styles.rowIndexCell}>
                                                     {rowNumber ? rowNumber.text : '—'}
                                                 </td>
-                                                <td>
+                                                <td className={styles.mobileFullCell}>
                                                     <div className={styles.linePrimaryCell}>
                                                         <div className={styles.primaryCell}>
                                                             <span className={styles.primaryTitle} title={item.productTitle || undefined}>
@@ -952,31 +952,31 @@ export default function SalesProfitReports() {
                                                         </button>
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td data-label="نرخ نور (ریال)">
                                                     <RateCell rates={item.referenceRialPerNoor} />
                                                 </td>
-                                                <td>
+                                                <td data-label="تعداد">
                                                     <div className={styles.numCell}>
                                                         <span className={styles.numValue}>
                                                             {netQtyFa ? netQtyFa.text : '—'}
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td data-label="جمع فروش (نور)">
                                                     <MoneyCell value={item.netSalesInNoor} />
                                                 </td>
-                                                <td>
+                                                <td data-label="بهای خرید (تومان)">
                                                     <MoneyCell
                                                         value={tomanFromIrr(item.cogsInIrr)}
                                                         missing={item.cogsInIrr == null ? MISSING_HINTS.SupplyCost : null}
                                                     />
                                                 </td>
-                                                <td>
+                                                <td data-label="تخفیف کالا (نور)">
                                                     <MoneyCell
                                                         value={discountOrZero(item.netItemDiscountInNoor)}
                                                     />
                                                 </td>
-                                                <td>
+                                                <td data-label="سود ناخالص کالا (نور)" className={styles.mobileFullRow}>
                                                     <MoneyCell
                                                         value={item.productProfitInNoor}
                                                         highlightSign

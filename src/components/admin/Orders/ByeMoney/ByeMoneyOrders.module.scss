@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../../Shared/responsiveTable' as *;
 
 /**
  * @file ByeMoneyOrders.module.scss
@@ -9,6 +10,7 @@
 $line: fade(var(--color-primary), 12%);
 $muted: fade(var(--color-card-text), 62%);
 $gold: var(--color-gold);
+$batchLine: fade(var(--admin-accent), 42%);
 
 .page {
     display: flex;
@@ -432,9 +434,12 @@ $gold: var(--color-gold);
 /* ─── جدول ─────────────────────────────────────────────────────────────── */
 
 .tableWrap {
-    overflow-x: auto;
-    margin: -6px -4px 0;
-    padding: 0 4px;
+    container-type: inline-size;
+    width: 100%;
+    min-width: 0;
+    overflow-x: visible;
+    margin: -6px 0 0;
+    padding: 0;
     transition: opacity 0.2s;
 
     &--busy {
@@ -444,6 +449,7 @@ $gold: var(--color-gold);
 }
 
 .table {
+    @include admin-responsive-table-cards(960px, 520px);
     width: 100%;
     min-width: 930px;
     border-collapse: separate;
@@ -482,6 +488,88 @@ $gold: var(--color-gold);
             font-size: var(--font-xs);
         }
     }
+
+    @container (max-width: 960px) {
+        min-width: 0;
+
+        tr.groupSpacer {
+            display: none;
+        }
+
+        tbody + tbody {
+            margin-top: 12px;
+        }
+
+        tr.row {
+            background: fade(var(--color-black), 15%);
+            border: 1px solid $line;
+            border-right: 3px solid fade($gold, 35%);
+
+            &:hover {
+                background: fade(var(--color-black), 24%);
+                border-color: fade($gold, 22%);
+                border-right-color: var(--color-title-hover);
+            }
+
+            &:focus-visible {
+                border-color: var(--color-title-hover);
+                border-right-color: var(--color-title-hover);
+            }
+        }
+
+        tr.row--alert {
+            border-right-color: var(--color-warning-amber);
+        }
+
+        tr.row--selected {
+            background: fade($gold, 10%);
+            border-color: fade($gold, 35%);
+        }
+
+        tbody.batchGroup {
+            gap: 0;
+
+            tr.batchHeader {
+                display: block;
+                padding: 10px 14px;
+                background: var(--admin-accent-soft);
+                border: 1px solid $batchLine;
+                border-bottom-color: var(--admin-line);
+                border-radius: var(--admin-radius-lg) var(--admin-radius-lg) 0 0;
+
+                td {
+                    display: block;
+                    padding: 0;
+                    background: transparent;
+                    border: none;
+                }
+            }
+
+            tr.row {
+                border-top: 0;
+                border-radius: 0;
+                border-color: $batchLine;
+                border-right-width: 1px;
+                border-right-color: $batchLine;
+            }
+
+            tr.row:last-child {
+                border-radius: 0 0 var(--admin-radius-lg) var(--admin-radius-lg);
+            }
+
+            tr.row--alert {
+                box-shadow: inset -3px 0 var(--color-warning-amber);
+            }
+
+            tr.row:focus-visible {
+                box-shadow: inset 0 2px var(--color-title-hover), inset 0 -2px var(--color-title-hover);
+            }
+        }
+
+        .shippingOrigin {
+            max-width: none;
+        }
+    }
 }
 
 .table .groupSpacer td {
@@ -490,8 +578,6 @@ $gold: var(--color-gold);
     border: 0;
     background: none;
 }
-
-$batchLine: fade(var(--admin-accent), 42%);
 
 .batchGroup {
     .groupSpacer td {

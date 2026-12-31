@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 
 .pageSection {
     display: flex;
@@ -41,92 +42,7 @@
 }
 
 .categoriesTable {
-    border-spacing: 0 10px;
-
-    th {
-        padding: 8px 18px;
-    }
-
-    td {
-        padding: 16px 18px;
-    }
-
-    @include respond(md) {
-        display: block;
-        width: 100%;
-        min-width: 0;
-        border-spacing: 0;
-
-        thead {
-            display: none;
-        }
-
-        tbody {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            width: 100%;
-        }
-
-        tr {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px 14px;
-            padding: 16px;
-            border-radius: var(--admin-radius-lg);
-            background: var(--admin-surface);
-            border: 1px solid var(--admin-line);
-        }
-
-        tbody tr:hover td {
-            background: transparent;
-        }
-
-        td,
-        td:first-child,
-        td:last-child {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 0;
-            border: none;
-            border-radius: 0;
-            background: transparent;
-            min-width: 0;
-            text-align: right;
-        }
-
-        td[data-label]::before {
-            content: attr(data-label);
-            font-size: var(--font-xs);
-            font-weight: var(--font-weight-medium);
-            color: var(--admin-muted);
-            flex-shrink: 0;
-        }
-
-        td.mobileFullCell {
-            grid-column: 1 / -1;
-            order: -1;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--admin-line);
-        }
-
-        td.mobileActionsCell {
-            grid-column: 1 / -1;
-            padding-top: 12px;
-            border-top: 1px solid var(--admin-line);
-            justify-content: flex-start;
-        }
-    }
-
-    @include respond(sm) {
-        tr {
-            grid-template-columns: 1fr;
-            padding: 14px;
-            gap: 12px;
-        }
-    }
+    @include admin-responsive-table-cards(920px, 520px);
 }
 
 .treeControls {
@@ -321,6 +237,15 @@
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
+
+    @container (max-width: 920px) {
+        width: 100%;
+        gap: 8px;
+
+        > * {
+            flex: 1 1 auto;
+        }
+    }
 
     @include respond(md) {
         width: 100%;

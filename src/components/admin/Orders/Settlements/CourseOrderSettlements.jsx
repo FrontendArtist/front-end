@@ -140,28 +140,30 @@ function Buyer({ order }) {
 function SkeletonTable({ rows = 5 }) {
     return (
         <AdminTableContainer>
-            <table className={styles.table} aria-busy="true" aria-label="در حال بارگذاری سفارش‌ها">
-                <thead>
-                    <tr>
-                        <th>شماره</th>
-                        <th>خریدار</th>
-                        <th>تاریخ سفارش</th>
-                        <th>نور عادی</th>
-                        <th>نور هدیه</th>
-                        <th>جمع کل</th>
-                        <th aria-label="جزئیات" />
-                    </tr>
-                </thead>
-                <tbody>
-                    {Array.from({ length: rows }, (_, i) => (
-                        <tr key={i} className={styles.skeletonRow} aria-hidden="true">
-                            {Array.from({ length: 7 }, (__, j) => (
-                                <td key={j}><span /></td>
-                            ))}
+            <div className={styles.tableHost}>
+                <table className={styles.table} aria-busy="true" aria-label="در حال بارگذاری سفارش‌ها">
+                    <thead>
+                        <tr>
+                            <th>شماره</th>
+                            <th>خریدار</th>
+                            <th>تاریخ سفارش</th>
+                            <th>نور عادی</th>
+                            <th>نور هدیه</th>
+                            <th>جمع کل</th>
+                            <th aria-label="جزئیات" />
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {Array.from({ length: rows }, (_, i) => (
+                            <tr key={i} className={styles.skeletonRow} aria-hidden="true">
+                                {Array.from({ length: 7 }, (__, j) => (
+                                    <td key={j}><span /></td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </AdminTableContainer>
     );
 }
@@ -226,74 +228,76 @@ function OrdersTable({ items, onToast }) {
                 />
             )}
             <AdminTableContainer>
-                <table className={styles.table}>
-                    <thead>
-                        <tr>
-                            <th>شماره</th>
-                            <th>خریدار</th>
-                            <th>تاریخ سفارش</th>
-                            <th>نور عادی</th>
-                            <th>نور هدیه</th>
-                            <th>جمع کل</th>
-                            <th aria-label="جزئیات" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {items.map((o) => {
-                            const open = openOrder?.orderId === o.orderId;
-                            const hasGift = Number(o.giftNetAmountInNoor ?? 0) > 0;
-                            return (
-                                <tr
-                                    key={o.orderId}
-                                    className={`${styles.row} ${open ? styles['row--selected'] : ''}`}
-                                    tabIndex={0}
-                                    ref={open ? selectedRowRef : undefined}
-                                    aria-haspopup="dialog"
-                                    aria-current={open || undefined}
-                                    aria-label={`جزئیات سفارش ${shortOrderNumber(o.orderId)}`}
-                                    title="نمایش جزئیات سفارش"
-                                    onClick={(e) => {
-                                        selectedRowRef.current = e.currentTarget;
-                                        setOpenOrder(o);
-                                    }}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                            e.preventDefault();
+                <div className={styles.tableHost}>
+                    <table className={styles.table}>
+                        <thead>
+                            <tr>
+                                <th>شماره</th>
+                                <th>خریدار</th>
+                                <th>تاریخ سفارش</th>
+                                <th>نور عادی</th>
+                                <th>نور هدیه</th>
+                                <th>جمع کل</th>
+                                <th aria-label="جزئیات" />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map((o) => {
+                                const open = openOrder?.orderId === o.orderId;
+                                const hasGift = Number(o.giftNetAmountInNoor ?? 0) > 0;
+                                return (
+                                    <tr
+                                        key={o.orderId}
+                                        className={`${styles.row} ${open ? styles['row--selected'] : ''}`}
+                                        tabIndex={0}
+                                        ref={open ? selectedRowRef : undefined}
+                                        aria-haspopup="dialog"
+                                        aria-current={open || undefined}
+                                        aria-label={`جزئیات سفارش ${shortOrderNumber(o.orderId)}`}
+                                        title="نمایش جزئیات سفارش"
+                                        onClick={(e) => {
                                             selectedRowRef.current = e.currentTarget;
                                             setOpenOrder(o);
-                                        }
-                                    }}
-                                >
-                                    <td>
-                                        <span className={styles.orderNo} dir="ltr">
-                                            #{shortOrderNumber(o.orderId)}
-                                        </span>
-                                    </td>
-                                    <td><Buyer order={o} /></td>
-                                    <td><DateTime utc={o.orderCreatedAtUtc} /></td>
-                                    <td>
-                                        <span className={styles.amount}>
-                                            {fa(o.regularNetAmountInNoor)} <small>نور</small>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span className={`${styles.amount} ${hasGift ? '' : styles['amount--zero']}`}>
-                                            {fa(o.giftNetAmountInNoor)} <small>نور</small>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span className={`${styles.amount} ${styles['amount--total']}`}>
-                                            {fa(o.netAmountInNoor)} <small>نور</small>
-                                        </span>
-                                    </td>
-                                    <td className={styles.chevronCell}>
-                                        <ChevronLeft size={18} aria-hidden="true" />
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                e.preventDefault();
+                                                selectedRowRef.current = e.currentTarget;
+                                                setOpenOrder(o);
+                                            }
+                                        }}
+                                    >
+                                        <td data-label="شماره">
+                                            <span className={styles.orderNo} dir="ltr">
+                                                #{shortOrderNumber(o.orderId)}
+                                            </span>
+                                        </td>
+                                        <td className={styles.mobileFullCell}><Buyer order={o} /></td>
+                                        <td data-label="تاریخ سفارش" className={styles.mobileFullRow}><DateTime utc={o.orderCreatedAtUtc} /></td>
+                                        <td data-label="نور عادی">
+                                            <span className={styles.amount}>
+                                                {fa(o.regularNetAmountInNoor)} <small>نور</small>
+                                            </span>
+                                        </td>
+                                        <td data-label="نور هدیه">
+                                            <span className={`${styles.amount} ${hasGift ? '' : styles['amount--zero']}`}>
+                                                {fa(o.giftNetAmountInNoor)} <small>نور</small>
+                                            </span>
+                                        </td>
+                                        <td data-label="جمع کل">
+                                            <span className={`${styles.amount} ${styles['amount--total']}`}>
+                                                {fa(o.netAmountInNoor)} <small>نور</small>
+                                            </span>
+                                        </td>
+                                        <td className={`${styles.chevronCell} ${styles.mobileHideCell}`}>
+                                            <ChevronLeft size={18} aria-hidden="true" />
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
             </AdminTableContainer>
         </>
     );

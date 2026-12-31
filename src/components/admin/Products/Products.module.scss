@@ -1348,11 +1348,8 @@
 
 .tableScrollWrap {
     width: 100%;
-    overflow-x: auto;
-
-    @include respond(md) {
-        overflow-x: visible;
-    }
+    min-width: 0;
+    overflow-x: visible;
 }
 
 .responsiveToolbar {
@@ -1360,9 +1357,9 @@
 }
 
 .responsiveTable {
-    @include admin-responsive-table-cards;
+    @include admin-responsive-table-cards(880px, 500px);
 
-    @include respond(md) {
+    @container (max-width: 880px) {
 
         .thumbnail,
         .thumbnailPlaceholder {
@@ -1373,7 +1370,7 @@
 }
 
 .actions {
-    @include admin-responsive-actions;
+    @include admin-responsive-actions(880px);
 }
 
 .btnRemoveSpec {
@@ -1555,41 +1552,6 @@
     @include respond(sm) {
         grid-template-columns: 1fr;
     }
-}
-
-.responsiveSection {
-    @include admin-responsive-section;
-    overflow: visible;
-}
-
-.tableScrollWrap {
-    width: 100%;
-    overflow-x: auto;
-
-    @include respond(md) {
-        overflow-x: visible;
-    }
-}
-
-.responsiveToolbar {
-    @include admin-responsive-toolbar;
-}
-
-.responsiveTable {
-    @include admin-responsive-table-cards;
-
-    @include respond(md) {
-
-        .thumbnail,
-        .thumbnailPlaceholder {
-            width: 44px;
-            height: 44px;
-        }
-    }
-}
-
-.actions {
-    @include admin-responsive-actions;
 }
 
 .infoBox {

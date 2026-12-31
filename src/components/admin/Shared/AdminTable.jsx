@@ -13,24 +13,26 @@ export function AdminTable({ headers = [], children, className = '' }) {
     const hasHeaders = Array.isArray(headers) && headers.length > 0;
 
     return (
-        <table className={`${styles.table} ${className}`.trim()}>
-            {hasHeaders && (
-                <thead>
-                    <tr>
-                        {headers.map((header, index) => (
-                            <th key={index}>{header}</th>
-                        ))}
-                    </tr>
-                </thead>
-            )}
-            {hasHeaders ? (
-                <tbody>
-                    {children}
-                </tbody>
-            ) : (
-                children
-            )}
-        </table>
+        <div className={styles.tableHost}>
+            <table className={`${styles.table} ${className}`.trim()}>
+                {hasHeaders && (
+                    <thead>
+                        <tr>
+                            {headers.map((header, index) => (
+                                <th key={index}>{header}</th>
+                            ))}
+                        </tr>
+                    </thead>
+                )}
+                {hasHeaders ? (
+                    <tbody>
+                        {children}
+                    </tbody>
+                ) : (
+                    children
+                )}
+            </table>
+        </div>
     );
 }
 

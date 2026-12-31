@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 
 /**
  * @file CommentsManager.module.scss
@@ -168,6 +169,39 @@
 
     @include respond(sm) {
         font-size: var(--font-xs);
+    }
+}
+
+.responsiveTable {
+    @include admin-responsive-table-cards(860px, 500px);
+
+    @container (max-width: 860px) {
+        tr.row--reply {
+            background-color: fade(var(--color-indigo), 8%);
+            border-right: 3px solid var(--color-indigo);
+        }
+
+        td.authorCell {
+            padding-right: 0 !important;
+        }
+
+        td.contentCell {
+            max-width: none;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+        }
+
+        .targetBadge,
+        .targetBadgeLink {
+            white-space: normal;
+            text-align: right;
+            max-width: 100%;
+        }
+
+        .actionsCell {
+            flex-wrap: wrap;
+        }
     }
 }
 

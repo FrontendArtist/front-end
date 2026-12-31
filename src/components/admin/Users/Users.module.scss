@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 
 /**
  * @file Users.module.scss
@@ -90,6 +91,29 @@
 /* ─────────────────────────────────────────────────────────────────────────────
  * سلول‌های جدول کاربران
  * ───────────────────────────────────────────────────────────────────────────── */
+.responsiveTable {
+    @include admin-responsive-table-cards(1040px, 540px);
+
+    @container (max-width: 1040px) {
+        .checkboxCol {
+            width: auto;
+            text-align: right;
+        }
+
+        .lightCellWrap {
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            min-width: 0;
+        }
+
+        .actionBtnsWrap {
+            flex-wrap: wrap;
+            width: 100%;
+        }
+    }
+}
+
 .userIdentityCell {
     min-width: 0;
     overflow: hidden;

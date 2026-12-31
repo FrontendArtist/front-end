@@ -1025,9 +1025,9 @@
 }
 
 .responsiveTable {
-    @include admin-responsive-table-cards;
+    @include admin-responsive-table-cards(760px, 480px);
 
-    @include respond(md) {
+    @container (max-width: 760px) {
 
         .thumbnail,
         .thumbnailPlaceholder {
@@ -1038,7 +1038,7 @@
 }
 
 .actions {
-    @include admin-responsive-actions;
+    @include admin-responsive-actions(760px);
 }
 
 .responsiveTextSm {

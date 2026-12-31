@@ -831,7 +831,7 @@ export default function LegacyOrdersTable({
                     </AdminButton>
                 </div>
             ) : (
-                <AdminTable headers={headers}>
+                <AdminTable headers={headers} className={styles.responsiveTable}>
                     {orders.map((order) => {
                         const isOnline = order.paymentMethod === 'online';
                         let ordConf = ORDER_STATUS_CONFIG[order.orderStatus?.trim()] || ORDER_STATUS_CONFIG[order.orderStatus] || ORDER_STATUS_CONFIG.pending;
@@ -863,7 +863,7 @@ export default function LegacyOrdersTable({
                                     aria-expanded={isExpanded}
                                 >
                                     {/* دکمه toggle */}
-                                    <td className={styles.expand_toggle_cell}>
+                                    <td data-label="جزئیات" className={styles.expand_toggle_cell}>
                                         <span
                                             className={`${styles.expand_toggle} ${isExpanded ? styles['expand_toggle--open'] : ''}`}
                                             title={isExpanded ? 'بستن جزئیات' : 'مشاهده جزئیات سفارش'}
@@ -874,10 +874,10 @@ export default function LegacyOrdersTable({
                                     </td>
 
                                     {/* شناسه */}
-                                    <td className={styles.table__id}>{order.orderNumber}</td>
+                                    <td data-label="شناسه" className={styles.table__id}>{order.orderNumber}</td>
 
                                     {/* کاربر */}
-                                    <td>
+                                    <td className={styles.mobileFullCell}>
                                         {(() => {
                                             const buyerName = getBuyerDisplayName(order);
                                             const buyerPhone = order.phone || order.user?.phoneNumber;
@@ -902,14 +902,14 @@ export default function LegacyOrdersTable({
                                     </td>
 
                                     {/* روش پرداخت */}
-                                    <td>
+                                    <td data-label="روش پرداخت">
                                         <span className={styles.method_label}>
                                             {PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
                                         </span>
                                     </td>
 
                                     {/* وضعیت سفارش */}
-                                    <td>
+                                    <td data-label="وضعیت سفارش" className={styles.mobileFullRow}>
                                         <div className={styles.status_cell}>
                                             <AdminBadge
                                                 text={ordConf.label}
@@ -924,17 +924,17 @@ export default function LegacyOrdersTable({
                                     </td>
 
                                     {/* مبلغ */}
-                                    <td className={styles.table__amount}>
+                                    <td data-label="مبلغ" className={styles.table__amount}>
                                         {formatPrice(order.totalPrice)}
                                     </td>
 
                                     {/* تاریخ */}
-                                    <td className={styles.table__date}>
+                                    <td data-label="تاریخ" className={styles.table__date}>
                                         {formatDateShort(order.createdAt)}
                                     </td>
 
                                     {/* عملیات */}
-                                    <td>
+                                    <td className={styles.mobileActionsCell}>
                                         <div className={styles.actions}>
                                             {!needsReceiptApproval && <span className={styles.expanded_empty}>—</span>}
                                             {needsReceiptApproval && (

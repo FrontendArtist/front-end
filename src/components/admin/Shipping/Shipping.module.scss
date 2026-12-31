@@ -1,4 +1,5 @@
 @use '@/styles/base/mixins' as *;
+@use '../Shared/responsiveTable' as *;
 
 .wrapper {
     display: flex;
@@ -30,6 +31,34 @@
     flex: 1 1 15rem;
     min-width: 13rem;
     max-width: 22rem;
+}
+
+.originsTable {
+    @include admin-responsive-table-cards(960px, 520px);
+
+    @container (max-width: 960px) {
+        .actionsRow {
+            width: 100%;
+
+            > * {
+                flex: 1 1 auto;
+            }
+        }
+    }
+}
+
+.regionsTable {
+    @include admin-responsive-table-cards(780px, 480px);
+
+    @container (max-width: 780px) {
+        .actionsRow {
+            width: 100%;
+
+            > * {
+                flex: 1 1 auto;
+            }
+        }
+    }
 }
 
 .cellStack {

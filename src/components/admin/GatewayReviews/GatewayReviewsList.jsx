@@ -290,7 +290,8 @@ export default function GatewayReviewsList({ initialData = null }) {
                 </div>
             ) : (
                 <AdminTableContainer>
-                    <table className={`${styles.table} ${styles.listTable} ${loading && cases.length > 0 ? styles['table--busy'] : ''}`}>
+                    <div className={styles.tableHost}>
+                        <table className={`${styles.table} ${styles.listTable} ${loading && cases.length > 0 ? styles['table--busy'] : ''}`}>
                         <thead>
                             <tr>
                                 <th>شماره ارجاع مشتری</th>
@@ -326,10 +327,10 @@ export default function GatewayReviewsList({ initialData = null }) {
                                                 e.currentTarget.querySelector('a[data-row-link]')?.click();
                                             }}
                                         >
-                                            <td>
+                                            <td className={styles.mobileFullCell}>
                                                 <span className={styles.codeCell} dir="ltr">{c.clientReferenceCode}</span>
                                             </td>
-                                            <td>
+                                            <td data-label="شناسه پرونده">
                                                 <span
                                                     className={styles.caseIdCell}
                                                     dir="ltr"
@@ -339,14 +340,14 @@ export default function GatewayReviewsList({ initialData = null }) {
                                                     {caseIdDisplay.short}
                                                 </span>
                                             </td>
-                                            <td>
+                                            <td data-label="علت ارجاع">
                                                 <StatusDotBadge
                                                     variant={reasonMeta.variant}
                                                     label={reasonMeta.label}
                                                     title={reasonMeta.desc || reasonMeta.label}
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-label="نتیجهٔ درگاه">
                                                 {c.bankResultCode != null ? (
                                                     <span className={styles.bankResult}>
                                                         <bdi dir="ltr" className={styles.bankCode}>{c.bankResultCode}</bdi>
@@ -365,10 +366,10 @@ export default function GatewayReviewsList({ initialData = null }) {
                                                     <span className={styles.subText}>—</span>
                                                 )}
                                             </td>
-                                            <td>
+                                            <td data-label="وضعیت پرونده">
                                                 <StatusDotBadge variant={statusMeta.variant} label={statusMeta.label} />
                                             </td>
-                                            <td>
+                                            <td data-label="نتیجهٔ رسیدگی">
                                                 {c.outcomeCode ? (
                                                     <StatusDotBadge
                                                         variant={outcomeCfg.variant}
@@ -378,10 +379,10 @@ export default function GatewayReviewsList({ initialData = null }) {
                                                     <span className={styles.subText}>—</span>
                                                 )}
                                             </td>
-                                            <td className={`${styles.subText} ${styles.dateCell}`}>
+                                            <td data-label="تاریخ ایجاد" className={`${styles.subText} ${styles.dateCell}`}>
                                                 <bdi dir="ltr">{formatDate(c.openedAtUtc)}</bdi>
                                             </td>
-                                            <td>
+                                            <td data-label="اعلان مالی" className={styles.mobileFullRow}>
                                                 {c.deliveryStatus ? (
                                                     <StatusDotBadge
                                                         variant={
@@ -408,7 +409,7 @@ export default function GatewayReviewsList({ initialData = null }) {
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className={styles.chevronCell}>
+                                            <td className={`${styles.chevronCell} ${styles.mobileActionsCell}`}>
                                                 <Link
                                                     href={detailHref}
                                                     data-row-link="true"
@@ -425,6 +426,7 @@ export default function GatewayReviewsList({ initialData = null }) {
                             )}
                         </tbody>
                     </table>
+                    </div>
                 </AdminTableContainer>
             )}
 

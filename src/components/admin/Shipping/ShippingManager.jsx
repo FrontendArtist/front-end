@@ -463,16 +463,16 @@ export default function ShippingManager() {
                         />
                     ) : (
                         <AdminTableContainer>
-                            <AdminTable headers={ORIGIN_HEADERS}>
+                            <AdminTable headers={ORIGIN_HEADERS} className={styles.originsTable}>
                                 {filteredOrigins.map((origin) => (
                                     <tr key={origin.originId}>
-                                        <td>
+                                        <td className={styles.mobileFullCell}>
                                             <div className={styles.cellStack}>
                                                 <span className={styles.primaryText}>{origin.displayName}</span>
                                                 <span className={styles.codeText}>{origin.originId}</span>
                                             </div>
                                         </td>
-                                        <td>
+                                        <td data-label="منطقه">
                                             <div className={styles.cellStack}>
                                                 <span className={styles.primaryText}>{origin.regionDisplayName}</span>
                                                 <div className={styles.badgesGroup}>
@@ -483,30 +483,30 @@ export default function ShippingManager() {
                                                 </div>
                                             </div>
                                         </td>
-                                        <td>
+                                        <td data-label="وضعیت">
                                             <AdminBadge
                                                 text={origin.isActive ? 'فعال' : 'غیرفعال'}
                                                 variant={origin.isActive ? 'success' : 'default'}
                                             />
                                         </td>
-                                        <td>
+                                        <td data-label="عملیاتی">
                                             {origin.isOperational ? (
                                                 <span className={styles.statusText}>عملیاتی</span>
                                             ) : (
                                                 <AdminBadge text="غیرعملیاتی" variant="warning" />
                                             )}
                                         </td>
-                                        <td>
+                                        <td data-label="مشخصات فرستنده" className={styles.mobileFullRow}>
                                             {renderSenderProfileCell(origin)}
                                         </td>
-                                        <td>
+                                        <td data-label="تنظیمات">
                                             {origin.hasSettings ? (
                                                 <span className={styles.statusText}>دارای تنظیمات</span>
                                             ) : (
                                                 <AdminBadge text="بدون تنظیمات" variant="warning" />
                                             )}
                                         </td>
-                                        <td>
+                                        <td className={styles.mobileActionsCell}>
                                             <Can permission={ADMIN_PERMISSIONS.COURSES_MANAGE}>
                                                 <div className={styles.actionsRow}>
                                                     <AdminButton
@@ -565,28 +565,28 @@ export default function ShippingManager() {
                     />
                 ) : (
                     <AdminTableContainer>
-                        <AdminTable headers={REGION_HEADERS}>
+                        <AdminTable headers={REGION_HEADERS} className={styles.regionsTable}>
                             {filteredRegions.map((region) => (
                                 <tr key={region.id}>
-                                    <td>
+                                    <td className={styles.mobileFullCell}>
                                         <span className={styles.primaryText}>{region.displayName}</span>
                                     </td>
-                                    <td>
+                                    <td data-label="کد منطقه">
                                         <span className={styles.codeText}>{region.code}</span>
                                     </td>
-                                    <td>
+                                    <td data-label="وضعیت">
                                         <AdminBadge
                                             text={region.isActive ? 'فعال' : 'غیرفعال'}
                                             variant={region.isActive ? 'success' : 'default'}
                                         />
                                     </td>
-                                    <td className={styles.numericCell}>
+                                    <td data-label="تعداد مبدأها" className={styles.numericCell}>
                                         {numberFormatter.format(region.originCount)}
                                     </td>
-                                    <td className={styles.numericCell}>
+                                    <td data-label="مبدأهای فعال" className={styles.numericCell}>
                                         {numberFormatter.format(region.activeOriginCount)}
                                     </td>
-                                    <td>
+                                    <td className={styles.mobileActionsCell}>
                                         <Can permission={ADMIN_PERMISSIONS.COURSES_MANAGE}>
                                             <div className={styles.actionsRow}>
                                                 <AdminButton
