@@ -2,7 +2,7 @@
 jest.mock('@/lib/byeMoneySync', () => ({ BYEMONEY_API_URL: 'http://byemoney.test' }));
 jest.mock('@/lib/api', () => ({ STRAPI_API_URL: 'http://strapi.test' }));
 
-import { deliverGatewayOutcome, getTopUpConfirmation } from '@/lib/gatewayTopUp';
+import { deliverGatewayOutcome, getTopUpConfirmation, findAttempt } from '@/lib/gatewayTopUp';
 
 const VALID = 'x'.repeat(40);
 const ENV_NAMES = ['FRONTEND_TO_BYEMONEY_SERVICE_KEY', 'STRAPI_TO_BYEMONEY_SERVICE_KEY', 'BYEMONEY_SERVICE_KEY', 'STRAPI_API_TOKEN'];
@@ -43,4 +43,14 @@ describe('X-Service-Key بای‌مانی', () => {
     expect(error.message).not.toContain('short-secret');
     expect(global.fetch).not.toHaveBeenCalled();
   });
+});
+
+
+test.each([{}, { data: null }, { data: [null] }, { data: {} }])('invalid lookup must not mean absent attempt (%j)', async body => {
+  global.fetch.mockResolvedValue({ ok: true, json: async () => body });
+  await expect(findAttempt('ref')).rejects.toThrow();
+});
+test('only a valid empty lookup means absent attempt', async () => {
+  global.fetch.mockResolvedValue({ ok: true, json: async () => ({ data: [] }) });
+  await expect(findAttempt('ref')).resolves.toBeNull();
 });

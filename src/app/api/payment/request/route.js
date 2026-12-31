@@ -179,14 +179,39 @@ export async function POST(request) {
                 ? await createGatewayTopUp(amountNoor, session.user.jwt, pendingItems)
                 : await createGatewayTopUp(amountNoor, session.user.jwt));
             const resNum = topUp.clientReferenceId;
+            const matchesAttempt = candidate => candidate && topUp.topUpRequestId &&
+                candidate.resNum === resNum && candidate.topUpRequestId === topUp.topUpRequestId &&
+                Number.isSafeInteger(Number(topUp.amountRial)) && Number(topUp.amountRial) > 0 &&
+                Number(candidate.amountRial) === Number(topUp.amountRial);
             let attempt = await findAttempt(resNum);
             if (!attempt) {
                 try {
                     attempt = await createAttempt(topUp);
-                } catch {
-                    // ممکن است درخواست هم‌زمان همین تلاش را ساخته باشد؛ تصمیم با token-claim اتمیک است.
-                    attempt = null;
+                    if (!matchesAttempt(attempt)) {
+                        throw new Error('پاسخ ثبت تلاش پرداخت معتبر نیست.');
+                    }
+                } catch (error) {
+                    // پاسخ درج ممکن است گم شده باشد یا درخواست موازی برنده شده باشد.
+                    console.error('[PAYMENT_ATTEMPT_CREATE_FAILED]', {
+                        stage: 'before_token_claim', status: Number.isInteger(error?.status) ? error.status : null,
+                    });
+                    attempt = await findAttempt(resNum);
                 }
+            }
+            if (!attempt) {
+                return NextResponse.json({
+                    success: false,
+                    code: 'PAYMENT_ATTEMPT_NOT_READY',
+                    message: 'ثبت تلاش پرداخت انجام نشد و این درخواست به درگاه نرسید. لطفاً دوباره تلاش کنید.',
+                    ...(isMultiOriginCheckout ? { batchId: batchResponse.batchId || body.batchId } : {}),
+                }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+            }
+            if (!matchesAttempt(attempt)) {
+                console.error('[PAYMENT_ATTEMPT_MISMATCH]', { stage: 'before_token_claim' });
+                return NextResponse.json({
+                    success: false, code: 'PAYMENT_ATTEMPT_MISMATCH',
+                    message: 'اطلاعات تلاش پرداخت معتبر نیست. لطفاً وضعیت خرید را بررسی کنید.',
+                }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
             }
             const POST_TOKEN_ATTEMPT_STATUSES = new Set([
                 'verifying',

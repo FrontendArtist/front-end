@@ -54,6 +54,7 @@ import {
     previewCheckoutBatch,
     getActiveCheckoutBatch,
     cancelCheckoutBatch,
+    clearStoredBatchReferences,
     hydrateCartItemOrigins,
     getPendingBatchPayment,
     getBatchReasonMessage,
@@ -396,6 +397,7 @@ export default function CartPage() {
         setErrorMessage(null);
         try {
             await cancelCheckoutBatch(activeBatch.batchId);
+            clearStoredBatchReferences(activeBatch.batchId);
             setActiveBatch(null);
             setPendingReadyBatch(null);
             setPreviewRevision((rev) => rev + 1);
@@ -1098,10 +1100,10 @@ export default function CartPage() {
         } catch (err) {
             if (currentPreviewKey.current !== paymentKey) return;
             console.error('Payment Error:', err);
-            if (['RESERVATION_EXPIRED', 'QUOTE_CHANGED', 'ADDRESS_CHANGED', 'STOCK_UNAVAILABLE', 'ITEM_UNAVAILABLE', 'COUPON_INVALID', 'ROUTE_CHANGED'].includes(err?.code)) {
+            if (['RESERVATION_EXPIRED', 'QUOTE_CHANGED', 'ADDRESS_CHANGED', 'STOCK_UNAVAILABLE', 'ITEM_UNAVAILABLE', 'COUPON_INVALID', 'ROUTE_CHANGED', 'PAYMENT_ATTEMPT_NOT_READY'].includes(err?.code)) {
                 setPendingReadyBatch(null);
             }
-            if (err?.code === 'ACTIVE_CHECKOUT' || err?.code === 'BATCH_CONFLICT' || err?.code === 'CART_CONFLICT') {
+            if (err?.code === 'ACTIVE_CHECKOUT' || err?.code === 'BATCH_CONFLICT' || err?.code === 'CART_CONFLICT' || err?.code === 'PAYMENT_ATTEMPT_NOT_READY') {
                 const refreshSeq = ++conflictRefreshSeqRef.current;
                 const isStaleRefresh = () => currentPreviewKey.current !== paymentKey || conflictRefreshSeqRef.current !== refreshSeq;
                 getActiveCheckoutBatch().then((b) => {
@@ -1142,7 +1144,7 @@ export default function CartPage() {
                 setServerRoute(null);
                 setPreviewRevision(rev => rev + 1);
             }
-            const isTransientUnavailable = err?.status === 503 || err?.code === 'CART_UNAVAILABLE' || err?.code === 'BATCH_UNAVAILABLE';
+            const isTransientUnavailable = (err?.status === 503 && err?.code !== 'PAYMENT_ATTEMPT_NOT_READY') || err?.code === 'CART_UNAVAILABLE' || err?.code === 'BATCH_UNAVAILABLE';
             setErrorMessage(
                 isTransientUnavailable
                     ? (getBatchReasonMessage(err?.code) || 'ارتباط با سامانه مالی موقتاً برقرار نشد. لطفاً لحظاتی بعد دوباره تلاش کنید.')
@@ -1509,7 +1511,9 @@ export default function CartPage() {
                                 <span>
                                     {activeBatch.status === 'Finalizing'
                                         ? 'برای جلوگیری از خرید تکراری، وضعیت پرداخت قبلی را مشاهده کنید.'
-                                        : 'می‌توانید وضعیت آن را ببینید یا با «بررسی و ادامه پرداخت» خرید جدید را آغاز کنید.'}
+                                        : (activeBatch.status === 'Ready' && pendingReadyBatch?.batch?.batchId === activeBatch.batchId)
+                                            ? 'مبلغ جدید را بررسی کنید و با «تأیید مبلغ جدید و ادامه پرداخت» خرید را ادامه دهید.'
+                                            : 'می‌توانید وضعیت آن را ببینید یا با «بررسی و ادامه پرداخت» خرید جدید را آغاز کنید.'}
                                 </span>
                             </div>
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>

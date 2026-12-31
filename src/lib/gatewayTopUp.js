@@ -44,7 +44,11 @@ export async function createAttempt(topUp) {
       status: 'created',
     } }),
   });
-  if (!response.ok) throw new Error('ثبت پایدار تلاش پرداخت انجام نشد.');
+  if (!response.ok) {
+    const error = new Error('ثبت پایدار تلاش پرداخت انجام نشد.');
+    error.status = response.status;
+    throw error;
+  }
   return (await response.json()).data;
 }
 
@@ -52,7 +56,11 @@ export async function findAttempt(resNum) {
   const query = new URLSearchParams({ 'filters[resNum][$eq]': resNum, 'pagination[pageSize]': '1' });
   const response = await fetch(`${attemptsUrl}?${query}`, { headers: strapiHeaders(), cache: 'no-store' });
   if (!response.ok) throw new Error('بازیابی تلاش پرداخت انجام نشد.');
-  return (await response.json()).data?.[0] || null;
+  const result = await response.json();
+  if (!Array.isArray(result?.data) || result.data.length > 1 || (result.data.length === 1 && (!result.data[0] || typeof result.data[0] !== 'object'))) {
+    throw new Error('پاسخ بازیابی تلاش پرداخت معتبر نیست.');
+  }
+  return result.data[0] || null;
 }
 
 export async function claimAttempt(resNum, refNum = null) {

@@ -89,6 +89,40 @@ describe('multiOriginCheckoutOrchestrator (I17)', () => {
         global.fetch = originalFetch;
     });
 
+    it('does not mark an ambiguous payment or redirect if VPN blocks before the request', async () => {
+        const readyBatch = { batchId: BATCH_ID, status: 'Ready', quoteVersion: QUOTE_VERSION, quote: sampleQuote };
+        const router = { push: jest.fn() };
+        const params = { userId: 7, items: [{ type: 'product', externalId: 'p1', quantity: 1 }], previewQuote: sampleQuote, readyBatch, router, payOnline: true };
+        ensurePaymentConnection.mockRejectedValueOnce(Object.assign(new Error('blocked'), { code: 'PAYMENT_CONNECTION_BLOCKED' }));
+        await expect(startMultiOriginCheckout(params)).rejects.toMatchObject({ code: 'PAYMENT_CONNECTION_BLOCKED' });
+        expect(setPendingBatchPayment).not.toHaveBeenCalledWith(7, BATCH_ID);
+        expect(getCheckoutBatch).not.toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(router.push).not.toHaveBeenCalled();
+        global.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ success: true, batch: { ...readyBatch, status: 'Paid' } }) });
+        await startMultiOriginCheckout(params);
+        expect(ensurePaymentConnection).toHaveBeenCalledTimes(2);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(setPendingBatchPayment).toHaveBeenCalledWith(7, BATCH_ID);
+    });
+
+    it('checks VPN before replacing an existing reservation', async () => {
+        ensurePaymentConnection.mockRejectedValueOnce(Object.assign(new Error('blocked'), { code: 'PAYMENT_CONNECTION_BLOCKED' }));
+        await expect(startMultiOriginCheckout({ userId: 7, items: [{ type: 'product', externalId: 'p1', quantity: 1 }], replaceTarget: { id: BATCH_ID }, router: { push: jest.fn() }, payOnline: true })).rejects.toMatchObject({ code: 'PAYMENT_CONNECTION_BLOCKED' });
+        expect(createCheckoutBatch).not.toHaveBeenCalled();
+        expect(replaceStoredBatchId).not.toHaveBeenCalled();
+    });
+
+    it('keeps pre-gateway attempt failure in the cart despite HTTP 503', async () => {
+        const readyBatch = { batchId: BATCH_ID, status: 'Ready', quoteVersion: QUOTE_VERSION, quote: sampleQuote };
+        const router = { push: jest.fn() };
+        global.fetch.mockResolvedValue({ ok: false, status: 503, json: async () => ({ success: false, code: 'PAYMENT_ATTEMPT_NOT_READY', batchId: BATCH_ID }) });
+        await expect(startMultiOriginCheckout({ userId: 7, items: [{ type: 'product', externalId: 'p1', quantity: 1 }], previewQuote: sampleQuote, readyBatch, router, payOnline: true })).rejects.toMatchObject({ code: 'PAYMENT_ATTEMPT_NOT_READY' });
+        expect(setPendingBatchPayment).toHaveBeenLastCalledWith(7, null);
+        expect(getCheckoutBatch).not.toHaveBeenCalled();
+        expect(router.push).not.toHaveBeenCalled();
+    });
+
     it('creates reservation once and sends only batchId + quoteVersion to /api/payment/request when quote matches', async () => {
         const readyBatch = {
             batchId: BATCH_ID,

@@ -159,6 +159,31 @@ export function clearStoredBatchId(userId, items, couponCode = null) {
     writeStored(batchStorageKey(userId, items, couponCode), null);
 }
 
+export function clearStoredBatchReferences(batchId) {
+    if (!batchId) return;
+    const target = String(batchId);
+    const keys = new Set();
+    const isBatchKey = (key) => key && (key.startsWith('checkout-batch:') || key.startsWith('checkout-batch-payment:'));
+    for (const [key, value] of volatileBatchStorage.entries()) {
+        if (isBatchKey(key) && value === target) {
+            keys.add(key);
+        }
+    }
+    try {
+        for (let i = 0; i < sessionStorage.length; i += 1) {
+            const key = sessionStorage.key(i);
+            if (isBatchKey(key) && sessionStorage.getItem(key) === target) {
+                keys.add(key);
+            }
+        }
+    } catch {
+        // اگر sessionStorage در دسترس نباشد، کلیدهای حافظهٔ موقت پاک می‌شوند.
+    }
+    for (const key of keys) {
+        writeStored(key, null);
+    }
+}
+
 export function replaceStoredBatchId(userId, items, couponCode = null) {
     const id = generateBatchId();
     writeStored(batchStorageKey(userId, items, couponCode), id);

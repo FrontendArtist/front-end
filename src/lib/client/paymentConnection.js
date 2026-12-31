@@ -45,7 +45,11 @@ export function checkPaymentConnection({ refresh = false } = {}) {
 
 export async function ensurePaymentConnection() {
     const result = await checkPaymentConnection();
-    if (result.isVpn === true) throw new Error(CONNECTION_BLOCKED_MESSAGE);
+    if (result.isVpn === true) {
+        const error = new Error(CONNECTION_BLOCKED_MESSAGE);
+        error.code = 'PAYMENT_CONNECTION_BLOCKED';
+        throw error;
+    }
     return result;
 }
 
