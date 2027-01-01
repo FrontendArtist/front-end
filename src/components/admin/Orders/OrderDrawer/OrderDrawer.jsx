@@ -363,6 +363,10 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
         reload();
         onChanged && onChanged();
     };
+    const handleShippingChanged = () => {
+        reload({ keepVisible: true });
+        onChanged && onChanged();
+    };
     const handleCarrierAlertResolved = (status) => {
         handleReload();
         notify('تعیین تکلیف هشدار ثبت شد.');
@@ -465,7 +469,7 @@ export default function OrderDrawer({ order, restockPending = false, onClose, on
                             data={data}
                             isPaid={isPaid}
                             onReload={() => { handleReload(); notify('لغو کالا ثبت شد.'); }}
-                            onShippingChanged={handleReload}
+                            onShippingChanged={handleShippingChanged}
                             onItemStatus={handleItemStatus}
                             onCarrierResolved={handleCarrierResolved}
                             onCarrierAlertResolved={handleCarrierAlertResolved}

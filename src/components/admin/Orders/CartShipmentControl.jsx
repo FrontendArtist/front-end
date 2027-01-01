@@ -16,11 +16,25 @@ import { AdminField, AdminInput } from '../Shared/AdminField';
 import AdminButton from '../Shared/AdminButton';
 import AdminConfirmDialog from '../Shared/AdminConfirmDialog';
 import styles from './PhysicalDeliveryControl.module.scss';
+import { SHIPMENT_PARCEL_STATE } from './shipmentParcelState';
 
 export const POSTEX_BOX_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
     value: i + 1,
     label: `جعبه استاندارد ${i + 1}`,
 }));
+
+export function ShipmentFeedback({ message }) {
+    if (!message) return null;
+    return (
+        <p
+            role={message.ok ? 'status' : 'alert'}
+            className={`${styles.message} ${message.ok ? styles['message--ok'] : styles['message--error']}`}
+            data-testid={message.ok ? 'delivery-message-ok' : 'delivery-message-alert'}
+        >
+            {message.text}
+        </p>
+    );
+}
 
 export default function CartShipmentControl({
     cartId,
@@ -31,13 +45,17 @@ export default function CartShipmentControl({
     suggestion,
     selection = null,
     onShipmentCreated = null,
+    onShipmentMessage = null,
 }) {
     const [busy, setBusy] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [message, setMessage] = useState(null);
     const [boxTypeId, setBoxTypeId] = useState('');
     const [weight, setWeight] = useState('');
-    const locked = selection?.state === 'Pending';
+    const reportMessage = onShipmentMessage || setMessage;
+    const locked = selection?.state === SHIPMENT_PARCEL_STATE.PENDING;
+    const boxFieldId = `box-type-select-${cartId}`;
+    const weightFieldId = `parcel-weight-${cartId}`;
     const hasSuggestion = !!suggestion;
     const changedDuringPending = locked && suggestion?.itemsVersion !== selection.itemsVersion;
     const missing = (suggestion === null && !locked) || (!!selection && !locked) || changedDuringPending;
@@ -58,7 +76,7 @@ export default function CartShipmentControl({
         if (!cartId || busy || missing || ((hasSuggestion || locked) && !validWeight)) return;
         setConfirmOpen(false);
         setBusy(true);
-        setMessage(null);
+        reportMessage(null);
 
         const body = {
             provider: 'PostEx',
@@ -83,13 +101,13 @@ export default function CartShipmentControl({
                     payload?.outcome === 'AwaitingTrackingCode';
 
                 if (stillPreparing) {
-                    setMessage({
+                    reportMessage({
                         ok: false,
                         text: warning || 'کد پستی هنوز نیامده.',
                     });
                 } else {
                     const statusText = getPhysicalDeliveryLabel(payload?.deliveryStatus) || 'ارسال‌شده';
-                    setMessage({
+                    reportMessage({
                         ok: true,
                         text: `مرسوله ثبت و وضعیت به «${statusText}» تغییر کرد.`,
                     });
@@ -99,15 +117,15 @@ export default function CartShipmentControl({
                     onShipmentCreated(payload);
                 }
             } else {
-                if ((hasSuggestion || locked) && typeof onShipmentCreated === "function") onShipmentCreated();
-                setMessage({
+                reportMessage({
                     ok: false,
                     text: json?.error || json?.message || 'ساخت مرسوله نزد واسط پستی ناموفق بود.',
                 });
+                if ((hasSuggestion || locked) && typeof onShipmentCreated === "function") onShipmentCreated();
             }
         } catch {
+            reportMessage({ ok: false, text: 'خطا در ارتباط با سرور.' });
             if ((hasSuggestion || locked) && typeof onShipmentCreated === "function") onShipmentCreated();
-            setMessage({ ok: false, text: 'خطا در ارتباط با سرور.' });
         } finally {
             setBusy(false);
         }
@@ -140,11 +158,11 @@ export default function CartShipmentControl({
                 </p>
             ) : missing ? <p role="status">اطلاعات وزن یا جعبه برای ثبت مرسوله کامل نیست.</p> : (
             <div className={styles.trackingBox}>
-                <label className={styles.trackingLabel} htmlFor={`box-type-select-${cartId}`}>
+                <label className={styles.trackingLabel} htmlFor={boxFieldId}>
                     سایز جعبه (اختیاری — پیش‌فرض سیستم):
                 </label>
                 <AdminSelect
-                    id={`box-type-select-${cartId}`}
+                    id={boxFieldId}
                     dataTestId="box-type-select"
                     value={boxTypeId}
                     onChange={(val) => setBoxTypeId(val)}
@@ -201,14 +219,14 @@ export default function CartShipmentControl({
                     </div>
                     {(hasSuggestion || locked) && (
                         <div className={styles.parcelFields}>
-                            <AdminField label="سایز جعبه" hint={!locked && suggestion && Number(boxTypeId) === suggestion.boxTypeId ? `ابعاد پیشنهادی: ${suggestion.lengthCm} × ${suggestion.widthCm} × ${suggestion.heightCm} سانتی‌متر` : undefined}>
-                                <AdminSelect ariaLabel="سایز جعبه" value={boxTypeId} onChange={setBoxTypeId}
+                            <AdminField label="سایز جعبه" htmlFor={boxFieldId} hint={!locked && suggestion && Number(boxTypeId) === suggestion.boxTypeId ? `ابعاد پیشنهادی: ${[suggestion.lengthCm, suggestion.widthCm, suggestion.heightCm].map(value => Number(value).toLocaleString("fa-IR")).join(" × ")} سانتی‌متر` : undefined}>
+                                <AdminSelect id={boxFieldId} ariaLabel="سایز جعبه" value={boxTypeId} onChange={setBoxTypeId}
                                     disabled={locked} options={POSTEX_BOX_OPTIONS.map(box => ({...box, value: String(box.value)}))} />
                             </AdminField>
-                            <AdminField label="وزن کل با بسته‌بندی (گرم)" htmlFor="parcel-weight"
+                            <AdminField label="وزن کل با بسته‌بندی (گرم)" htmlFor={weightFieldId}
                                 hint={locked ? 'تا تعیین تکلیف درخواست قبلی قابل تغییر نیست.' : 'وزن پیشنهادی فقط جمع وزن کالاهاست؛ وزن بسته را وارد کنید.'}
                                 error={validWeight ? null : 'وزن صحیح و مثبت وارد کنید.'}>
-                                <AdminInput id="parcel-weight" inputMode="numeric" value={weight}
+                                <AdminInput id={weightFieldId} inputMode="numeric" value={weight}
                                     onChange={e => setWeight(normalizeWeight(e.target.value))} disabled={locked} />
                             </AdminField>
                             {!locked && <AdminButton variant="ghost" size="sm" onClick={reset}>بازگردانی پیشنهاد سیستم</AdminButton>}
@@ -216,15 +234,7 @@ export default function CartShipmentControl({
                     )}
                 </div>
             </AdminConfirmDialog>
-            {message && (
-                <p
-                    role={message.ok ? 'status' : 'alert'}
-                    className={`${styles.message} ${message.ok ? styles['message--ok'] : styles['message--error']}`}
-                    data-testid={message.ok ? 'delivery-message-ok' : 'delivery-message-alert'}
-                >
-                    {message.text}
-                </p>
-            )}
+            {!onShipmentMessage && <ShipmentFeedback message={message} />}
         </div>
     );
 }

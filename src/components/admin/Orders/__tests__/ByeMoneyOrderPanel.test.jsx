@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import OrderDrawer from '../OrderDrawer/OrderDrawer';
 import ByeMoneyOrderPanel, { useOrderTracking, OrderItemsList } from '../ByeMoneyOrderPanel';
 import { fetchOrderTracking } from '@/lib/client/admin/ordersClient';
 
@@ -423,5 +424,67 @@ describe('OrderItemsList — برچسب‌گذاری برگشتی و بازگش�
         const refundBox = screen.getByTestId('closed-parcel-refund');
         expect(refundBox).toHaveTextContent('بازگشت وجه (نور) به خریدار');
         expect(screen.getByTestId('closed-parcel-refund-badge')).toHaveTextContent('برگشت ثبت نشده');
+    });
+});
+
+
+describe('OrderDrawer — خطای ثبت پستکس در بازخوانی جزئیات', () => {
+    test.each([
+        ['409', 'اطلاعات مرسوله تغییر کرده است.'],
+        ['network', 'خطا در ارتباط با سرور.'],
+    ])('پیام %s هنگام بازخوانی و پس از حذف دکمهٔ ثبت باقی می‌ماند', async (kind, errorText) => {
+        const before = payload({
+            order: {
+                ...payload().order,
+                financialStatus: 'Paid',
+                shipmentParcelSuggestion: {
+                    boxTypeId: 6, totalWeightGrams: 750, itemsVersion: 'A'.repeat(64),
+                    lengthCm: 20, widthCm: 15, heightCm: 20,
+                },
+                items: [{ title: 'کتاب', itemType: 'Product', quantity: 1, purchaseId: 'p1',
+                    physicalDeliveryStatus: 'Preparing' }],
+            },
+        });
+        const after = {
+            ...before,
+            order: {
+                ...before.order,
+                shipmentParcelSelection: {
+                    state: 'Submitted', boxTypeId: 8, totalWeightGrams: 1250,
+                    recommendedBoxTypeId: 6, recommendedWeightGrams: 750,
+                },
+                items: [{ ...before.order.items[0], providerParcelId: 'parcel-1' }],
+            },
+        };
+        let resolveReload;
+        fetchOrderTracking.mockResolvedValueOnce(before).mockImplementationOnce(
+            () => new Promise(resolve => { resolveReload = resolve; })
+        );
+        const fetchMock = jest.fn();
+        if (kind === '409') {
+            fetchMock.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: errorText }) });
+        } else {
+            fetchMock.mockRejectedValue(new Error('network unavailable'));
+        }
+        const originalFetch = global.fetch;
+        global.fetch = fetchMock;
+        try {
+            render(<OrderDrawer order={{ ...ORDER, financialStatus: 'Paid' }} onClose={jest.fn()} />);
+            await waitFor(() => expect(fetchOrderTracking).toHaveBeenCalledTimes(1));
+            fireEvent.click(await screen.findByRole('tab', { name: /اقلام و ارسال/ }));
+            fireEvent.click(await screen.findByTestId('create-provider-shipment'));
+            fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+            expect(await screen.findByTestId('delivery-message-alert')).toHaveTextContent(errorText);
+            await waitFor(() => expect(fetchOrderTracking).toHaveBeenCalledTimes(2));
+            expect(screen.getByTestId('cart-shipment-control')).toBeInTheDocument();
+            expect(screen.getByTestId('delivery-message-alert')).toHaveTextContent(errorText);
+            resolveReload(after);
+            await waitFor(() => expect(screen.queryByTestId('cart-shipment-control')).not.toBeInTheDocument());
+            expect(screen.getByTestId('delivery-message-alert')).toHaveTextContent(errorText);
+            expect(screen.getByTestId('shipment-parcel-summary')).toHaveTextContent('پیشنهاد اولیه');
+            expect(screen.getByTestId('shipment-parcel-summary')).toHaveTextContent('۱٬۲۵۰ گرم');
+        } finally {
+            global.fetch = originalFetch;
+        }
     });
 });

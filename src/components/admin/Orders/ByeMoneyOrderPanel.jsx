@@ -21,7 +21,8 @@ import { AlertTriangle, Ban, BookOpen, MapPin, Package, ReceiptText, ShoppingCar
 import { fetchOrderTracking } from '@/lib/client/admin/ordersClient';
 import { canShowReceipt, isPhysicalFullyCancelled } from '@/lib/admin/orderTracking';
 import { getPhysicalDeliveryLabel } from '@/lib/physicalDelivery';
-import CartShipmentControl from './CartShipmentControl';
+import CartShipmentControl, { ShipmentFeedback } from './CartShipmentControl';
+import { SHIPMENT_PARCEL_STATE } from './shipmentParcelState';
 import OrderDeliveryStatus from './OrderDeliveryStatus';
 import OrderTrackingControl from './OrderTrackingControl';
 import PostexResetControl from './PostexResetControl';
@@ -47,7 +48,7 @@ import styles from './OrdersTable.module.scss';
  */
 export function canCreateCartShipment(detail, isPaid) {
     if (!isPaid || !detail?.cartId || detail.cancelledPostexShipment || !Array.isArray(detail?.items)) return false;
-    if (detail.shipmentParcelSelection && detail.shipmentParcelSelection.state !== "Pending") return false;
+    if (detail.shipmentParcelSelection && detail.shipmentParcelSelection.state !== SHIPMENT_PARCEL_STATE.PENDING) return false;
     return detail.items.some((item) => {
         const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
         if (!isProduct || !item.purchaseId) return false;
@@ -283,14 +284,21 @@ export function OrderItemsList({
     onRefundReload, onRefundRecorded, onPostexChanged,
 }) {
     const [holdRefreshResult, setHoldRefreshResult] = useState(false);
+    const [shipmentMessage, setShipmentMessage] = useState(null);
     useEffect(() => {
         setHoldRefreshResult(false);
+        setShipmentMessage(null);
     }, [detail.orderId, detail.cartId]);
     if (!Array.isArray(detail.items) || detail.items.length === 0) {
-        return <p className={styles.expanded_empty}>اطلاعات اقلام در دسترس نیست.</p>;
+        return <>
+            <ShipmentFeedback message={shipmentMessage} />
+            <p className={styles.expanded_empty}>اطلاعات اقلام در دسترس نیست.</p>
+        </>;
     }
     const refreshShipping = onShippingChanged || onReload;
     const pendingPayment = firstCarrierPaymentPending(detail.items);
+    const selection = detail.shipmentParcelSelection;
+    const canCreateShipment = canCreateCartShipment(detail, isPaid);
     const activeProductCount = detail.items.filter((item) => {
         const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
         if (!isProduct || !item.purchaseId) return false;
@@ -300,7 +308,7 @@ export function OrderItemsList({
     }).length;
     return (
         <div className={styles.items_list}>
-            {canCreateCartShipment(detail, isPaid) && (
+            {canCreateShipment && (
                 <div data-testid="cart-shipment-section">
                     <CartShipmentControl
                         key={detail.cartId}
@@ -309,17 +317,26 @@ export function OrderItemsList({
                         selection={detail.shipmentParcelSelection}
                         shippingAddress={shippingAddress}
                         itemCount={activeProductCount}
+                        onShipmentMessage={setShipmentMessage}
                         onShipmentCreated={() => {
                             if (typeof refreshShipping === 'function') refreshShipping();
                         }}
                     />
                 </div>
             )}
-            {!canCreateCartShipment(detail, isPaid) && detail.shipmentParcelSelection && (
-                <p className={styles.expanded_empty}>
-                    {detail.shipmentParcelSelection.state === 'Submitted' ? 'مشخصات ثبت‌شده' : 'مشخصات درخواست ثبت'}: سایز {detail.shipmentParcelSelection.boxTypeId}، {Number(detail.shipmentParcelSelection.totalWeightGrams).toLocaleString('fa-IR')} گرم
-                    {detail.shipmentParcelSelection.state !== 'Submitted' && ' (تأیید نشده)'}
-                </p>
+            <ShipmentFeedback message={shipmentMessage} />
+            {!canCreateShipment && selection && (
+                <div className={styles.shipmentParcelSummary} data-testid="shipment-parcel-summary">
+                    <span className={styles.shipmentParcelLabel}>
+                        {selection.state === SHIPMENT_PARCEL_STATE.SUBMITTED ? 'مشخصات ثبت‌شده' : 'مشخصات درخواست ثبت (تأیید نشده)'}
+                    </span>
+                    <strong>سایز {fa(selection.boxTypeId)}، {fa(selection.totalWeightGrams)} گرم</strong>
+                    {(selection.recommendedBoxTypeId !== selection.boxTypeId || selection.recommendedWeightGrams !== selection.totalWeightGrams) && (
+                        <span className={styles.shipmentParcelLabel}>
+                            پیشنهاد اولیه: سایز {fa(selection.recommendedBoxTypeId)}، {fa(selection.recommendedWeightGrams)} گرم
+                        </span>
+                    )}
+                </div>
             )}
             <OrderDeliveryStatus
                 detail={detail}
@@ -687,6 +704,7 @@ export default function ByeMoneyOrderPanel({ order, onSummary, onPhysicalCancell
                     detail={detail}
                     isPaid={isPaid}
                     onReload={reload}
+                    onShippingChanged={() => reload({ keepVisible: true })}
                     onItemStatus={setItemDeliveryStatus}
                     onCarrierResolved={() => reload()}
                     onCarrierAlertResolved={() => reload()}

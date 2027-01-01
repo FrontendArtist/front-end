@@ -365,6 +365,24 @@ $transition: 0.2s ease;
     gap: 8px;
 }
 
+.shipmentParcelSummary {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    min-width: 0;
+    background: var(--admin-surface-subtle);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-radius-sm);
+    color: var(--color-card-text);
+    font-size: var(--font-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.shipmentParcelLabel {
+    color: var(--admin-muted);
+    font-size: var(--font-xs);
+}
+
 .item_card {
     display: flex;
     flex-direction: column;
