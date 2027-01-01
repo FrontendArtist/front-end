@@ -16,6 +16,7 @@ export default function AdminConfirmDialog({
     cancelLabel = 'انصراف',
     variant = 'danger',
     loading = false,
+    confirmDisabled = false,
     children = null,
 }) {
     return (
@@ -39,6 +40,7 @@ export default function AdminConfirmDialog({
                         variant={variant}
                         onClick={onConfirm}
                         loading={loading}
+                        disabled={confirmDisabled}
                     >
                         {confirmLabel}
                     </AdminButton>

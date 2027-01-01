@@ -47,6 +47,7 @@ import styles from './OrdersTable.module.scss';
  */
 export function canCreateCartShipment(detail, isPaid) {
     if (!isPaid || !detail?.cartId || detail.cancelledPostexShipment || !Array.isArray(detail?.items)) return false;
+    if (detail.shipmentParcelSelection && detail.shipmentParcelSelection.state !== "Pending") return false;
     return detail.items.some((item) => {
         const isProduct = String(item?.itemType || item?.type || '').trim().toLowerCase() === 'product';
         if (!isProduct || !item.purchaseId) return false;
@@ -302,7 +303,10 @@ export function OrderItemsList({
             {canCreateCartShipment(detail, isPaid) && (
                 <div data-testid="cart-shipment-section">
                     <CartShipmentControl
+                        key={detail.cartId}
                         cartId={detail.cartId}
+                        suggestion={detail.shipmentParcelSuggestion}
+                        selection={detail.shipmentParcelSelection}
                         shippingAddress={shippingAddress}
                         itemCount={activeProductCount}
                         onShipmentCreated={() => {
@@ -310,6 +314,12 @@ export function OrderItemsList({
                         }}
                     />
                 </div>
+            )}
+            {!canCreateCartShipment(detail, isPaid) && detail.shipmentParcelSelection && (
+                <p className={styles.expanded_empty}>
+                    {detail.shipmentParcelSelection.state === 'Submitted' ? 'مشخصات ثبت‌شده' : 'مشخصات درخواست ثبت'}: سایز {detail.shipmentParcelSelection.boxTypeId}، {Number(detail.shipmentParcelSelection.totalWeightGrams).toLocaleString('fa-IR')} گرم
+                    {detail.shipmentParcelSelection.state !== 'Submitted' && ' (تأیید نشده)'}
+                </p>
             )}
             <OrderDeliveryStatus
                 detail={detail}

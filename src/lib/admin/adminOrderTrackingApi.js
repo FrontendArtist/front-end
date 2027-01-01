@@ -304,6 +304,8 @@ export async function getOrderTracking({ jwt, orderId, now = new Date() }) {
                 cartStatus: order.cartStatus ?? null,
                 expiresAtUtc: order.expiresAtUtc ?? null,
                 cartSummary: order.cartSummary ?? null,
+                shipmentParcelSuggestion: res.data?.shipmentParcelSuggestion ?? null,
+                shipmentParcelSelection: res.data?.shipmentParcelSelection ?? null,
                 actualCarrierCostIrr: res.data?.actualCarrierCostIrr ?? null,
                 cancelledPostexShipment: sanitizeCancelledPostexShipment(res.data?.cancelledPostexShipment),
                 shippingRegularRefundInNoor: Number(order.shippingRegularRefundInNoor) || 0,

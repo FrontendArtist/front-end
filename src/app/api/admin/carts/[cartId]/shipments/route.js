@@ -36,6 +36,10 @@ export async function POST(request, { params }) {
         forwardBody.boxTypeId = body.boxTypeId;
     }
 
+    for (const key of ["totalWeightGrams", "itemsVersion"]) {
+        if (body?.[key] !== undefined) forwardBody[key] = body[key];
+    }
+
     try {
         const res = await fetch(
             `${BYEMONEY_API_URL}/api/admin/carts/${encodeURIComponent(cartId)}/shipments`,

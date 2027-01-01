@@ -71,7 +71,7 @@ describe('POST /api/admin/carts/[cartId]/shipments', () => {
     });
 
     const res = await POST(
-      req({ provider: 'PostEx', collectionType: 'courier_drop_off', boxTypeId: 5 }),
+      req({ provider: 'PostEx', collectionType: 'courier_drop_off', boxTypeId: 5, totalWeightGrams: 1250, itemsVersion: 'A'.repeat(64) }),
       ctx
     );
 
@@ -82,6 +82,8 @@ describe('POST /api/admin/carts/[cartId]/shipments', () => {
         body: JSON.stringify({
           provider: 'PostEx',
           boxTypeId: 5,
+          totalWeightGrams: 1250,
+          itemsVersion: 'A'.repeat(64),
         }),
       })
     );

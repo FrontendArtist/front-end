@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { getPhysicalDeliveryLabel } from '@/lib/physicalDelivery';
 import AdminSelect from '../Shared/AdminSelect';
+import { AdminField, AdminInput } from '../Shared/AdminField';
+import AdminButton from '../Shared/AdminButton';
 import AdminConfirmDialog from '../Shared/AdminConfirmDialog';
 import styles from './PhysicalDeliveryControl.module.scss';
 
@@ -26,15 +28,34 @@ export default function CartShipmentControl({
     itemCount = null,
     recommendedBoxLabel = null,
     totalWeightGrams = null,
+    suggestion,
+    selection = null,
     onShipmentCreated = null,
 }) {
     const [busy, setBusy] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [message, setMessage] = useState(null);
     const [boxTypeId, setBoxTypeId] = useState('');
+    const [weight, setWeight] = useState('');
+    const locked = selection?.state === 'Pending';
+    const hasSuggestion = !!suggestion;
+    const changedDuringPending = locked && suggestion?.itemsVersion !== selection.itemsVersion;
+    const missing = (suggestion === null && !locked) || (!!selection && !locked) || changedDuringPending;
+    const validWeight = /^\d+$/.test(weight) && Number(weight) > 0 && Number(weight) <= 2147483647;
+    const reset = () => {
+        setBoxTypeId(String(locked ? selection.boxTypeId : suggestion?.boxTypeId ?? ''));
+        setWeight(String(locked ? selection.totalWeightGrams : suggestion?.totalWeightGrams ?? ''));
+    };
+    const open = () => {
+        if (hasSuggestion || locked) reset();
+        setConfirmOpen(true);
+    };
+    const normalizeWeight = (value) => value.replace(/[۰-۹٠-٩]/g, (digit) =>
+        String(digit.charCodeAt(0) - (digit >= '۰' ? 1776 : 1632)));
+
 
     const createShipment = async () => {
-        if (!cartId || busy) return;
+        if (!cartId || busy || missing || ((hasSuggestion || locked) && !validWeight)) return;
         setConfirmOpen(false);
         setBusy(true);
         setMessage(null);
@@ -42,6 +63,7 @@ export default function CartShipmentControl({
         const body = {
             provider: 'PostEx',
             ...(boxTypeId ? { boxTypeId: Number(boxTypeId) } : {}),
+            ...((hasSuggestion || locked) ? { totalWeightGrams: Number(weight), itemsVersion: locked ? selection.itemsVersion : suggestion.itemsVersion } : {}),
         };
 
         try {
@@ -77,12 +99,14 @@ export default function CartShipmentControl({
                     onShipmentCreated(payload);
                 }
             } else {
+                if ((hasSuggestion || locked) && typeof onShipmentCreated === "function") onShipmentCreated();
                 setMessage({
                     ok: false,
                     text: json?.error || json?.message || 'ساخت مرسوله نزد واسط پستی ناموفق بود.',
                 });
             }
         } catch {
+            if ((hasSuggestion || locked) && typeof onShipmentCreated === "function") onShipmentCreated();
             setMessage({ ok: false, text: 'خطا در ارتباط با سرور.' });
         } finally {
             setBusy(false);
@@ -97,8 +121,8 @@ export default function CartShipmentControl({
         shippingAddress?.recipientName && { label: 'گیرنده', value: shippingAddress.recipientName },
         destination && { label: 'مقصد ارسال', value: destination },
         itemCount > 0 && { label: 'تعداد اقلام', value: `${Number(itemCount).toLocaleString('fa-IR')} مورد` },
-        { label: 'سایز جعبه', value: selectedBoxLabel },
-        totalWeightGrams != null && Number(totalWeightGrams) > 0 && {
+        !hasSuggestion && !locked && { label: 'سایز جعبه', value: selectedBoxLabel },
+        !hasSuggestion && !locked && totalWeightGrams != null && Number(totalWeightGrams) > 0 && {
             label: 'وزن کل مرسوله',
             value: `${Number(totalWeightGrams).toLocaleString('fa-IR')} گرم`,
         },
@@ -110,6 +134,11 @@ export default function CartShipmentControl({
                 <span className={styles.label}>ارسال با واسط پستی برای تمام اقلام این سفارش:</span>
             </div>
 
+            {hasSuggestion || locked ? (
+                <p className={styles.confirmValue}>
+                    {locked ? "درخواست قبلی" : "پیشنهاد سیستم"}: سایز {locked ? selection.boxTypeId : suggestion.boxTypeId}، {Number(locked ? selection.totalWeightGrams : suggestion.totalWeightGrams).toLocaleString("fa-IR")} گرم
+                </p>
+            ) : missing ? <p role="status">اطلاعات وزن یا جعبه برای ثبت مرسوله کامل نیست.</p> : (
             <div className={styles.trackingBox}>
                 <label className={styles.trackingLabel} htmlFor={`box-type-select-${cartId}`}>
                     سایز جعبه (اختیاری — پیش‌فرض سیستم):
@@ -131,13 +160,15 @@ export default function CartShipmentControl({
                     ]}
                 />
             </div>
+            )}
 
+            {changedDuringPending && <p role="alert" className={styles['message--error']}>اقلام پس از درخواست قبلی تغییر کرده‌اند. وضعیت مرسوله را در پستکس بررسی کنید.</p>}
             <button
                 type="button"
                 data-testid="create-provider-shipment"
                 className={styles.createShipmentBtn}
-                onClick={() => setConfirmOpen(true)}
-                disabled={busy}
+                onClick={open}
+                disabled={busy || missing}
             >
                 {busy ? (
                     <span className={styles.spinner}>
@@ -157,6 +188,7 @@ export default function CartShipmentControl({
                 confirmLabel="ثبت در پستکس"
                 variant="primary"
                 loading={busy}
+                confirmDisabled={(hasSuggestion || locked) && !validWeight}
             >
                 <div className={styles.confirmSummary} data-testid="postex-confirm-summary">
                     <div className={styles.confirmMeta}>
@@ -167,6 +199,21 @@ export default function CartShipmentControl({
                             </div>
                         ))}
                     </div>
+                    {(hasSuggestion || locked) && (
+                        <div className={styles.parcelFields}>
+                            <AdminField label="سایز جعبه" hint={!locked && suggestion && Number(boxTypeId) === suggestion.boxTypeId ? `ابعاد پیشنهادی: ${suggestion.lengthCm} × ${suggestion.widthCm} × ${suggestion.heightCm} سانتی‌متر` : undefined}>
+                                <AdminSelect ariaLabel="سایز جعبه" value={boxTypeId} onChange={setBoxTypeId}
+                                    disabled={locked} options={POSTEX_BOX_OPTIONS.map(box => ({...box, value: String(box.value)}))} />
+                            </AdminField>
+                            <AdminField label="وزن کل با بسته‌بندی (گرم)" htmlFor="parcel-weight"
+                                hint={locked ? 'تا تعیین تکلیف درخواست قبلی قابل تغییر نیست.' : 'وزن پیشنهادی فقط جمع وزن کالاهاست؛ وزن بسته را وارد کنید.'}
+                                error={validWeight ? null : 'وزن صحیح و مثبت وارد کنید.'}>
+                                <AdminInput id="parcel-weight" inputMode="numeric" value={weight}
+                                    onChange={e => setWeight(normalizeWeight(e.target.value))} disabled={locked} />
+                            </AdminField>
+                            {!locked && <AdminButton variant="ghost" size="sm" onClick={reset}>بازگردانی پیشنهاد سیستم</AdminButton>}
+                        </div>
+                    )}
                 </div>
             </AdminConfirmDialog>
             {message && (

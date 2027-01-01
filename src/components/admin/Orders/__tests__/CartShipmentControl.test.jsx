@@ -179,3 +179,53 @@ describe('CartShipmentControl (ساخت مرسوله در سطح سبد)', () =>
     expect(summary).toHaveTextContent('۱٬۸۵۰ گرم');
   });
 });
+
+it('وزن واقعی را با ارقام فارسی در پنجره تأیید ثبت می‌کند', async () => {
+  const suggestion = { boxTypeId: 6, totalWeightGrams: 750, itemsVersion: 'A'.repeat(64), lengthCm: 20, widthCm: 15, heightCm: 20 };
+  render(<CartShipmentControl cartId={CART} suggestion={suggestion} />);
+  expect(screen.queryByLabelText('وزن کل با بسته‌بندی (گرم)')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('create-provider-shipment'));
+  const weight = screen.getByLabelText('وزن کل با بسته‌بندی (گرم)');
+  expect(weight).toHaveValue('750');
+  fireEvent.change(weight, { target: { value: '۰' } });
+  expect(screen.getByRole('button', { name: 'ثبت در پستکس' })).toBeDisabled();
+  fireEvent.change(weight, { target: { value: '۱۲۵۰' } });
+  global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ deliveryStatus: 'Shipped' }) });
+  fireEvent.click(screen.getByRole('button', { name: 'ثبت در پستکس' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+    provider: 'PostEx', boxTypeId: 6, totalWeightGrams: 1250, itemsVersion: suggestion.itemsVersion,
+  });
+});
+
+it('تغییر جعبه و وزن را مستقل نگه می‌دارد و پیشنهاد را بازمی‌گرداند', () => {
+  const suggestion = { boxTypeId: 6, totalWeightGrams: 750, itemsVersion: 'A'.repeat(64) };
+  render(<CartShipmentControl cartId={CART} suggestion={suggestion} />);
+  fireEvent.click(screen.getByTestId('create-provider-shipment'));
+  fireEvent.click(screen.getByRole('button', { name: 'سایز جعبه' }));
+  fireEvent.click(screen.getByRole('option', { name: 'جعبه استاندارد 8' }));
+  const weight = screen.getByLabelText('وزن کل با بسته‌بندی (گرم)');
+  expect(weight).toHaveValue('750');
+  fireEvent.change(weight, { target: { value: '1250' } });
+  fireEvent.click(screen.getByRole('button', { name: 'بازگردانی پیشنهاد سیستم' }));
+  expect(weight).toHaveValue('750');
+  expect(screen.getByRole('button', { name: 'سایز جعبه' })).toHaveTextContent('جعبه استاندارد 6');
+});
+
+it('مشخصات درخواست نامعلوم در تلاش مجدد قابل اصلاح نیست', () => {
+  const suggestion = { boxTypeId: 6, totalWeightGrams: 750, itemsVersion: 'A'.repeat(64) };
+  const selection = { boxTypeId: 8, totalWeightGrams: 1250, itemsVersion: suggestion.itemsVersion, state: 'Pending' };
+  render(<CartShipmentControl cartId={CART} suggestion={suggestion} selection={selection} />);
+  fireEvent.click(screen.getByTestId('create-provider-shipment'));
+  expect(screen.getByLabelText('وزن کل با بسته‌بندی (گرم)')).toBeDisabled();
+  expect(screen.getByLabelText('وزن کل با بسته‌بندی (گرم)')).toHaveValue('1250');
+  expect(screen.queryByRole('button', { name: 'بازگردانی پیشنهاد سیستم' })).not.toBeInTheDocument();
+});
+
+it('با تغییر اقلام پس از درخواست نامعلوم، ثبت مجدد را مسدود می‌کند', () => {
+  render(<CartShipmentControl cartId={CART}
+    suggestion={{ boxTypeId: 5, totalWeightGrams: 500, itemsVersion: 'B'.repeat(64) }}
+    selection={{ boxTypeId: 6, totalWeightGrams: 1250, itemsVersion: 'A'.repeat(64), state: 'Pending' }} />);
+  expect(screen.getByTestId('create-provider-shipment')).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent('اقلام پس از درخواست قبلی تغییر کرده‌اند');
+});
